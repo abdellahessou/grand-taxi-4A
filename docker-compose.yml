@@ -58,6 +58,9 @@ services:
       PORT: ${PORT:-3000}
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgis:5432/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ACCES_DUREE_S: ${JWT_ACCES_DUREE_S:-900}
+      JWT_REFRESH_DUREE_S: ${JWT_REFRESH_DUREE_S:-2592000}
     ports:
       - "${PORT:-3000}:${PORT:-3000}"
     depends_on:

@@ -34,6 +34,7 @@ jobs:
       DATABASE_URL: postgres://grandtaxi:grandtaxi@localhost:5432/grandtaxi
       REDIS_URL: redis://localhost:6379
       RABAT_BBOX: "-6.98,33.88,-6.72,34.08"
+      JWT_SECRET: secret-de-test-ci-uniquement-0123456789abcdef
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

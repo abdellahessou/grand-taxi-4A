@@ -1,0 +1,197 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PoolClient } from 'pg';
+import { codePg, contraintePg, PG_UNICITE } from '../commun/erreurs-pg';
+import { DatabaseService } from '../database/database.module';
+import { DemarrerServiceDto } from './dto/service.dto';
+
+export interface ServiceTaxi {
+  id: string;
+  vehiculeId: string;
+  ligneId: string;
+  capacite: number;
+  placesOccupees: number;
+  placesReservees: number;
+  placesLibres: number;
+  aLaStation: boolean;
+  debut: string;
+  fin: string | null;
+}
+
+const COLONNES = `id, vehicule_id AS "vehiculeId", ligne_id AS "ligneId", capacite,
+  places_occupees AS "placesOccupees", places_reservees AS "placesReservees",
+  capacite - places_occupees - places_reservees AS "placesLibres",
+  a_la_station AS "aLaStation", debut, fin`;
+
+// États où une réservation engage encore le taxi (index reservation_une_active_par_client).
+const ETATS_ACTIFS = `('DEMANDEE', 'ACCEPTEE', 'EN_APPROCHE', 'A_BORD')`;
+
+@Injectable()
+export class ServicesTaxiService {
+  constructor(private readonly db: DatabaseService) {}
+
+  /**
+   * EF-15. Le service ne démarre que si le chauffeur, le véhicule et l'agrément sont VALIDE,
+   * si l'agrément n'est pas expiré, si le chauffeur est relié au véhicule (D4a) et si la
+   * ligne est active. Un seul service ouvert par chauffeur et par véhicule : garanti par
+   * les index uniques partiels de la migration 003, traduits ici en 409.
+   */
+  async demarrer(utilisateurId: string, dto: DemarrerServiceDto): Promise<ServiceTaxi> {
+    return this.db.transaction(async (c) => {
+      const chauffeurId = await this.chauffeurValide(c, utilisateurId);
+
+      const v = await c.query<{
+        capacite: number;
+        vehicule_statut: string;
+        agrement_statut: string;
+        agrement_expire: boolean;
+      }>(
+        `SELECT v.capacite, v.statut AS vehicule_statut, a.statut AS agrement_statut,
+                a.date_fin < current_date AS agrement_expire
+           FROM chauffeur_vehicule cv
+           JOIN vehicule v ON v.id = cv.vehicule_id
+           JOIN agrement a ON a.id = v.agrement_id
+          WHERE cv.chauffeur_id = $1 AND cv.vehicule_id = $2`,
+        [chauffeurId, dto.vehiculeId],
+      );
+      if (v.rows.length === 0) {
+        throw new ForbiddenException("Ce véhicule n'est pas relié à votre compte");
+      }
+      const vehicule = v.rows[0];
+      if (vehicule.vehicule_statut !== 'VALIDE') {
+        throw new ForbiddenException("Véhicule pas encore validé par l'administrateur");
+      }
+      if (vehicule.agrement_statut !== 'VALIDE') {
+        throw new ForbiddenException("Agrément pas encore validé par l'administrateur");
+      }
+      if (vehicule.agrement_expire) {
+        throw new ForbiddenException('Agrément expiré');
+      }
+      if (dto.placesLibres > vehicule.capacite) {
+        throw new BadRequestException(
+          `placesLibres dépasse la capacité du véhicule (${vehicule.capacite})`,
+        );
+      }
+      await this.ligneActive(c, dto.ligneId);
+
+      try {
+        const r = await c.query<ServiceTaxi>(
+          `INSERT INTO service_taxi (chauffeur_id, vehicule_id, ligne_id, capacite, places_occupees)
+           VALUES ($1, $2, $3, $4, $5) RETURNING ${COLONNES}`,
+          [
+            chauffeurId,
+            dto.vehiculeId,
+            dto.ligneId,
+            vehicule.capacite,
+            vehicule.capacite - dto.placesLibres,
+          ],
+        );
+        return r.rows[0];
+      } catch (err) {
+        if (codePg(err) === PG_UNICITE) {
+          throw new ConflictException(
+            contraintePg(err) === 'service_taxi_un_ouvert_par_vehicule'
+              ? 'Ce véhicule est déjà en service avec un autre chauffeur'
+              : 'Vous avez déjà un service ouvert',
+          );
+        }
+        throw err;
+      }
+    });
+  }
+
+  async courant(utilisateurId: string): Promise<ServiceTaxi> {
+    const r = await this.db.query<ServiceTaxi>(
+      `SELECT ${COLONNES} FROM service_taxi
+        WHERE fin IS NULL
+          AND chauffeur_id = (SELECT id FROM chauffeur WHERE utilisateur_id = $1)`,
+      [utilisateurId],
+    );
+    if (r.rows.length === 0) throw new NotFoundException('Aucun service ouvert');
+    return r.rows[0];
+  }
+
+  /** RM-13 / EF-23 : changement de ligne en un geste, refusé si une réservation est en cours. */
+  async changerLigne(utilisateurId: string, ligneId: string): Promise<ServiceTaxi> {
+    return this.db.transaction(async (c) => {
+      const serviceId = await this.verrouillerServiceSansReservation(
+        c,
+        utilisateurId,
+        'Changement de ligne impossible : une réservation est en cours',
+      );
+      await this.ligneActive(c, ligneId);
+      const r = await c.query<ServiceTaxi>(
+        `UPDATE service_taxi SET ligne_id = $2 WHERE id = $1 RETURNING ${COLONNES}`,
+        [serviceId, ligneId],
+      );
+      return r.rows[0];
+    });
+  }
+
+  /** EF-26 avec D7a : fin refusée (409) tant qu'une réservation est en cours. */
+  async terminer(utilisateurId: string): Promise<ServiceTaxi> {
+    return this.db.transaction(async (c) => {
+      const serviceId = await this.verrouillerServiceSansReservation(
+        c,
+        utilisateurId,
+        'Fin de service impossible : une réservation est en cours',
+      );
+      const r = await c.query<ServiceTaxi>(
+        `UPDATE service_taxi SET fin = now() WHERE id = $1 RETURNING ${COLONNES}`,
+        [serviceId],
+      );
+      return r.rows[0];
+    });
+  }
+
+  private async chauffeurValide(c: PoolClient, utilisateurId: string): Promise<string> {
+    const r = await c.query<{ id: string; statut: string }>(
+      'SELECT id, statut FROM chauffeur WHERE utilisateur_id = $1',
+      [utilisateurId],
+    );
+    if (r.rows.length === 0) throw new ForbiddenException('Profil chauffeur introuvable');
+    if (r.rows[0].statut !== 'VALIDE') {
+      throw new ForbiddenException("Compte chauffeur pas encore validé par l'administrateur");
+    }
+    return r.rows[0].id;
+  }
+
+  private async ligneActive(c: PoolClient, ligneId: string): Promise<void> {
+    const r = await c.query<{ active: boolean }>('SELECT active FROM ligne WHERE id = $1', [
+      ligneId,
+    ]);
+    if (r.rows.length === 0) throw new NotFoundException('Ligne introuvable');
+    if (!r.rows[0].active) throw new ConflictException('Ligne désactivée');
+  }
+
+  /**
+   * Verrouille la ligne service_taxi (FOR UPDATE) avant de compter les réservations actives.
+   * La création d'une réservation (4C) prendra le même verrou : une demande ne peut donc
+   * pas arriver entre le comptage et le changement de ligne ou la fin du service.
+   */
+  private async verrouillerServiceSansReservation(
+    c: PoolClient,
+    utilisateurId: string,
+    message: string,
+  ): Promise<string> {
+    const s = await c.query<{ id: string }>(
+      `SELECT s.id FROM service_taxi s
+         JOIN chauffeur ch ON ch.id = s.chauffeur_id
+        WHERE ch.utilisateur_id = $1 AND s.fin IS NULL
+          FOR UPDATE OF s`,
+      [utilisateurId],
+    );
+    if (s.rows.length === 0) throw new NotFoundException('Aucun service ouvert');
+    const n = await c.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM reservation WHERE service_id = $1 AND etat IN ${ETATS_ACTIFS}`,
+      [s.rows[0].id],
+    );
+    if (n.rows[0].n > 0) throw new ConflictException(message);
+    return s.rows[0].id;
+  }
+}

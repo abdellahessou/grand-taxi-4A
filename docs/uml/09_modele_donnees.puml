@@ -79,6 +79,12 @@ class Vehicule {
   statut : StatutValidation
 }
 
+class ChauffeurVehicule {
+  chauffeur_id : UUID <<PK, FK>>
+  vehicule_id : UUID <<PK, FK>>
+  lie_le : timestamptz
+}
+
 class Ville {
   id : UUID <<PK>>
   nom : varchar
@@ -194,6 +200,8 @@ class AppareilNotification {
 Utilisateur "1" -- "0..1" Chauffeur
 TitulaireAgrement "1" -- "1..*" Agrement
 Agrement "1" -- "0..1" Vehicule
+Chauffeur "1" -- "*" ChauffeurVehicule
+Vehicule "1" -- "*" ChauffeurVehicule
 Ville "1" -- "*" Agrement
 Ville "1" -- "*" Ligne
 Ligne "1" *-- "*" Arret

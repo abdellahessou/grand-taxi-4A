@@ -2,6 +2,17 @@ export interface Configuration {
   port: number;
   databaseUrl: string;
   redisUrl: string;
+  jwtSecret: string;
+  jwtAccesDureeS: number;
+  jwtRefreshDureeS: number;
+}
+
+function entierPositif(env: Record<string, unknown>, cle: string, defaut: number): number {
+  const v = Number(env[cle] ?? defaut);
+  if (!Number.isInteger(v) || v <= 0) {
+    throw new Error(`${cle} invalide : ${String(env[cle])}`);
+  }
+  return v;
 }
 
 /**
@@ -9,15 +20,18 @@ export interface Configuration {
  * avec une configuration incomplète plutôt que d'échouer à la première requête.
  */
 export function validerEnvironnement(env: Record<string, unknown>): Record<string, unknown> {
-  const manquantes = ['DATABASE_URL', 'REDIS_URL'].filter(
+  const manquantes = ['DATABASE_URL', 'REDIS_URL', 'JWT_SECRET'].filter(
     (cle) => typeof env[cle] !== 'string' || (env[cle] as string).length === 0,
   );
   if (manquantes.length > 0) {
     throw new Error(`Variables d'environnement manquantes : ${manquantes.join(', ')}`);
   }
-  const port = Number(env.PORT ?? 3000);
-  if (!Number.isInteger(port) || port <= 0) {
-    throw new Error(`PORT invalide : ${String(env.PORT)}`);
+  entierPositif(env, 'PORT', 3000);
+  entierPositif(env, 'JWT_ACCES_DUREE_S', 900);
+  entierPositif(env, 'JWT_REFRESH_DUREE_S', 2_592_000);
+  // HS256 : un secret court se casse par force brute hors ligne à partir d'un seul jeton.
+  if ((env.JWT_SECRET as string).length < 32) {
+    throw new Error('JWT_SECRET trop court : 32 caractères minimum');
   }
   return env;
 }
@@ -26,4 +40,7 @@ export default (): Configuration => ({
   port: Number(process.env.PORT ?? 3000),
   databaseUrl: process.env.DATABASE_URL as string,
   redisUrl: process.env.REDIS_URL as string,
+  jwtSecret: process.env.JWT_SECRET as string,
+  jwtAccesDureeS: Number(process.env.JWT_ACCES_DUREE_S ?? 900),
+  jwtRefreshDureeS: Number(process.env.JWT_REFRESH_DUREE_S ?? 2_592_000),
 });

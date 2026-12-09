@@ -38,6 +38,7 @@ cd backend
 npm ci
 npm run migrer
 npm run importer:geojson
+npm run creer:admin -- ADMIN
 ```
 
 Si PowerShell refuse d'exécuter le script (politique d'exécution), lancer à la place :
@@ -46,8 +47,9 @@ Si PowerShell refuse d'exécuter le script (politique d'exécution), lancer à l
 ### Résultats attendus
 
 - `docker compose ps` : `postgis`, `redis`, `osrm` et `backend` à l'état `healthy`.
-- `npm run migrer` : `Migrations appliquées : 1 extensions-enums, 2 referentiel, 3 exploitation, 4 annexes, 5 motif-annulation` (puis `Base déjà à jour.` si on relance).
+- `npm run migrer` : `Migrations appliquées : 1 extensions-enums, 2 referentiel, 3 exploitation, 4 annexes, 5 motif-annulation, 6 chauffeur-vehicule` (puis `Base déjà à jour.` si on relance).
 - `npm run importer:geojson` : `Import terminé : 4 lignes, 20 arrêts.` La commande peut être relancée sans créer de doublon.
+- `npm run creer:admin -- ADMIN` : `Compte créé : +2126... (ADMIN)` avec `ADMIN_TELEPHONE` et `ADMIN_MOT_DE_PASSE` du `.env`.
 
 ## Recaler les tracés sur le réseau routier
 
@@ -66,6 +68,47 @@ npm run importer:geojson
 Résultat attendu : un tableau avec, pour chaque fichier, la longueur avant, la longueur après et
 la longueur de l'étude (`longueur_km`, qui n'est pas modifiée), puis `Import terminé : 4 lignes, 20 arrêts.`
 Le script réécrit les fichiers : vérifier le diff avec `git diff --stat` avant de committer.
+
+## API : authentification, validation, service, lignes (partie 4B)
+
+Avant le premier lancement, remplacer `JWT_SECRET` dans `.env` (32 caractères minimum, l'API refuse
+de démarrer sinon) :
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Comptes du back-office :
+
+```powershell
+npm run creer:admin -- ADMIN                                  # téléphone et mot de passe du .env
+npm run creer:admin -- SUPPORT 0611223344 "mot de passe"      # autre compte, autre rôle
+```
+
+| Route | Rôle | Réf. |
+|---|---|---|
+| `POST /auth/inscription`, `POST /auth/inscription/chauffeur` | public | EF-01, EF-14 |
+| `POST /auth/connexion`, `/auth/rafraichir`, `/auth/deconnexion` | public | |
+| `GET /admin/chauffeurs?statut=`, `PATCH /admin/{chauffeurs,vehicules,agrements}/:id/statut` | ADMIN | EF-27 |
+| `PATCH /admin/utilisateurs/:id/suspension` | ADMIN, SUPPORT | EF-32 |
+| `GET /lignes`, `GET /lignes/:id` | connecté | EF-03 |
+| `POST /admin/lignes` (GeoJSON), `PATCH /admin/lignes/:id` | ADMIN | EF-28 |
+| `POST /services`, `GET /services/courant`, `PATCH /services/courant/ligne`, `POST /services/courant/fin` | CHAUFFEUR | EF-15, EF-23, EF-26 |
+
+Le fichier `backend/requetes.http` déroule le parcours complet (admin, inscription chauffeur,
+validation, service, refresh, suspension) avec l'extension VS Code REST Client.
+
+Choix et limites :
+
+- Jeton d'accès JWT de 15 min, refresh token de 30 jours à usage unique (rotation), révocable car
+  son identifiant est stocké dans Redis.
+- **Suspension** : elle bloque la connexion et supprime les refresh tokens, mais un jeton d'accès
+  déjà émis reste valable jusqu'à son expiration, soit 15 min au plus après la suspension. Limite
+  acceptée pour garder une vérification des jetons sans accès à la base à chaque requête.
+- Les routes `/auth` sont limitées à 5 requêtes par minute et par adresse IP (réponse 429). Le
+  compteur est en mémoire : il ne serait pas partagé entre plusieurs instances de l'API.
+- Un même véhicule peut être relié à plusieurs chauffeurs (table `chauffeur_vehicule`) ; une
+  inscription avec une immatriculation ou un agrément existant relie le chauffeur à l'existant.
 
 ## Vérifications
 
@@ -96,6 +139,10 @@ npm run test:int  # tests d'intégration contre PostGIS et Redis du docker compo
 Les tests d'intégration appliquent les migrations, relancent l'import, puis vérifient que la base
 refuse une surréservation, un compteur négatif, un second service ouvert et une seconde réservation
 active. Ils travaillent dans des transactions annulées : les données de la base ne changent pas.
+
+Les tests de l'API (`api-4b.int-spec.ts`) passent par HTTP : inscription, connexion, rotation du
+refresh token, rôles, validation, service, suspension, import de ligne et limite de débit. Les
+comptes qu'ils créent ont des numéros aléatoires et sont supprimés à la fin, refresh tokens compris.
 
 ## Repartir de zéro
 

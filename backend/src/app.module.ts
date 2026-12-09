@@ -1,9 +1,13 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import configuration, { validerEnvironnement } from './config/configuration';
+import { AuthModule } from './auth/auth.module';
+import { ChauffeursModule } from './chauffeurs/chauffeurs.module';
 import { DatabaseModule } from './database/database.module';
+import { LignesModule } from './lignes/lignes.module';
 import { RedisModule } from './redis/redis.module';
 import { SanteController } from './sante/sante.controller';
+import { ServicesTaxiModule } from './services-taxi/services-taxi.module';
 
 @Module({
   imports: [
@@ -16,6 +20,10 @@ import { SanteController } from './sante/sante.controller';
     }),
     DatabaseModule,
     RedisModule,
+    AuthModule,
+    ChauffeursModule,
+    LignesModule,
+    ServicesTaxiModule,
   ],
   controllers: [SanteController],
 })

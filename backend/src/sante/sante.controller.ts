@@ -1,5 +1,6 @@
 import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/common';
 import Redis from 'ioredis';
+import { Public } from '../auth/decorateurs';
 import { DatabaseService } from '../database/database.module';
 import { REDIS } from '../redis/redis.module';
 
@@ -9,6 +10,7 @@ export interface EtatSante {
   redis: 'ok';
 }
 
+@Public()
 @Controller('sante')
 export class SanteController {
   constructor(

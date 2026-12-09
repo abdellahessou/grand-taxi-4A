@@ -1,0 +1,137 @@
+### Parcours 4B avec l'extension VS Code « REST Client » (humao.rest-client).
+### Prérequis : docker compose up -d, npm run migrer, npm run importer:geojson,
+### npm run creer:admin -- ADMIN (avec ADMIN_TELEPHONE et ADMIN_MOT_DE_PASSE du .env).
+### Lancer les requêtes dans l'ordre : chacune réutilise la réponse des précédentes.
+### Changer @chauffeurTel et @immat si on relance le parcours (sinon 409 ou véhicule existant).
+
+@api = http://localhost:3000
+@adminTel = 0600000001
+@adminMdp = a-remplacer-par-un-vrai-mot-de-passe
+@chauffeurTel = 0611000001
+@immat = 12345-A-1
+@agrement = AG-RABAT-0001
+
+### 1. Santé (public)
+GET {{api}}/sante
+
+### 2. Connexion administrateur
+# @name admin
+POST {{api}}/auth/connexion
+Content-Type: application/json
+
+{ "telephone": "{{adminTel}}", "motDePasse": "{{adminMdp}}" }
+
+### 3. Inscription chauffeur (EF-14) : chauffeur, agrément et véhicule EN_ATTENTE
+# @name chauffeur
+POST {{api}}/auth/inscription/chauffeur
+Content-Type: application/json
+
+{
+  "telephone": "{{chauffeurTel}}",
+  "motDePasse": "motdepasse-chauffeur",
+  "numeroPermis": "P-123456",
+  "agrement": {
+    "numero": "{{agrement}}",
+    "titulaireNom": "Ahmed Titulaire",
+    "dateFin": "2030-12-31",
+    "ville": "Rabat"
+  },
+  "vehicule": { "immatriculation": "{{immat}}", "numeroTaxi": "42" }
+}
+
+### 4. Liste des lignes (connecté)
+# @name lignes
+GET {{api}}/lignes
+Authorization: Bearer {{chauffeur.response.body.jetons.acces}}
+
+### 5. Démarrage refusé : rien n'est encore validé (403)
+POST {{api}}/services
+Authorization: Bearer {{chauffeur.response.body.jetons.acces}}
+Content-Type: application/json
+
+{ "vehiculeId": "{{chauffeur.response.body.vehicule.id}}", "ligneId": "{{lignes.response.body.$[0].id}}", "placesLibres": 3 }
+
+### 6. Dossiers en attente (ADMIN)
+GET {{api}}/admin/chauffeurs?statut=EN_ATTENTE
+Authorization: Bearer {{admin.response.body.jetons.acces}}
+
+### 7. Validation du chauffeur
+PATCH {{api}}/admin/chauffeurs/{{chauffeur.response.body.chauffeur.id}}/statut
+Authorization: Bearer {{admin.response.body.jetons.acces}}
+Content-Type: application/json
+
+{ "statut": "VALIDE" }
+
+### 8. Validation du véhicule
+PATCH {{api}}/admin/vehicules/{{chauffeur.response.body.vehicule.id}}/statut
+Authorization: Bearer {{admin.response.body.jetons.acces}}
+Content-Type: application/json
+
+{ "statut": "VALIDE" }
+
+### 9. Validation de l'agrément
+PATCH {{api}}/admin/agrements/{{chauffeur.response.body.agrement.id}}/statut
+Authorization: Bearer {{admin.response.body.jetons.acces}}
+Content-Type: application/json
+
+{ "statut": "VALIDE" }
+
+### 10. Démarrage du service (EF-15) : 201, placesOccupees = 6 - 3
+# @name service
+POST {{api}}/services
+Authorization: Bearer {{chauffeur.response.body.jetons.acces}}
+Content-Type: application/json
+
+{ "vehiculeId": "{{chauffeur.response.body.vehicule.id}}", "ligneId": "{{lignes.response.body.$[0].id}}", "placesLibres": 3 }
+
+### 11. Service en cours
+GET {{api}}/services/courant
+Authorization: Bearer {{chauffeur.response.body.jetons.acces}}
+
+### 12. Changement de ligne (RM-13)
+PATCH {{api}}/services/courant/ligne
+Authorization: Bearer {{chauffeur.response.body.jetons.acces}}
+Content-Type: application/json
+
+{ "ligneId": "{{lignes.response.body.$[1].id}}" }
+
+### 13. Détail d'une ligne : tracé et arrêts en GeoJSON
+GET {{api}}/lignes/{{lignes.response.body.$[1].id}}
+Authorization: Bearer {{chauffeur.response.body.jetons.acces}}
+
+### 14. Fin du service (EF-26)
+POST {{api}}/services/courant/fin
+Authorization: Bearer {{chauffeur.response.body.jetons.acces}}
+
+### 15. Rafraîchissement : nouvelle paire de jetons
+# @name refresh
+POST {{api}}/auth/rafraichir
+Content-Type: application/json
+
+{ "refreshToken": "{{chauffeur.response.body.jetons.refresh}}" }
+
+### 16. Réutilisation de l'ancien refresh token : 401
+POST {{api}}/auth/rafraichir
+Content-Type: application/json
+
+{ "refreshToken": "{{chauffeur.response.body.jetons.refresh}}" }
+
+### 17. Suspension du chauffeur (ADMIN ou SUPPORT)
+PATCH {{api}}/admin/utilisateurs/{{chauffeur.response.body.utilisateur.id}}/suspension
+Authorization: Bearer {{admin.response.body.jetons.acces}}
+Content-Type: application/json
+
+{ "suspendu": true }
+
+### 18. Connexion refusée pendant la suspension : 403
+POST {{api}}/auth/connexion
+Content-Type: application/json
+
+{ "telephone": "{{chauffeurTel}}", "motDePasse": "motdepasse-chauffeur" }
+
+### 19. Levée de la suspension
+PATCH {{api}}/admin/utilisateurs/{{chauffeur.response.body.utilisateur.id}}/suspension
+Authorization: Bearer {{admin.response.body.jetons.acces}}
+Content-Type: application/json
+
+{ "suspendu": false }
