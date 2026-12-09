@@ -22,7 +22,7 @@ Toutes les commandes ci-dessous se tapent dans PowerShell.
 ## De git clone à une base remplie
 
 ```powershell
-git clone https://github.com/abdellahessou/grand-taxi.git grand-taxi
+git clone <url-du-depot> grand-taxi
 cd grand-taxi
 Copy-Item .env.example .env
 

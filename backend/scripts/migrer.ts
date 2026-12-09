@@ -12,7 +12,7 @@ export async function migrer(databaseUrl: string): Promise<string[]> {
   await client.connect();
   try {
     const postgrator = new Postgrator({
-      migrationPattern: path.join(__dirname, '..', 'migrations', '*.sql'),
+      migrationPattern: path.join(__dirname, '..', 'migrations', '*.sql').split(path.sep).join('/'),
       driver: 'pg',
       database: client.database ?? '',
       schemaTable: 'schemaversion',
