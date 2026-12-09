@@ -200,6 +200,15 @@ describe('contraintes du modèle', () => {
     await reserver('ANNULEE', 'CLIENT');
     await reserver();
   });
+
+  // Deux tests séparés : après une erreur, PostgreSQL refuse toute autre requête de la même transaction.
+  it('refuse ANNULEE sans motif', async () => {
+    expect(await erreurDe(reserver('ANNULEE', null))).toBe(VIOLATION_CHECK);
+  });
+
+  it('refuse un motif hors ANNULEE', async () => {
+    expect(await erreurDe(reserver('DEMANDEE', 'CLIENT'))).toBe(VIOLATION_CHECK);
+  });
 });
 
 describe('GET /sante', () => {

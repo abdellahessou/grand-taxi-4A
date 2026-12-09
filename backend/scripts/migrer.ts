@@ -12,6 +12,8 @@ export async function migrer(databaseUrl: string): Promise<string[]> {
   await client.connect();
   try {
     const postgrator = new Postgrator({
+      // glob (utilisé par postgrator) lit « \ » comme un caractère d'échappement : sous
+      // Windows, il faut lui donner un chemin avec des « / », sinon il ne trouve aucun fichier.
       migrationPattern: path.join(__dirname, '..', 'migrations', '*.sql').split(path.sep).join('/'),
       driver: 'pg',
       database: client.database ?? '',
