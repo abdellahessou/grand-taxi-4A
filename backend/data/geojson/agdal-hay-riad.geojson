@@ -1,0 +1,236 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -6.8505,
+            33.999
+          ],
+          [
+            -6.856,
+            33.9925
+          ],
+          [
+            -6.8605,
+            33.983
+          ],
+          [
+            -6.865,
+            33.972
+          ],
+          [
+            -6.869,
+            33.964
+          ],
+          [
+            -6.872,
+            33.959
+          ]
+        ]
+      },
+      "properties": {
+        "ligne": "Agdal → Hay Riad",
+        "sens": "aller",
+        "ville": "Rabat",
+        "tarif_dh": 6,
+        "duree_min": 22,
+        "longueur_km": 6.1,
+        "heures_pointe": "07:30-09:30, 17:30-19:30",
+        "date_releve": null,
+        "nature": "SIMULÉ : tracé approximatif, non relevé sur le terrain, à recaler sur OpenStreetMap. Départ plein de la station ; montées et descentes en route conformes à l'onglet Relevés lignes.",
+        "places_libres_depart": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.8505,
+          33.999
+        ]
+      },
+      "properties": {
+        "type": "depart",
+        "nom": "Station Agdal",
+        "ordre": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.856,
+          33.9925
+        ]
+      },
+      "properties": {
+        "type": "arret",
+        "nom": "Avenue Ibn Sina",
+        "ordre": 2
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.8605,
+          33.983
+        ]
+      },
+      "properties": {
+        "type": "arret",
+        "nom": "Rond-point Souissi",
+        "ordre": 3
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.869,
+          33.964
+        ]
+      },
+      "properties": {
+        "type": "arret",
+        "nom": "Avenue Annakhil",
+        "ordre": 4
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.872,
+          33.959
+        ]
+      },
+      "properties": {
+        "type": "arrivee",
+        "nom": "Hay Riad, Mahaj Riad",
+        "ordre": 5
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.85507,
+          33.9936
+        ]
+      },
+      "properties": {
+        "type": "descente",
+        "heure": "08:33",
+        "nb_passagers": 1,
+        "places_libres_apres": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.85832,
+          33.9876
+        ]
+      },
+      "properties": {
+        "type": "montee",
+        "heure": "08:37",
+        "nb_passagers": 1,
+        "places_libres_apres": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.86114,
+          33.98143
+        ]
+      },
+      "properties": {
+        "type": "descente",
+        "heure": "08:40",
+        "nb_passagers": 2,
+        "places_libres_apres": 2
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.86285,
+          33.97726
+        ]
+      },
+      "properties": {
+        "type": "montee",
+        "heure": "08:42",
+        "nb_passagers": 1,
+        "places_libres_apres": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.86548,
+          33.97104
+        ]
+      },
+      "properties": {
+        "type": "descente",
+        "heure": "08:45",
+        "nb_passagers": 1,
+        "places_libres_apres": 2
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.86751,
+          33.96697
+        ]
+      },
+      "properties": {
+        "type": "montee",
+        "heure": "08:48",
+        "nb_passagers": 2,
+        "places_libres_apres": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.86964,
+          33.96294
+        ]
+      },
+      "properties": {
+        "type": "descente",
+        "heure": "08:50",
+        "nb_passagers": 1,
+        "places_libres_apres": 1
+      }
+    }
+  ]
+}

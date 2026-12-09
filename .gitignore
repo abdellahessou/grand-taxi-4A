@@ -1,0 +1,18 @@
+# Dépendances et compilation
+node_modules/
+dist/
+coverage/
+
+# Secrets et configuration locale
+.env
+
+# Données OSRM éventuellement générées hors volume Docker
+osrm/data/
+*.osm.pbf
+
+# Systèmes et éditeurs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

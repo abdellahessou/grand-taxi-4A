@@ -1,0 +1,196 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -6.872,
+            33.959
+          ],
+          [
+            -6.869,
+            33.964
+          ],
+          [
+            -6.865,
+            33.972
+          ],
+          [
+            -6.8605,
+            33.983
+          ],
+          [
+            -6.856,
+            33.9925
+          ],
+          [
+            -6.847,
+            34.002
+          ],
+          [
+            -6.84,
+            34.01
+          ],
+          [
+            -6.833,
+            34.018
+          ]
+        ]
+      },
+      "properties": {
+        "ligne": "Hay Riad → Bab Chellah",
+        "sens": "retour",
+        "ville": "Rabat",
+        "tarif_dh": 7,
+        "duree_min": 28,
+        "longueur_km": 9.4,
+        "heures_pointe": "07:30-09:30, 17:30-19:30",
+        "date_releve": null,
+        "nature": "SIMULÉ : tracé approximatif, non relevé sur le terrain, à recaler sur OpenStreetMap. Départ plein de la station ; montées et descentes en route conformes à l'onglet Relevés lignes.",
+        "places_libres_depart": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.872,
+          33.959
+        ]
+      },
+      "properties": {
+        "type": "depart",
+        "nom": "Station Hay Riad",
+        "ordre": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.8605,
+          33.983
+        ]
+      },
+      "properties": {
+        "type": "arret",
+        "nom": "Rond-point Souissi",
+        "ordre": 2
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.847,
+          34.002
+        ]
+      },
+      "properties": {
+        "type": "arret",
+        "nom": "Agdal, avenue de France",
+        "ordre": 3
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.84,
+          34.01
+        ]
+      },
+      "properties": {
+        "type": "arret",
+        "nom": "Avenue Moulay Hassan",
+        "ordre": 4
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.833,
+          34.018
+        ]
+      },
+      "properties": {
+        "type": "arrivee",
+        "nom": "Station Bab Chellah",
+        "ordre": 5
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.86263,
+          33.9778
+        ]
+      },
+      "properties": {
+        "type": "descente",
+        "heure": "12:18",
+        "nb_passagers": 1,
+        "places_libres_apres": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.85693,
+          33.99054
+        ]
+      },
+      "properties": {
+        "type": "descente",
+        "heure": "12:24",
+        "nb_passagers": 1,
+        "places_libres_apres": 2
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.85251,
+          33.99618
+        ]
+      },
+      "properties": {
+        "type": "montee",
+        "heure": "12:27",
+        "nb_passagers": 1,
+        "places_libres_apres": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.84262,
+          34.007
+        ]
+      },
+      "properties": {
+        "type": "descente",
+        "heure": "12:32",
+        "nb_passagers": 1,
+        "places_libres_apres": 2
+      }
+    }
+  ]
+}

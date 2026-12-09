@@ -1,0 +1,204 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -6.872,
+            33.959
+          ],
+          [
+            -6.869,
+            33.964
+          ],
+          [
+            -6.865,
+            33.972
+          ],
+          [
+            -6.8605,
+            33.983
+          ],
+          [
+            -6.856,
+            33.9925
+          ],
+          [
+            -6.8505,
+            33.999
+          ]
+        ]
+      },
+      "properties": {
+        "ligne": "Hay Riad → Agdal",
+        "sens": "retour",
+        "ville": "Rabat",
+        "tarif_dh": 6,
+        "duree_min": 26,
+        "longueur_km": 6.1,
+        "heures_pointe": "07:30-09:30, 17:30-19:30",
+        "date_releve": null,
+        "nature": "SIMULÉ : tracé approximatif, non relevé sur le terrain, à recaler sur OpenStreetMap. Départ plein de la station ; montées et descentes en route conformes à l'onglet Relevés lignes.",
+        "places_libres_depart": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.872,
+          33.959
+        ]
+      },
+      "properties": {
+        "type": "depart",
+        "nom": "Station Hay Riad",
+        "ordre": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.869,
+          33.964
+        ]
+      },
+      "properties": {
+        "type": "arret",
+        "nom": "Avenue Annakhil",
+        "ordre": 2
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.8605,
+          33.983
+        ]
+      },
+      "properties": {
+        "type": "arret",
+        "nom": "Rond-point Souissi",
+        "ordre": 3
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.856,
+          33.9925
+        ]
+      },
+      "properties": {
+        "type": "arret",
+        "nom": "Avenue Ibn Sina",
+        "ordre": 4
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.8505,
+          33.999
+        ]
+      },
+      "properties": {
+        "type": "arrivee",
+        "nom": "Agdal",
+        "ordre": 5
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.8665,
+          33.969
+        ]
+      },
+      "properties": {
+        "type": "descente",
+        "heure": "18:26",
+        "nb_passagers": 1,
+        "places_libres_apres": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.86455,
+          33.9731
+        ]
+      },
+      "properties": {
+        "type": "montee",
+        "heure": "18:29",
+        "nb_passagers": 1,
+        "places_libres_apres": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.86199,
+          33.97935
+        ]
+      },
+      "properties": {
+        "type": "descente",
+        "heure": "18:33",
+        "nb_passagers": 2,
+        "places_libres_apres": 2
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.86026,
+          33.98351
+        ]
+      },
+      "properties": {
+        "type": "montee",
+        "heure": "18:36",
+        "nb_passagers": 1,
+        "places_libres_apres": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -6.85638,
+          33.9917
+        ]
+      },
+      "properties": {
+        "type": "descente",
+        "heure": "18:41",
+        "nb_passagers": 1,
+        "places_libres_apres": 2
+      }
+    }
+  ]
+}
