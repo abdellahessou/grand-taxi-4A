@@ -46,8 +46,26 @@ Si PowerShell refuse d'exécuter le script (politique d'exécution), lancer à l
 ### Résultats attendus
 
 - `docker compose ps` : `postgis`, `redis`, `osrm` et `backend` à l'état `healthy`.
-- `npm run migrer` : `Migrations appliquées : 1 extensions-enums, 2 referentiel, 3 exploitation, 4 annexes` (puis `Base déjà à jour.` si on relance).
+- `npm run migrer` : `Migrations appliquées : 1 extensions-enums, 2 referentiel, 3 exploitation, 4 annexes, 5 motif-annulation` (puis `Base déjà à jour.` si on relance).
 - `npm run importer:geojson` : `Import terminé : 4 lignes, 20 arrêts.` La commande peut être relancée sans créer de doublon.
+
+## Recaler les tracés sur le réseau routier
+
+Les fichiers `backend/data/geojson/*.geojson` ont été dessinés à la main : leurs tracés coupent
+parfois à travers les îlots. Le script suivant demande à OSRM l'itinéraire réel qui passe par les
+5 arrêts de chaque fichier, puis remplace la `LineString` dans le fichier. Les points (départ,
+arrêts, arrivée) et leurs propriétés ne changent pas.
+
+```powershell
+# OSRM doit être healthy (docker compose ps)
+cd backend
+npm run recaler:traces
+npm run importer:geojson
+```
+
+Résultat attendu : un tableau avec, pour chaque fichier, la longueur avant, la longueur après et
+la longueur de l'étude (`longueur_km`, qui n'est pas modifiée), puis `Import terminé : 4 lignes, 20 arrêts.`
+Le script réécrit les fichiers : vérifier le diff avec `git diff --stat` avant de committer.
 
 ## Vérifications
 

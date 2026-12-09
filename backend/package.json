@@ -15,6 +15,7 @@
     "format": "prettier --write \"src/**/*.ts\" \"scripts/**/*.ts\" \"test/**/*.ts\"",
     "migrer": "tsx --env-file-if-exists=../.env scripts/migrer.ts",
     "importer:geojson": "tsx --env-file-if-exists=../.env scripts/importer-geojson.ts",
+    "recaler:traces": "tsx --env-file-if-exists=../.env scripts/recaler-traces.ts",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.config.cjs",
     "test:int": "node --experimental-vm-modules --env-file-if-exists=../.env node_modules/jest/bin/jest.js -c jest.int.config.cjs --runInBand"
   },

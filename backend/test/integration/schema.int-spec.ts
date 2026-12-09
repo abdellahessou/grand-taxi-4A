@@ -230,3 +230,4 @@ describe('GET /sante', () => {
     expect(r.body.postgis).toMatch(/^3\./);
   });
 });
+  
