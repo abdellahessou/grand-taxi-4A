@@ -1,0 +1,30 @@
+@startuml sequence_expiration
+' Expiration d'une demande et acceptation qui arrive trop tard
+participant "Tâche d'expiration\n(chaque seconde)" as JOB
+database "Redis" as R
+participant "Service réservation" as RES
+database "PostgreSQL" as PG
+participant "Passerelle WebSocket" as WS
+participant "App client" as AC
+participant "App chauffeur" as ACH
+
+note over ACH : réseau perdu juste après\nl'appui sur Accepter
+JOB -> R : ZRANGEBYSCORE expirations -inf now
+R --> JOB : [réservation 812]
+JOB -> RES : expirer(812)
+RES -> PG : BEGIN ; SELECT réservation FOR UPDATE
+alt état = DEMANDEE
+  RES -> PG : état = EXPIREE ; places_reservees -= n ; COMMIT
+  RES -> WS : EXPIREE
+  WS -> AC : « Le chauffeur n'a pas répondu »\nretour à la liste des taxis
+else déjà acceptée entre-temps
+  RES -> PG : ROLLBACK (rien à faire)
+end
+
+== retour du réseau chez le chauffeur ==
+ACH -> WS : reconnexion (JWT) puis renvoi de l'action en attente\naccepter(812, clé d'idempotence)
+WS -> RES : accepter(812)
+RES -> PG : SELECT réservation FOR UPDATE : état EXPIREE
+RES --> ACH : 409 demande expirée
+ACH -> ACH : retire la demande de l'écran\n+ son « demande expirée »
+@enduml

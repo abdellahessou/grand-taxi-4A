@@ -1,0 +1,65 @@
+@startuml etats_reservation
+' Diagramme d'états d'une réservation (règles RM-03 à RM-08)
+' ANNULEE porte un motif : CLIENT, CHAUFFEUR ou SYSTEME (pas de nouvel état).
+hide empty description
+
+state "Demandée" as DEMANDEE
+state "Acceptée" as ACCEPTEE
+state "En approche" as EN_APPROCHE
+state "À bord" as A_BORD
+state "Terminée" as TERMINEE
+state "Refusée" as REFUSEE
+state "Annulée" as ANNULEE
+ANNULEE : motif_annulation : CLIENT, CHAUFFEUR ou SYSTEME
+state "Expirée" as EXPIREE
+state "Non présenté" as NON_PRESENTE #FFF3CD
+
+[*] --> DEMANDEE : client.demander(n)\n[n <= places libres]\n/ places_reservees += n
+
+DEMANDEE --> ACCEPTEE : chauffeur.accepter()\n[maintenant < expire_le]
+DEMANDEE --> REFUSEE : chauffeur.refuser()\n/ places_reservees -= n
+DEMANDEE --> EXPIREE : after(30 s)\n/ places_reservees -= n
+DEMANDEE --> ANNULEE : client.annuler()\n/ places_reservees -= n ; motif = CLIENT
+
+ACCEPTEE --> EN_APPROCHE : [distance <= 500 m\nou ETA <= 2 min]
+ACCEPTEE --> ANNULEE : client.annuler()\n/ places_reservees -= n ; motif = CLIENT
+ACCEPTEE --> ANNULEE : chauffeur.abandonner()\n[taxi à l'arrêt]\n/ places_reservees -= n ; motif = CHAUFFEUR
+ACCEPTEE --> ANNULEE : after(3 min sans position)\n/ places_reservees -= n ; motif = SYSTEME
+
+EN_APPROCHE --> A_BORD : chauffeur.confirmerPriseEnCharge()\n/ places_reservees -= n\n  places_occupees += n
+EN_APPROCHE --> ANNULEE : client.annuler()\n/ places_reservees -= n ; motif = CLIENT
+EN_APPROCHE --> ANNULEE : chauffeur.abandonner()\n[taxi à l'arrêt]\n/ places_reservees -= n ; motif = CHAUFFEUR
+EN_APPROCHE --> ANNULEE : after(3 min sans position)\n/ places_reservees -= n ; motif = SYSTEME
+EN_APPROCHE --> NON_PRESENTE : chauffeur.marquerAbsent()\n[attente >= 2 min, comptée dès que\nla distance taxi - point de prise en charge <= 100 m]\n/ places_reservees -= n
+
+A_BORD --> TERMINEE : [distance destination <= 100 m]\nou chauffeur.confirmerDepose()\n/ places_occupees -= n
+
+REFUSEE --> [*]
+EXPIREE --> [*]
+ANNULEE --> [*]
+NON_PRESENTE --> [*]
+TERMINEE --> [*]
+
+note right of NON_PRESENTE
+  État ajouté (RM-07),
+  à valider par l'encadrant.
+end note
+
+note left of EN_APPROCHE
+  Taxi sans position depuis 60 s :
+  le client reçoit un avertissement,
+  la réservation reste active.
+  abandonner() : appui long, taxi à l'arrêt.
+  Seuils 60 s, 3 min, 100 m et 2 min :
+  paramètres (table Parametre).
+end note
+
+note left of DEMANDEE
+  Chaque transition qui modifie
+  les places s'exécute dans une
+  transaction qui verrouille le
+  service du taxi.
+  Invariant :
+  places_occupees + places_reservees <= capacite
+end note
+@enduml

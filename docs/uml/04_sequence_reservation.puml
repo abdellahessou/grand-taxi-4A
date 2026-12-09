@@ -1,0 +1,58 @@
+@startuml sequence_reservation
+' Recherche, demande et acceptation d'une réservation (scénario nominal)
+autonumber
+actor Client
+participant "App client" as AC
+participant "API REST" as API
+participant "Service\nappariement" as APP
+participant "Service\nréservation" as RES
+database "PostgreSQL\n+ PostGIS" as PG
+database "Redis" as R
+participant "OSRM" as OSRM
+participant "Passerelle\nWebSocket" as WS
+participant "FCM" as FCM
+participant "App chauffeur" as ACH
+actor Chauffeur
+
+Client -> AC : choisit la destination (Hay Riad)
+AC -> API : POST /recherches {position, destination}
+API -> APP : chercherCandidats()
+APP -> PG : lignes qui desservent le départ et la destination\n(ST_DWithin, ST_LineLocatePoint)
+APP -> R : taxis en service sur ces lignes (position, places)
+APP -> APP : filtrer : places, corridor, sens, destination\nexclure les taxis encore à la station
+APP -> OSRM : ETA taxi -> client
+APP --> API : candidats classés (attente, note)
+API --> AC : liste (places libres, ETA, note, n° du taxi)
+
+Client -> AC : choisit le taxi de Hassan, 2 places
+AC -> API : POST /reservations {service, n = 2, clé d'idempotence}
+API -> RES : demander()
+RES -> PG : BEGIN ; SELECT service FOR UPDATE
+alt n <= places libres
+  RES -> PG : INSERT réservation (DEMANDEE, expire_le = now + 30 s)\nUPDATE places_reservees += 2 ; COMMIT
+  RES -> R : programmer l'expiration (ZADD expirations)
+  RES -> WS : nouvelle demande pour le chauffeur
+  WS -> ACH : demande (2 places, point de prise en charge)
+  RES -> FCM : notifier le chauffeur si l'app est en arrière-plan
+  ACH -> Chauffeur : alerte sonore + Accepter / Refuser
+  RES --> AC : 201 DEMANDEE
+else places insuffisantes
+  RES -> PG : ROLLBACK
+  RES --> AC : 409 plus assez de places
+end
+
+Chauffeur -> ACH : appuie sur Accepter
+ACH -> WS : accepter(réservation)
+WS -> RES : accepter()
+RES -> PG : BEGIN ; SELECT réservation FOR UPDATE
+alt état = DEMANDEE et now < expire_le
+  RES -> PG : UPDATE état = ACCEPTEE ; INSERT transition ; COMMIT
+  RES -> R : retirer l'expiration (ZREM)
+  RES -> WS : réservation acceptée
+  WS -> AC : ACCEPTEE (suivi du taxi)
+  RES -> FCM : notifier le client si l'app est en arrière-plan
+else déjà expirée ou annulée
+  RES -> PG : ROLLBACK
+  RES --> ACH : 409 demande expirée
+end
+@enduml

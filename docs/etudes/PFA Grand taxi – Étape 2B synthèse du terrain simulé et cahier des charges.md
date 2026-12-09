@@ -1,0 +1,371 @@
+# PFA Grand taxi – Étape 2B : synthèse du terrain simulé et cahier des charges
+
+Dec 8, 2026 ·&#32;
+
+L'étude de terrain de ce document est simulée : les entretiens (C01 à C10, U01 à U14) et les relevés de ligne sont des scénarios construits à partir d'une analyse documentaire et de proto-personas. Les conclusions sont des tendances à confirmer par de vrais entretiens, pas des résultats.
+
+## 0. Contrôle des données avant analyse
+
+Les comptages de l'onglet Synthèse sont justes : 160 réponses, et les totaux par hypothèse correspondent à un recomptage ligne par ligne. En revanche, six formulations de l'onglet Hypothèses ne disent pas la même chose qu'à l'étape 1. Pour H1 et H4, le sens est même inversé, donc un « Confirme » du tableur veut dire « infirmée » par rapport à l'étape 1. Dans la suite, tous les statuts sont donnés par rapport aux formulations de l'étape 1.
+
+### Écarts de formulation
+
+| Code | Étape 1 | Onglet Hypothèses | Écart | Effet sur les verdicts |
+| --- | --- | --- | --- | --- |
+| H1 | Le taxi part sans attendre d'être plein à la station de départ | Le taxi attend d'être plein à la station avant de partir | Sens inversé | « Confirme » du tableur = H1 infirmée |
+| H3 | Le tarif est fixé par place et par ligne, quelle que soit la distance parcourue | Le tarif est unique par place, quel que soit le point de descente | « par ligne » a disparu | Mineur, verdicts utilisables |
+| H4 | L'agrément appartient au chauffeur | Le chauffeur n'est pas le propriétaire de l'agrément | Sens inversé | « Confirme » du tableur = H4 infirmée |
+| H6 | Le chauffeur continuera de prendre des passagers qui font signe, hors app | Le chauffeur compte ses places de tête, sans outil | Autre hypothèse | Les 28 « Confirme » portent sur le comptage de tête ; H6 de l'étape 1 se juge sur C2, U2, U3 |
+| H7 | Le chauffeur attend quelques minutes un client absent | Le chauffeur n'attend qu'un temps très court | Nuance inverse | « Confirme » du tableur = H7 infirmée (attente de 0 à 2 min) |
+| H8 | Le chauffeur accepte de répondre à des demandes en conduisant | Il peut répondre d'un seul geste en roulant ; il a un smartphone connecté | Deux hypothèses fusionnées | À séparer : acceptation du geste d'un côté, équipement de l'autre |
+| M4 | Représentation d'une ligne : un tracé par sens ou avec des variantes | La ligne est déclarée par le chauffeur à chaque trajet | Autre question | M4 de l'étape 1 reste ouverte ; la formulation du tableur rejoint H5 |
+
+H2, H5, M1, M2, M5, M7 et P2 correspondent. M3, M6, P1, P3, P4 et P5 n'apparaissent pas dans le tableur et restent donc ouvertes.
+
+### Verdicts qui n'ont pas de sens pour une question ouverte
+
+M1, M2, M5, M7, Q2, Q3 et Q4 sont des choix à faire, pas des affirmations. Un « Confirme » sur ces codes ne confirme rien : par exemple, les 10 « Confirme » de M1 viennent des réponses à C3, qui parlent du comptage de tête. La colonne Tendance de l'onglet Synthèse affiche pourtant « M1 plutôt confirmée » et « Q4 plutôt confirmée ». Ces lignes sont à lire comme « des éléments de réponse existent » et la partie 2 les traite une par une.
+
+### Écarts entre l'onglet Relevés lignes et les GeoJSON
+
+| Trajet | Montées / descentes en route (tableur) | Points montée / descente (GeoJSON) |
+| --- | --- | --- |
+| Agdal → Hay Riad | 3 / 4 | 2 / 1 |
+| Hay Riad → Agdal | 2 / 3 | 1 / 1 |
+| Bab Chellah → Hay Riad | 2 / 4 | 1 / 2 |
+| Hay Riad → Bab Chellah | 1 / 3 | 0 / 1 |
+
+Il manque des points dans les quatre fichiers. Sur Agdal → Hay Riad, la première montée (08:38, Souissi) laisse 0 place libre alors qu'aucune descente n'a eu lieu avant : soit le taxi est parti de l'Agdal avec une place vide, ce qui va contre C10 (« part plein, c'est la règle de la station »), soit une descente n'a pas été notée. Les quatre tracés sont marqués « SIMULÉ » et `date_releve` est vide : ils servent pour le simulateur, pas comme preuve dans le rapport.
+
+## 1. Synthèse de l'étude simulée
+
+Le corpus compte 10 scénarios chauffeurs (C01 à C10), 14 scénarios usagers (U01 à U14), 160 réponses et 4 trajets sur deux lignes : Agdal ↔ Hay Riad et Bab Chellah ↔ Hay Riad. Les minimums fixés à la partie A (8 chauffeurs, 12 usagers, 4 trajets) sont atteints, pas les objectifs visés. Avec ces volumes, et des données simulées, les chiffres ci-dessous sont des ordres de grandeur.
+
+### Côté chauffeurs
+
+Les scénarios indiquent que les dix chauffeurs prennent des passagers partout sur la ligne : aux feux et aux ronds-points (C02), aux arrêts de bus (C06), sauf aux endroits interdits ou devant un agent (C01, C04). Tous comptent leurs places de tête (C01 à C10, question C3) et deux reconnaissent des erreurs quand les montées et descentes s'enchaînent (C05, C08).
+
+La plupart partent pleins de la station (C03, C06, C07, C09, C10). Le matin, certains partent avec une ou deux places vides et comptent les remplir en route (C02, C05, et C01 « s'il est sûr de remplir »). En heure creuse, l'attente à la station peut atteindre 20 à 30 minutes (C07).
+
+Face à deux personnes pour une place, il n'y a pas de règle commune. Certains prennent le premier, le plus proche ou celui qui va le plus loin (C01, C03, C05, C07, C09), d'autres prennent la personne seule (C04, C08), d'autres demandent au groupe s'il accepte de se séparer (C02, C06, C10).
+
+Le détour reste rare. Trois chauffeurs ne sortent jamais de la ligne (C03, C07, C09) et C07 précise que les passagers protestent. Les sept autres acceptent 3 à 5 minutes, le plus souvent en fin de ligne ou avec l'accord des passagers (C01, C02, C04, C05, C06, C08, C10).
+
+Sur l'app, un appui unique avec un son est accepté (C01, C02, C06, C08). C06, ancien chauffeur VTC, cite un délai de 15 secondes pour accepter. D'autres préfèrent accepter à l'arrêt (C07), craignent un contrôle de police (C04), voudraient une acceptation automatique (C05) ou refusent qu'une app choisisse à leur place (C10). Les craintes citées sont les fausses réservations (C02) et le coût de l'app (C08).
+
+### Côté usagers
+
+L'attente est le problème qui revient partout (19 réponses sur 19 vont dans ce sens). Elle est plus longue au bord de la route qu'à la station : 15 à 22 minutes à Souissi le matin (U06, U07, U08) contre 8 à 18 minutes à la station de l'Agdal (U01 à U04). Le soir, elle monte à 15 à 25 minutes (U09, U10, U11, U14). Les usagers voient passer 3 à 6 taxis pleins avant de trouver une place (U04, U06, U07, U08, U10, U14).
+
+Personne ne sait à l'avance s'il reste une place : on regarde à travers la vitre (U01, U07, U09), on attend le signe du chauffeur (U03, U13) ou on fait signe à tous les taxis (U02, U06). U02 le résume ainsi : « On fait signe et on espère ».
+
+Pour un détour qui donne une place plus vite, la tolérance va de 3 à 10 minutes, avec 5 minutes le plus souvent (U01, U04, U08, U09, U13). U02 et U10 ne veulent pas dépasser 3 minutes, U06 irait jusqu'à 10. Pour les groupes, U02 et U05 (avec son petit-fils) attendent le taxi suivant pour rester ensemble, U10 et U14 se séparent si besoin.
+
+Dix usagers sur douze utiliseraient l'app (U9), surtout pour réserver tout de suite. Trois aimeraient aussi réserver à l'avance (U02, U10, U14). U03 hésite et U12 n'a pas de smartphone. Les freins cités sont le coût et la consommation d'internet (U02, U11), la batterie (U08), la localisation permanente et les données personnelles (U10), un prix plus élevé qu'au bord de la route (U03), une réservation non respectée par le chauffeur (U07) et le fait de ne pas savoir utiliser les applications (U05, U12). La confiance viendrait de la note et du numéro du taxi (U01, U09), du partage du trajet avec un proche (U02, U14), de la position du taxi sur la carte (U06) et de la possibilité de signaler un chauffeur (U11).
+
+### Chiffres retenus
+
+| Indicateur | Valeur dans les scénarios | Sources |
+| --- | --- | --- |
+| Attente usager, matin, station Agdal | 8 à 18 min | U01, U02, U03, U04 |
+| Attente usager, matin, bord de route Souissi | 15 à 22 min | U06, U07, U08 |
+| Attente usager, soir | 15 à 25 min | U09, U10, U11, U14 |
+| Taxis pleins vus avant une place | 3 à 6 | U04, U06, U07, U08, U10, U14 |
+| Détour accepté par l'usager | 3 à 10 min, médiane 5 min | U01, U02, U04, U06, U08, U09, U10, U13 |
+| Détour accepté par le chauffeur | 0 (3 cas) ou 3 à 5 min (7 cas) | C01 à C10, question C8 |
+| Attente d'un client absent | 0 à 2 min | C04, C06, C08 |
+| Délai d'acceptation cité | 15 s (référence VTC) | C06 |
+| Tarif par place | 6 DH (Agdal ↔ Hay Riad), 7 DH (Bab Chellah ↔ Hay Riad), environ 50 % de plus la nuit | C01, C02, C07, C10, U03, U11 |
+| Attente du taxi à la station | 3 à 5 min en pointe, 20 à 30 min en heure creuse | Remarques terrain, C07 |
+| Durée du trajet | 22 à 30 min | Onglet Relevés lignes |
+
+### Ce qui surprend dans les scénarios
+
+Le vrai problème se trouve en milieu de ligne et non à la station. Les taxis quittent l'Agdal déjà pleins et les usagers de Souissi attendent le plus longtemps. Ce sont aussi les plus intéressés par l'app (U06 : « Si je sais qu'il vient, j'attends tranquille »).
+
+Le comptage de tête se trompe parfois (C05, C08). Le compteur de places de l'app ne sera donc juste que si le chauffeur peut le corriger en un geste.
+
+Une partie du public ne sera jamais dans l'app (U05, U12). L'app devra cohabiter avec le geste de la main, elle ne le remplace pas.
+
+Le paiement n'est presque jamais évoqué : les espèces conviennent dans les scénarios, ce qui confirme que le paiement mobile peut rester une extension.
+
+## 2. Statut des questions et des hypothèses
+
+Les statuts sont donnés par rapport aux formulations de l'étape 1. « Confirmée » ou « infirmée » veut dire ici « confirmée ou infirmée par les scénarios simulés » : aucune ne l'est par des entretiens réels.
+
+### Les 8 questions de l'étape 1
+
+| Question | Statut | Réponse proposée | Sources |
+| --- | --- | --- | --- |
+| Q1. Réserver dans un taxi encore à la station ? | Tranchée (choix de conception) | Non en V1 : la plupart des taxis attendent d'être pleins et le besoin est en milieu de ligne. Seuls les taxis partis de la station sont proposés | C03, C06, C07, C09, C10 ; C02, C05 ; U06, U07, U08 |
+| Q2. Places bloquées à la demande ou à l'acceptation ? | Tranchée (choix de conception) | Bloquées dès la demande pendant un délai court, puis définitives à l'acceptation (règle RM-03) | C01, C06, C07 ; remarques du jeudi |
+| Q3. Acceptation partielle ? | Tranchée (choix de conception) | Non en V1 : demande tout ou rien | U02, U05 contre U10, U14 ; C02, C06, C10 |
+| Q4. Définition du trajet croisé | À valider par l'encadrant | Proposition en règle RM-09 | C01 à C10 (C8) ; U7 |
+| Q5. Les passagers hors app, principal risque sur les places ? | Confirmée | Oui : montée partout sur signe, comptage de tête avec erreurs, usagers sans smartphone | C01 à C10 (C2, C3) ; C05, C08 ; U05, U12 |
+| Q6. Accès au terrain et choix des lignes | Réglée | Deux lignes : Agdal ↔ Hay Riad et Bab Chellah ↔ Hay Riad, qui partagent un tronçon | Onglet Relevés lignes |
+| Q7. Découpage noyau / simplifiable / extensions | À valider par l'encadrant | Découpage de l'étape 1 ; la proposition du tableur s'en écarte sur trois points (partie 7) | Onglet Encadrant |
+| Q8. Rabat seule et réservation immédiate en V1 | À valider par l'encadrant | Oui ; la réservation à l'avance, demandée par 3 usagers sur 12, passe en extension | U02, U10, U14 ; onglet Encadrant |
+
+### Règles métier (H)
+
+| Code | Formulation étape 1 | Statut | Ce que disent les scénarios | Sources |
+| --- | --- | --- | --- | --- |
+| H1 | Le taxi part sans attendre d'être plein | Plutôt infirmée | La règle est d'attendre le plein ; quelques départs incomplets le matin | C03, C06, C07, C09, C10 ; C01, C02, C05 |
+| H2 | Montée en cours de route, n'importe où | Confirmée | Partout, sauf endroits interdits | C01 à C10 (C2) ; U06, U07, U08 |
+| H3 | Tarif fixe par place et par ligne | Confirmée avec réserves | Fixé par les autorités, même prix quel que soit le point de descente ; majoré la nuit, parfois réduit pour un trajet très court | C01, C07 ; C02, U11 ; C04, U08 |
+| H4 | L'agrément appartient au chauffeur | Plutôt infirmée | 3 chauffeurs sur 4 louent l'agrément | C01, C05, C07 contre C10 |
+| H5 | Une seule ligne par jour | Plutôt confirmée | Un chauffeur change selon l'affluence | C02, C07, C10 contre C05 |
+| H6 | Le chauffeur continuera de prendre des passagers hors app | Confirmée | Signe de la main généralisé, public sans smartphone | C01 à C10 (C2) ; U03, U06 ; U05, U12 |
+| H7 | Attente de quelques minutes pour un client absent | Infirmée | Attente de 0 à 2 minutes | C04, C06, C08 |
+| H8 | Le chauffeur accepte de répondre en conduisant | Ouverte | D'accord pour un appui avec son ; réserves sur la sécurité et la police | C01, C02, C06, C08 ; C04, C05, C07, C10 |
+
+### Choix de modélisation (M)
+
+| Code | Point ouvert | Statut | Décision | Sources |
+| --- | --- | --- | --- | --- |
+| M1 | Moment du décompte | Tranché | Blocage à la demande, confirmation à l'acceptation (RM-03) | C06, C07 |
+| M2 | Délai d'expiration | Tranché, valeur à calibrer | 30 s en V1 (RM-04) | C06, C07, C04 |
+| M3 | Déclencheur de En approche, À bord, Terminée | Tranché (choix de conception, sans données) | RM-06 | Aucune |
+| M4 | Représentation d'une ligne | Tranché | Un tracé par sens, sans variantes en V1 | Fichiers GeoJSON |
+| M5 | Tout ou rien ou partiel | Tranché | Tout ou rien (RM-05) | U02, U05, U10, U14 |
+| M6 | Annulation après acceptation | Ouvert, décision provisoire | Libre avant À bord, comptage des annulations pour la modération | U07 (crainte inverse côté chauffeur : C02) |
+| M7 | Trajet croisé | À valider par l'encadrant | RM-09 | C8, U7 |
+
+### Périmètre (P)
+
+| Code | Hypothèse | Statut | Sources |
+| --- | --- | --- | --- |
+| P1 | Une seule ville en V1 | À valider par l'encadrant (Q8) | Onglet Encadrant |
+| P2 | Réservation immédiate seulement | Plutôt confirmée, à valider (Q8) | U01, U04, U08, U13 ; U02, U10, U14 |
+| P3 | Espèces seulement | Confirmée | Remarques terrain (synthèse) |
+| P4 | Navigation par app externe | Plutôt confirmée | C02, C06 utilisent déjà Waze ou un GPS |
+| P5 | Support dans le même back-office | Ouverte, sans données | Aucune |
+
+## 3. Règles métier retenues
+
+Les règles ci-dessous s'appuient sur les scénarios simulés ou, quand ils ne disent rien, sur un choix de conception assumé. Les seuils chiffrés (30 s, 2 min, 3 min, 300 m, 500 m) sont des valeurs de départ, paramétrables, à recalibrer avec le simulateur.
+
+### Décompte des places
+
+Un taxi a une capacité C (6 places). À tout moment, places occupées (passagers à bord, avec ou sans l'app) + places réservées (demandes en cours et réservations acceptées pas encore à bord) ≤ C. Les places libres affichées valent C − occupées − réservées. Cette égalité est garantie par la base de données, dans une transaction, pour que deux demandes simultanées sur la dernière place ne passent jamais toutes les deux.
+
+Exemple : le taxi de Hassan quitte l'Agdal avec 5 passagers. Il reste 1 place. Salma demande 1 place depuis Souissi : la place est bloquée, le taxi affiche 0 place libre aux autres clients. Si Hassan ne répond pas dans les 30 secondes, la demande expire et la place redevient libre.
+
+| ID | Règle | Justification et sources | Statut |
+| --- | --- | --- | --- |
+| RM-01 | Occupées + réservées ≤ capacité, vérifié dans une transaction à chaque changement | Règle absolue du sujet | Retenue |
+| RM-02 | Le chauffeur corrige les places occupées par +1 / −1 en un appui. Un +1 est refusé quand toutes les places restantes sont réservées, et l'app l'affiche en grand | Montées hors app partout et comptage de tête avec erreurs (C01 à C10, C05, C08) ; une place promise dans l'app doit être tenue (U07) | Retenue |
+| RM-03 | Une demande bloque ses places dès sa création. L'acceptation les rend définitives. Refus, expiration ou annulation les libèrent tout de suite | Évite qu'un client soit accepté puis refusé faute de place ; le blocage dure au plus le délai d'expiration | Retenue (choix de conception) |
+| RM-04 | Une demande sans réponse expire après 30 s | 15 s cité pour une app VTC (C06) laisse peu de temps à un chauffeur qui veut répondre à l'arrêt (C07, C04) ; 30 s reste court devant un remplissage de 3 à 5 min en pointe | Provisoire, à calibrer |
+| RM-05 | Une demande de n places est acceptée entière ou refusée, jamais en partie. Un groupe prêt à se séparer fait deux demandes | U02 et U05 veulent rester ensemble ; U10 et U14 peuvent se séparer ; plus simple à garantir en concurrence | Retenue |
+
+### Cycle de vie
+
+| ID | Règle | Justification et sources | Statut |
+| --- | --- | --- | --- |
+| RM-06 | Acceptée → En approche : automatique quand le taxi est à moins de 500 m ou 2 min du client. En approche → À bord : un appui du chauffeur. À bord → Terminée : automatique quand le taxi passe à moins de 100 m de la destination, ou un appui du chauffeur ; les places sont libérées à ce moment | Un geste au plus par étape pour le chauffeur ; pas de données dans les scénarios | Choix de conception |
+| RM-07 | Arrivé au point de prise en charge, le chauffeur peut marquer le client absent après 2 min. La réservation passe dans un nouvel état de sortie, Non présenté, et les places sont libérées | Les chauffeurs n'attendent que 0 à 2 min (C04, C06, C08) ; ce cas n'existe pas dans le cycle du sujet | À valider par l'encadrant (ajoute un état) |
+| RM-08 | Le client peut annuler sans frais jusqu'à À bord. Les annulations après acceptation sont comptées et visibles par la modération | Crainte des fausses réservations (C02) ; pas de paiement dans l'app, donc pas de pénalité financière possible | Provisoire |
+| RM-15 | L'acceptation reste manuelle en V1 | C10 refuse qu'une app décide pour lui ; C05 voudrait l'inverse : option d'acceptation automatique en extension | Retenue |
+
+### Appariement et trajet croisé
+
+| ID | Règle | Justification et sources | Statut |
+| --- | --- | --- | --- |
+| RM-09 | Un taxi d'une autre ligne est proposé si sa ligne partage un tronçon avec le trajet du client, si le client est à moins de 300 m du tracé et devant le taxi, et si la destination est sur le tracé. Aucun détour au milieu de la ligne. En fin de ligne, un détour de 3 min au plus est possible quand le client est le dernier passager à bord | 3 chauffeurs sur 10 ne dévient jamais, les autres seulement en fin de ligne ou avec l'accord des passagers (C01 à C10) ; passagers qui protestent (C07) ; 3 min est la limite basse côté usagers (U02, U10) | À valider par l'encadrant |
+| RM-10 | Les candidats de la même ligne et des lignes croisées sont classés ensemble, d'abord par temps d'attente estimé, puis par note du chauffeur | Le besoin principal est l'attente (U1, U4) | Retenue pour la V1 |
+| RM-11 | Un taxi encore à la station n'est pas proposé. Il devient visible quand il quitte la station | La plupart attendent le plein (C03, C06, C07, C09, C10) ; le besoin est en milieu de ligne (U06, U07, U08) | Retenue |
+
+L'exemple type de trajet croisé : un client à Souissi qui va à Hay Riad peut se voir proposer un taxi Agdal → Hay Riad ou un taxi Bab Chellah → Hay Riad, puisque les deux lignes partagent le tronçon Ibn Sina → Souissi → Hay Riad dans les fichiers GeoJSON. La proposition du tableur (onglet Encadrant) fixe le détour à 5 min ; je propose 3 min, parce que la question U7 mesure ce qu'accepte le client qui gagne une place, alors que le détour est subi par les passagers déjà à bord. Le seuil de 300 m vient aussi de cette proposition et n'est appuyé par aucune réponse : il faudra le justifier.
+
+### Ligne, tarif, agrément
+
+| ID | Règle | Justification et sources | Statut |
+| --- | --- | --- | --- |
+| RM-12 | Le tarif par place est affiché à titre indicatif par ligne, avec la mention de la majoration de nuit ; il est payé en espèces à bord | Tarif fixé par les autorités (C01, C07), majoré la nuit (C02, U11) ; montants à vérifier | Retenue |
+| RM-13 | Le chauffeur déclare sa ligne au début du service et peut la changer en un geste, sauf si une réservation est en cours | C05 change de ligne selon l'affluence | Retenue |
+| RM-14 | Le back-office distingue le titulaire de l'agrément, le véhicule et le chauffeur | 3 chauffeurs sur 4 louent l'agrément (C01, C05, C07) | Retenue ; plusieurs chauffeurs par véhicule reste ouvert |
+
+## 4. Cahier des charges : contexte, objectifs, acteurs, périmètre
+
+### 4.1 Contexte
+
+Le grand taxi intra-ville de Rabat est un transport collectif : jusqu'à 6 passagers qui ne se connaissent pas partagent un véhicule qui suit une ligne connue, par exemple Agdal → Hay Riad. Aujourd'hui, la rencontre entre passagers et places libres se fait au bord de la route, à vue, sans aucun outil. Les scénarios simulés indiquent que l'attente est la plus longue en milieu de ligne (15 à 22 min à Souissi le matin, U06 à U08), que l'usager voit passer 3 à 6 taxis pleins avant de trouver une place, et que le chauffeur compte ses places de tête. Le projet est un PFA de 5IIR (option DDSI, EMSI Rabat, 2026–2027), réalisé par un seul étudiant.
+
+### 4.2 Objectifs
+
+| ID | Objectif | Indicateur de réussite |
+| --- | --- | --- |
+| O1 | Montrer au client, avant que le taxi arrive, s'il aura une place | Places libres et ETA affichés pour chaque taxi candidat |
+| O2 | Ne jamais promettre plus de places qu'il n'en existe | Zéro surréservation au test de concurrence (ENF-01) |
+| O3 | Remplir les places qui se libèrent en cours de ligne | Taux de remplissage mesuré sur le simulateur, avec et sans appariement |
+| O4 | Permettre au chauffeur de tout faire en conduisant, sans lire ni saisir | Chaque action chauffeur en un appui (ENF-09) |
+| O5 | Rendre le système démontrable sans flotte réelle | Simulateur d'une dizaine de taxis sur les 2 lignes relevées |
+
+### 4.3 Acteurs
+
+| Acteur | Type | Rôle |
+| --- | --- | --- |
+| Client | Humain, app Flutter | Cherche un taxi sur son trajet, réserve 1 à 6 places, suit le taxi, note le chauffeur |
+| Chauffeur | Humain, app Flutter (flavor chauffeur) | Déclare sa ligne et ses places, accepte ou refuse, corrige son compteur, dépose les clients |
+| Administrateur | Humain, back-office web | Valide chauffeurs, véhicules et agréments, gère les villes et les lignes, consulte les statistiques |
+| Support / modération | Humain, back-office web (droits réduits) | Traite les signalements, suspend un compte, masque une évaluation |
+| Système | Non humain | Fait expirer les demandes, garantit les places, diffuse les positions, envoie les notifications, détecte approche et dépose |
+| Simulateur | Non humain, outil de test | Fait rouler des taxis et crée des demandes virtuelles sur les lignes réelles |
+
+### 4.4 Périmètre
+
+Le découpage est celui de l'étape 1, mis à jour avec les règles de la partie 3. Il reste à valider par l'encadrant (Q7).
+
+| Niveau | Contenu |
+| --- | --- |
+| Noyau | Cycle de vie complet de la réservation (avec Non présenté si l'encadrant l'accepte) ; garantie des places et test de concurrence ; compteur corrigeable par le chauffeur ; position en temps réel (WebSocket + Redis) avec reconnexion simple ; appariement V1 en règles PostGIS sur la même ligne ; app client (géolocalisation, trajet, liste, réservation, suivi) ; app chauffeur (ligne, places, Accepter / Refuser, carte, dépose) ; JWT par rôle ; simulateur sur les 2 lignes |
+| Important mais simplifiable | Back-office minimal ; notifications push sur 3 événements ; appariement V2 à poids fixes ; trajet croisé simple (RM-09) ; historique et note de 1 à 5 ; gestion simple de la perte de réseau ; navigation par app externe ; module IA simple ; docker-compose et CI minimale ; modération minimale |
+| Extensions | Paiement mobile ; trajets croisés avancés (correspondances, détours en milieu de ligne) ; réservation à l'avance ; acceptation automatique ou vocale côté chauffeur ; météo dans le modèle IA ; plusieurs villes peuplées ; mode hors ligne complet ; partage du trajet avec un proche |
+
+Le partage du trajet avec un proche est demandé dans les scénarios (U02, U14) mais n'est pas dans le sujet : il est classé en extension.
+
+## 5. Cahier des charges : exigences fonctionnelles
+
+Niveau : N = noyau, S = important mais simplifiable, E = extension. La dernière colonne renvoie à la règle métier ou aux scénarios qui justifient l'exigence.
+
+### Client
+
+| ID | Exigence | Niveau | Origine |
+| --- | --- | --- | --- |
+| EF-01 | Le client crée un compte et se connecte avec son numéro de téléphone | N | Sujet |
+| EF-02 | L'app géolocalise le client et détermine sa ville | N | Sujet |
+| EF-03 | Le client choisit sa destination ; l'app trouve les lignes qui relient sa position à cette destination | N | Sujet |
+| EF-04 | Le client voit la liste des taxis candidats avec, pour chacun, les places libres, l'ETA, la note et le numéro du taxi | N | RM-10 ; U01, U09 |
+| EF-05 | Le client réserve de 1 à 6 places dans un taxi ; la demande est tout ou rien | N | RM-05 |
+| EF-06 | Le client voit l'état de sa réservation changer en direct | N | Sujet |
+| EF-07 | Le client suit la position du taxi sur la carte jusqu'à la prise en charge | N | U06 |
+| EF-08 | Le client annule sa réservation tant qu'il n'est pas à bord | N | RM-08 |
+| EF-09 | Le client reçoit une notification quand sa réservation est acceptée, refusée ou expirée, et quand le taxi arrive | S | Sujet |
+| EF-10 | Le client consulte l'historique de ses trajets | S | Sujet |
+| EF-11 | Le client note le chauffeur de 1 à 5 après le trajet | S | Sujet ; U01 |
+| EF-12 | Le client signale un chauffeur | S | U11 |
+| EF-13 | Le client voit le tarif indicatif de la ligne et la mention de la majoration de nuit | S | RM-12 |
+
+### Chauffeur
+
+| ID | Exigence | Niveau | Origine |
+| --- | --- | --- | --- |
+| EF-14 | Le chauffeur crée un compte et dépose les pièces du véhicule et de l'agrément pour validation | S | RM-14 |
+| EF-15 | Le chauffeur démarre son service en choisissant sa ligne et son nombre de places libres | N | RM-13 |
+| EF-16 | Le chauffeur reçoit chaque demande avec une alerte sonore et deux gros boutons Accepter / Refuser | N | C01, C02 |
+| EF-17 | Le chauffeur accepte ou refuse une demande en un appui | N | RM-15 |
+| EF-18 | Le chauffeur corrige ses places occupées par +1 / −1 en un appui | N | RM-02 |
+| EF-19 | Le chauffeur voit sur la carte les clients acceptés et leur point de prise en charge | N | Sujet |
+| EF-20 | Le chauffeur confirme la prise en charge (À bord) en un appui | N | RM-06 |
+| EF-21 | Le chauffeur confirme la dépose en un appui si elle n'a pas été détectée ; les places se libèrent | N | RM-06 |
+| EF-22 | Le chauffeur marque un client absent après 2 min d'attente | N (si validé) | RM-07 |
+| EF-23 | Le chauffeur change de ligne en un geste quand il n'a aucune réservation en cours | S | RM-13 ; C05 |
+| EF-24 | Le chauffeur ouvre une app de navigation externe vers le point de prise en charge | S | P4 ; C02, C06 |
+| EF-25 | Le chauffeur voit les lignes et créneaux où la demande prévue est forte | S | Module IA |
+| EF-26 | Le chauffeur termine son service ; son taxi disparaît des résultats | N | Sujet |
+
+### Administrateur
+
+| ID | Exigence | Niveau | Origine |
+| --- | --- | --- | --- |
+| EF-27 | L'administrateur valide ou refuse un chauffeur, un véhicule et un agrément, en distinguant le titulaire de l'agrément du chauffeur | S | RM-14 |
+| EF-28 | L'administrateur gère les villes et les lignes, avec import d'un fichier GeoJSON par ligne et par sens | S | M4 |
+| EF-29 | L'administrateur modifie les seuils : délai d'expiration, corridor, détour, attente du client absent | S | RM-04, RM-07, RM-09 |
+| EF-30 | L'administrateur consulte les statistiques : réservations par ligne et par créneau, taux d'expiration et de refus, prévision de demande | S | Sujet |
+
+### Support / modération
+
+| ID | Exigence | Niveau | Origine |
+| --- | --- | --- | --- |
+| EF-31 | Le support consulte les signalements et l'historique d'une réservation | S | U11 |
+| EF-32 | Le support suspend ou réactive un compte | S | Sujet |
+| EF-33 | Le support masque une évaluation abusive | S | Sujet |
+| EF-34 | Le support voit les clients qui annulent souvent après acceptation | S | RM-08 ; C02 |
+
+### Système
+
+| ID | Exigence | Niveau | Origine |
+| --- | --- | --- | --- |
+| EF-35 | Le système garantit occupées + réservées ≤ capacité à chaque opération, dans une transaction | N | RM-01 |
+| EF-36 | Le système bloque les places dès la demande et les libère au refus, à l'expiration ou à l'annulation | N | RM-03 |
+| EF-37 | Le système fait expirer une demande sans réponse après le délai paramétré | N | RM-04 |
+| EF-38 | Le système reçoit les positions des chauffeurs, garde l'état vivant dans Redis et le diffuse aux seuls clients concernés | N | Sujet |
+| EF-39 | Le système calcule les taxis candidats (places, corridor, sens, destination après la prise en charge) avec PostGIS, et l'ETA avec OSRM | N | Sujet ; RM-11 |
+| EF-40 | Le système classe les candidats par un score à poids fixes (attente, détour, note) | S | Sujet (V2) |
+| EF-41 | Le système propose les taxis des lignes croisées selon RM-09 | S | RM-09 |
+| EF-42 | Le système détecte l'approche et la dépose à partir des positions | N | RM-06 |
+| EF-43 | Le système marque un taxi « position non à jour » quand il ne reçoit plus de position, et rejette une acceptation arrivée après l'expiration | N | Cas limite du sujet |
+| EF-44 | Le système archive chaque trajet dans PostgreSQL pour les statistiques et le module IA | N | Sujet |
+| EF-45 | Le système prévoit la demande par ligne et par créneau horaire | S | Module IA |
+
+### Simulateur
+
+| ID | Exigence | Niveau | Origine |
+| --- | --- | --- | --- |
+| EF-46 | Le simulateur fait rouler une dizaine de taxis sur les lignes GeoJSON en envoyant leurs positions comme une vraie app chauffeur | N | Sujet |
+| EF-47 | Le simulateur crée des demandes de clients avec des pics le matin et à la sortie des bureaux, et des passagers hors app | N | Sujet ; Q5 |
+| EF-48 | Le simulateur produit un historique de réservations utilisable par le module IA | S | Sujet |
+
+## 6. Cahier des charges : exigences non fonctionnelles, contraintes, hypothèses restantes
+
+### 6.1 Exigences non fonctionnelles
+
+Les valeurs cibles sont des objectifs de départ, à mesurer avec le simulateur et les tests de charge. Celles qui touchent la batterie et les données mobiles n'ont pas de référence dans les scénarios : il faudra d'abord mesurer, puis ajuster la cible.
+
+| ID | Catégorie | Exigence | Valeur cible | Justification |
+| --- | --- | --- | --- | --- |
+| ENF-01 | Cohérence | Aucune surréservation en concurrence | 0 surréservation sur 100 essais où 50 clients visent en même temps la dernière place | RM-01 |
+| ENF-02 | Performance | Temps de réponse d'une demande de réservation | p95 < 500 ms avec 10 taxis et 50 clients simulés | Le chauffeur n'a que 30 s pour répondre (RM-04) |
+| ENF-03 | Temps réel | Retard entre l'envoi d'une position et son affichage chez le client | p95 < 3 s en réseau normal | Suivi en direct (U06) |
+| ENF-04 | Temps réel / batterie | Fréquence d'envoi de la position chauffeur | Toutes les 5 s en mouvement, toutes les 30 s à l'arrêt | Compromis fluidité / batterie |
+| ENF-05 | Fiabilité | Détection d'un taxi déconnecté | Marqué « non à jour » après 20 s sans position, retiré des résultats après 60 s | Ne pas proposer un taxi fantôme |
+| ENF-06 | Fiabilité | Reconnexion après une coupure | Automatique, moins de 10 s après le retour du réseau | Aucun geste du chauffeur en conduisant |
+| ENF-07 | Notifications | Délai de réception d'une notification push | Moins de 10 s dans 95 % des cas (dépend de FCM) | Le client n'a pas l'app ouverte |
+| ENF-08 | Données mobiles | Consommation de l'app client pendant le suivi | Cible à fixer après mesure, en Mo par trajet de 30 min | Coût d'internet (U02, U11) |
+| ENF-09 | Ergonomie chauffeur | Toute action pendant le service tient en un appui, sans lecture ni saisie de texte ; alerte sonore distincte par événement ; boutons d'au moins 72 dp | 100 % des actions de EF-15 à EF-26 | Contrainte du sujet ; C01 (« Un bouton, d'accord. Lire, non. ») |
+| ENF-10 | Batterie | Consommation de l'app chauffeur sur un service | Cible à fixer après mesure, en % par heure | C02 a un chargeur, C08 pas toujours internet |
+| ENF-11 | Sécurité | Authentification et transport | JWT par rôle avec jeton court et jeton de rafraîchissement ; HTTPS et WSS ; mots de passe hachés | Sujet |
+| ENF-12 | Vie privée | Position du client | Envoyée seulement pendant une recherche ou une réservation active ; pas de suivi en arrière-plan hors réservation | U10 (localisation permanente) |
+| ENF-13 | Déploiement | Lancement de l'ensemble | Une seule commande docker compose | Sujet |
+| ENF-14 | Qualité | Tests automatisés | Chaque règle de RM-01 à RM-09 a au moins un test | Partie 3 |
+| ENF-15 | Langue | Langue de l'interface | Français en V1 ; arabe en extension | U03, U05 parlent darija ; à confirmer |
+
+### 6.2 Contraintes
+
+- Stack suggérée par le sujet : Flutter (deux flavors), NestJS ou Spring Boot, PostgreSQL + PostGIS, Redis, OSRM, Firebase Cloud Messaging, React ou Vue.js, Docker. Le choix du backend reste à justifier à l'étape suivante.
+- Aucun service payant : cartes OpenStreetMap et OSRM hébergé localement.
+- Une seule personne pendant 14 semaines, ce qui impose le découpage de la partie 4.4.
+- Pas de flotte réelle : toute démonstration passe par le simulateur.
+- Paiement en espèces à bord, hors de l'app.
+- Sécurité au volant : l'usage du téléphone en conduisant est encadré par le code de la route. La règle exacte et ses conséquences pour l'app chauffeur sont à vérifier (C04 craint un contrôle).
+- Données personnelles : le traitement des positions et des numéros de téléphone relève de la loi marocaine 09-08. Pour un PFA sans mise en production, il suffit d'appliquer la minimisation (ENF-12) et de le mentionner dans le rapport.
+
+### 6.3 Hypothèses restantes
+
+| N° | Hypothèse | Comment la lever |
+| --- | --- | --- |
+| HR-1 | Toutes les tendances de la partie 1 viennent de scénarios simulés | Quelques vrais entretiens, même peu nombreux, à la station de l'Agdal |
+| HR-2 | Tarifs de 6 DH et 7 DH, majoration de nuit d'environ 50 % | Vérification sur place ou auprès des autorités |
+| HR-3 | Tracés GeoJSON approximatifs, points de montée et de descente incomplets | Recalage sur OpenStreetMap ou vrai relevé GPS |
+| HR-4 | H8 : le chauffeur répondra à une demande en roulant | Test de l'app chauffeur avec un vrai chauffeur, à l'arrêt puis en situation |
+| HR-5 | Seuils de RM-04, RM-06, RM-07 et RM-09 | Calibrage avec le simulateur |
+| HR-6 | Un véhicule a un seul chauffeur à la fois | Question à ajouter au guide chauffeur |
+| HR-7 | Heures de pointe 07:30–09:30 et 17:30–19:30 (fichiers GeoJSON) | Aucune réponse ne les donne directement ; à confirmer |
+| HR-8 | M6 : annulation libre, sans pénalité | Observation des annulations sur le simulateur ; avis de l'encadrant |
+| HR-9 | P5 : support dans le même back-office que l'administrateur | Choix de conception à l'étape suivante |
+
+## 7. Points à faire valider par l'encadrant
+
+Rien de ce qui suit n'est validé. Les propositions de l'onglet « Encadrant Q4 Q7 Q8 » sont les tiennes, pas ses réponses.
+
+| N° | Point | Proposition | Ce qui demande son avis |
+| --- | --- | --- | --- |
+| V1 | Q4. Définition du trajet croisé | RM-09 : ligne qui partage un tronçon, client à moins de 300 m du tracé et devant le taxi, destination sur le tracé, détour seulement en fin de ligne et de 3 min au plus | Ta proposition du tableur dit 5 min ; je propose 3 min (partie 3). Le seuil de 300 m n'a pas encore de justification |
+| V2 | Q7. Périmètre pour un PFA en solo | Découpage de la partie 4.4, repris de l'étape 1 | Ta proposition du tableur diffère sur trois points : l'appariement V1 y est « simplifiable » alors qu'il est dans le noyau à l'étape 1 ; le module IA y est une extension « si le temps le permet » alors que le sujet le demande et que l'étape 1 le met en simplifiable ; notifications, historique et évaluation n'y figurent pas. Il faut choisir une version avant de la soumettre |
+| V3 | Q8. Rabat seule, 2 lignes, réservation immédiate | Oui ; réservation à l'avance en extension | 3 usagers sur 12 la demandent dans les scénarios (U02, U10, U14) |
+| V4 | Nouvel état de sortie Non présenté | RM-07 | Il modifie le cycle de vie donné par le sujet |
+| V5 | Étude de terrain simulée | La présenter comme « étude préliminaire par scénarios simulés », complétée si possible par quelques vrais entretiens | Le sujet demande une étude de terrain auprès de chauffeurs et d'usagers : il faut savoir si une étude simulée est acceptable, et à quelles conditions |
+| V6 | Acceptation en conduisant (H8) | Acceptation manuelle en un appui, avec alerte sonore ; acceptation automatique ou vocale en extension | Question de sécurité routière et de règlement, qui dépasse le choix technique |
+
+V2 et V5 sont les plus urgents : le premier fixe la charge de travail des 12 semaines restantes, le second la validité de toute la partie analyse du rapport.

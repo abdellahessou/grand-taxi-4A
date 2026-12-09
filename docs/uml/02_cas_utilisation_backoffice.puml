@@ -1,0 +1,45 @@
+@startuml cas_utilisation_backoffice
+' Cas d'utilisation : back-office et traitements du système
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Support /\nmodération" as SUP
+actor "Administrateur" as ADM
+actor "Système" as SYS <<système>>
+
+ADM --|> SUP
+
+rectangle "Back-office" {
+  usecase "Valider un chauffeur (S)" as UC30
+  usecase "Valider un véhicule\net un agrément (S)" as UC31
+  usecase "Gérer les villes\net les lignes (S)" as UC32
+  usecase "Importer un tracé\nGeoJSON (S)" as UC33
+  usecase "Paramétrer les seuils\n(expiration, corridor, détour) (S)" as UC34
+  usecase "Consulter les statistiques (S)" as UC35
+  usecase "Consulter la prévision\nde demande (S)" as UC36
+  usecase "Traiter un signalement (S)" as UC40
+  usecase "Suspendre / réactiver\nun compte (S)" as UC41
+  usecase "Masquer une évaluation (S)" as UC42
+  usecase "Voir les annulations\nrépétées (S)" as UC43
+  usecase "Prévoir la demande par\nligne et créneau (S)" as UC50
+}
+
+ADM --> UC30
+ADM --> UC31
+ADM --> UC32
+ADM --> UC34
+ADM --> UC35
+
+SUP --> UC40
+SUP --> UC41
+SUP --> UC42
+SUP --> UC43
+
+UC33 ..> UC32 : <<extend>>
+UC36 ..> UC35 : <<extend>>
+UC40 ..> UC41 : <<extend>>
+
+UC50 <-- SYS
+
+note "L'administrateur hérite des droits\ndu support (généralisation)." as N1
+@enduml

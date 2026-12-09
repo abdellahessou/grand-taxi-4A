@@ -1,0 +1,30 @@
+@startuml sequence_concurrence
+' Deux clients réservent la dernière place à la même seconde
+participant "Salma\n(app client)" as S
+participant "Karim\n(app client)" as K
+participant "Service réservation\n(instance 1)" as R1
+participant "Service réservation\n(instance 2)" as R2
+database "PostgreSQL" as PG
+
+note over PG
+  Service 42 (taxi de Hassan) :
+  capacité 6, occupées 5, réservées 0
+  => 1 place libre
+end note
+
+S -> R1 : POST /reservations {n = 1}
+K -> R2 : POST /reservations {n = 1}
+R1 -> PG : BEGIN ; SELECT ... FROM service_taxi\nWHERE id = 42 FOR UPDATE
+R2 -> PG : BEGIN ; SELECT ... FROM service_taxi\nWHERE id = 42 FOR UPDATE
+note right of R2 : en attente : la ligne\nest verrouillée par R1
+R1 -> PG : 1 <= 6 - 5 - 0 : INSERT réservation\nplaces_reservees = 1 ; COMMIT
+PG --> R2 : verrou libéré : occupées 5, réservées 1
+R2 -> PG : 1 > 6 - 5 - 1 : ROLLBACK
+R1 --> S : 201 DEMANDEE
+R2 --> K : 409 plus de place libre
+
+note over PG
+  Dernier filet de sécurité :
+  CHECK (places_occupees + places_reservees <= capacite)
+end note
+@enduml

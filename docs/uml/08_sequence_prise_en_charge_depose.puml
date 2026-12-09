@@ -1,0 +1,55 @@
+@startuml sequence_prise_en_charge_depose
+' Approche, arrivée au point, prise en charge (ou client absent, abandon, perte de position) et dépose
+participant "App chauffeur" as ACH
+participant "Service réservation" as RES
+database "Redis" as RD
+database "PostgreSQL" as PG
+participant "Passerelle WebSocket" as WS
+participant "App client" as AC
+
+note over RES : à chaque position reçue, le service vérifie\nles réservations actives du taxi
+RES -> RES : distance taxi - client <= 500 m ?
+RES -> PG : ACCEPTEE -> EN_APPROCHE
+RES -> WS : EN_APPROCHE
+WS -> AC : « Votre taxi arrive (2 min) »
+RES -> RES : distance taxi - point de prise en charge <= 100 m ? (paramètre)
+RES -> RD : HSET resa:812 attente_debut = maintenant
+RES -> WS : ARRIVE_AU_POINT
+WS -> ACH : compte à rebours 2 min (bouton ABSENT grisé)
+WS -> AC : « Votre taxi est au point de prise en charge »
+
+alt client présent
+  ACH -> RES : confirmerPriseEnCharge(812) (bouton « À bord »)
+  RES -> PG : BEGIN ; FOR UPDATE ; état = A_BORD\nplaces_reservees -= n ; places_occupees += n ; COMMIT
+  RES -> RES : distance taxi - destination <= 100 m ?
+  RES -> PG : BEGIN ; FOR UPDATE ; état = TERMINEE\nplaces_occupees -= n ; COMMIT
+  RES -> WS : TERMINEE
+  WS -> ACH : places libres mises à jour (son court)
+  WS -> AC : écran « Noter le chauffeur »
+else client absent, maintenant - attente_debut >= 2 min
+  ACH -> RES : marquerAbsent(812) (bouton « ABSENT » actif)
+  RES -> RD : HGET resa:812 attente_debut (vérification serveur)
+  RES -> PG : BEGIN ; FOR UPDATE ; état = NON_PRESENTE\nplaces_reservees -= n ; COMMIT
+  RES -> WS : NON_PRESENTE
+  WS -> AC : « Le chauffeur ne vous a pas trouvé »
+else le chauffeur abandonne (avant la prise en charge)
+  ACH -> RES : abandonner(812) (appui long)
+  RES -> RD : vitesse du taxi ≈ 0 ? (sinon refus)
+  RES -> PG : BEGIN ; FOR UPDATE ; état = ANNULEE, motif = CHAUFFEUR\nplaces_reservees -= n ; COMMIT
+  RES -> WS : ANNULEE (CHAUFFEUR)
+  WS -> AC : « Le chauffeur a annulé votre réservation »
+else le taxi n'envoie plus de position
+  RES -> RD : tâche périodique : âge de la dernière position
+  RES -> WS : après 60 s : POSITION_INDISPONIBLE
+  WS -> AC : avertissement, la réservation reste active
+  RES -> PG : après 3 min : BEGIN ; FOR UPDATE ; état = ANNULEE,\nmotif = SYSTEME ; places_reservees -= n ; COMMIT
+  RES -> WS : ANNULEE (SYSTEME)
+  WS -> AC : « Réservation annulée : taxi injoignable »
+  WS -> ACH : notification à la reconnexion
+end
+
+note over ACH, AC
+  Seuils paramétrables : 100 m, 2 min, 60 s, 3 min.
+  abandonner() est refusé si le taxi roule ; marquerAbsent() est refusé avant 2 min d'attente.
+end note
+@enduml

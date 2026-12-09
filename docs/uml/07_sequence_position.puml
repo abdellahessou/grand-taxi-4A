@@ -1,0 +1,28 @@
+@startuml sequence_position
+' Diffusion de la position en temps réel, perte de réseau et reconnexion
+participant "App chauffeur" as ACH
+participant "Passerelle WebSocket" as WS
+database "Redis" as R
+participant "Surveillance\n(watchdog)" as WD
+participant "App client\n(abonnée au taxi 42)" as AC
+
+loop toutes les 5 s en mouvement, 30 s à l'arrêt
+  ACH -> WS : position {lat, lon, vitesse, horodatage}
+  WS -> R : GEOADD taxis:ligne:3 ; HSET taxi:42 last_seen
+  WS -> R : PUBLISH taxi:42:position
+  R --> WS : message reçu par les instances abonnées
+  WS -> AC : position du taxi 42
+end
+
+== perte de réseau côté chauffeur ==
+WD -> R : taxis dont last_seen date de plus de 20 s
+R --> WD : [taxi 42]
+WD -> WS : taxi 42 « position non à jour »
+WS -> AC : dernière position affichée en gris
+note over WD : au-delà de 60 s, le taxi est\nretiré des résultats de recherche
+
+== retour du réseau ==
+ACH -> WS : reconnexion automatique (attente 1, 2, 4 s...)\n+ dernière position
+WS -> R : HSET taxi:42 last_seen
+WS -> AC : position à jour
+@enduml

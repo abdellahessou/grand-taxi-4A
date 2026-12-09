@@ -1,0 +1,65 @@
+@startuml cas_utilisation_apps
+' Cas d'utilisation : app client et app chauffeur
+' N = noyau, S = simplifiable (voir CDC, partie 4.4)
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Client" as C
+actor "Chauffeur" as CH
+actor "Simulateur" as SIM
+actor "Système\n(horloge, positions)" as SYS <<système>>
+
+SIM --|> CH
+SIM --|> C
+
+rectangle "Plateforme Grand Taxi" {
+  package "App client" {
+    usecase "Rechercher un taxi\nsur son trajet (N)" as UC01
+    usecase "Proposer les taxis\ndes lignes croisées (S)" as UC02
+    usecase "Réserver 1 à 6 places (N)" as UC03
+    usecase "Suivre le taxi\nen direct (N)" as UC04
+    usecase "Annuler une réservation (N)" as UC05
+    usecase "Consulter l'historique (S)" as UC06
+    usecase "Noter le chauffeur (S)" as UC07
+    usecase "Signaler un chauffeur (S)" as UC08
+  }
+  package "App chauffeur" {
+    usecase "Démarrer / terminer\nle service (N)" as UC10
+    usecase "Répondre à une demande\n(accepter / refuser) (N)" as UC11
+    usecase "Corriger le compteur\nde places +1 / -1 (N)" as UC12
+    usecase "Confirmer la prise\nen charge (N)" as UC13
+    usecase "Marquer le client\nabsent (N, à valider)" as UC14
+    usecase "Confirmer la dépose (N)" as UC15
+    usecase "Changer de ligne (S)" as UC16
+    usecase "Envoyer sa position (N)" as UC17
+  }
+  usecase "Bloquer les places\ndans une transaction (N)" as UC20
+  usecase "Faire expirer\nune demande (N)" as UC21
+  usecase "Détecter l'approche\net la dépose (N)" as UC22
+}
+
+C --> UC01
+C --> UC03
+C --> UC04
+C --> UC05
+C --> UC06
+C --> UC07
+C --> UC08
+
+CH --> UC10
+CH --> UC11
+CH --> UC12
+CH --> UC13
+CH --> UC15
+CH --> UC16
+CH --> UC17
+
+UC02 ..> UC01 : <<extend>>
+UC03 ..> UC20 : <<include>>
+UC14 ..> UC13 : <<extend>>\n[client absent après 2 min]
+
+UC21 <-- SYS
+UC22 <-- SYS
+
+note "Tous les cas d'utilisation\nexigent une authentification\n(JWT par rôle)." as N1
+@enduml

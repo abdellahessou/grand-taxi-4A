@@ -1,0 +1,258 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1645" height="1192" viewBox="0 0 1645 1192" font-family="Inter, DejaVu Sans, sans-serif" xmlns:c2pa="http://c2pa.org/manifest"><title>Modèle de données</title><defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#23262D"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#23262D" stroke-width="1.4"/></marker>
+<marker id="tri" viewBox="0 0 12 12" refX="11.5" refY="6" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M0,0 L12,6 L0,12 z" fill="#FFFFFF" stroke="#23262D" stroke-width="1.2"/></marker>
+<marker id="diamond" viewBox="0 0 16 10" refX="15" refY="5" markerWidth="16" markerHeight="10" orient="auto-start-reverse"><path d="M1,5 L8,1 L15,5 L8,9 z" fill="#23262D"/></marker>
+</defs><rect width="1645" height="1192" fill="#FFFFFF"/><rect x="20.0" y="20.0" width="211.8" height="86.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="20.0" y="20.0" width="211.8" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="125.9" y="40.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">TitulaireAgrement</text>
+<text x="30.0" y="65.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
+<text x="30.0" y="81.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">nom : varchar</text>
+<text x="30.0" y="97.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">telephone : varchar</text>
+<rect x="20.0" y="156.0" width="211.8" height="134.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="20.0" y="156.0" width="211.8" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="125.9" y="176.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">Agrement</text>
+<text x="30.0" y="201.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
+<text x="30.0" y="217.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">numero : varchar «unique»</text>
+<text x="30.0" y="233.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">titulaire_id : UUID «FK»</text>
+<text x="30.0" y="249.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">ville_id : UUID «FK»</text>
+<text x="30.0" y="265.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">statut : StatutValidation</text>
+<text x="30.0" y="281.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">date_fin : date</text>
+<rect x="20.0" y="412.0" width="211.8" height="134.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="20.0" y="412.0" width="211.8" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="125.9" y="432.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">Vehicule</text>
+<text x="30.0" y="457.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
+<text x="30.0" y="473.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">immatriculation : varchar «unique»</text>
+<text x="30.0" y="489.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">numero_taxi : varchar</text>
+<text x="30.0" y="505.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">capacite : smallint = 6</text>
+<text x="30.0" y="521.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">agrement_id : UUID «FK»</text>
+<text x="30.0" y="537.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">statut : StatutValidation</text>
+<rect x="20.0" y="758.0" width="211.8" height="134.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="20.0" y="758.0" width="211.8" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="125.9" y="778.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">TransitionEtat</text>
+<text x="30.0" y="803.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">id : bigint «PK»</text>
+<text x="30.0" y="819.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">reservation_id : UUID «FK»</text>
+<text x="30.0" y="835.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">de : EtatReservation</text>
+<text x="30.0" y="851.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">vers : EtatReservation</text>
+<text x="30.0" y="867.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">acteur : varchar</text>
+<text x="30.0" y="883.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">horodatage : timestamptz</text>
+<rect x="20.0" y="952.0" width="211.8" height="102.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="20.0" y="952.0" width="211.8" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="125.9" y="972.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">Evaluation</text>
+<text x="30.0" y="997.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">reservation_id : UUID «PK, FK»</text>
+<text x="30.0" y="1013.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">note : smallint CHECK (1..5)</text>
+<text x="30.0" y="1029.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">masquee : boolean</text>
+<text x="30.0" y="1045.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">cree_le : timestamptz</text>
+<rect x="321.8" y="20.0" width="492.8" height="86.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="321.8" y="20.0" width="492.8" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="568.2" y="40.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">Ville</text>
+<text x="331.8" y="65.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
+<text x="331.8" y="81.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">nom : varchar</text>
+<text x="331.8" y="97.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">emprise : geometry(Polygon, 4326)</text>
+<rect x="321.8" y="412.0" width="492.8" height="266.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="321.8" y="412.0" width="492.8" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="568.2" y="432.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">ServiceTaxi</text>
+<text x="331.8" y="457.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
+<text x="331.8" y="473.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">chauffeur_id : UUID «FK»</text>
+<text x="331.8" y="489.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">vehicule_id : UUID «FK»</text>
+<text x="331.8" y="505.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">ligne_id : UUID «FK»</text>
+<text x="331.8" y="521.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">capacite : smallint</text>
+<text x="331.8" y="537.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">places_occupees : smallint</text>
+<text x="331.8" y="553.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">places_reservees : smallint</text>
+<text x="331.8" y="569.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">a_la_station : boolean</text>
+<text x="331.8" y="585.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">debut : timestamptz</text>
+<text x="331.8" y="601.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">fin : timestamptz</text>
+<polyline points="321.8,608.0 814.5,608.0" fill="none" stroke="#23262D" stroke-width="1"/>
+<text x="331.8" y="619.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#7A2E2E">CHECK (places_occupees + places_reservees &lt;= capacite)</text>
+<text x="331.8" y="635.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#7A2E2E">CHECK (places_occupees &gt;= 0 AND places_reservees &gt;= 0)</text>
+<text x="331.8" y="651.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#7A2E2E">UNIQUE (chauffeur_id) WHERE fin IS NULL</text>
+<text x="331.8" y="667.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#7A2E2E">UNIQUE (vehicule_id) WHERE fin IS NULL</text>
+<rect x="321.8" y="758.0" width="492.8" height="314.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="321.8" y="758.0" width="492.8" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="568.2" y="778.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">Reservation</text>
+<text x="331.8" y="803.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
+<text x="331.8" y="819.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">client_id : UUID «FK»</text>
+<text x="331.8" y="835.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">service_id : UUID «FK»</text>
+<text x="331.8" y="851.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">nb_places : smallint CHECK (1..6)</text>
+<text x="331.8" y="867.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">etat : EtatReservation</text>
+<text x="331.8" y="883.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">motif_annulation : MotifAnnulation [0..1]</text>
+<text x="331.8" y="899.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">point_prise_en_charge : geometry(Point, 4326)</text>
+<text x="331.8" y="915.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">point_depose : geometry(Point, 4326)</text>
+<text x="331.8" y="931.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">abscisse_pec_m : integer</text>
+<text x="331.8" y="947.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">abscisse_depose_m : integer</text>
+<text x="331.8" y="963.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">trajet_croise : boolean</text>
+<text x="331.8" y="979.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">cle_idempotence : UUID «unique»</text>
+<text x="331.8" y="995.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">demandee_le : timestamptz</text>
+<text x="331.8" y="1011.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">expire_le : timestamptz</text>
+<text x="331.8" y="1027.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">terminee_le : timestamptz</text>
+<polyline points="321.8,1034.0 814.5,1034.0" fill="none" stroke="#23262D" stroke-width="1"/>
+<text x="331.8" y="1045.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#7A2E2E">UNIQUE (client_id) WHERE etat IN (DEMANDEE, ACCEPTEE, EN_APPROCHE, A_BORD)</text>
+<text x="331.8" y="1061.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#7A2E2E">CHECK ((etat = 'ANNULEE') = (motif_annulation IS NOT NULL))</text>
+<rect x="904.5" y="20.0" width="212.4" height="182.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="904.5" y="20.0" width="212.4" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="1010.8" y="40.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">Ligne</text>
+<text x="914.5" y="65.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
+<text x="914.5" y="81.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">ville_id : UUID «FK»</text>
+<text x="914.5" y="97.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">nom : varchar</text>
+<text x="914.5" y="113.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">sens : Sens</text>
+<text x="914.5" y="129.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">trace : geometry(LineString, 4326)</text>
+<text x="914.5" y="145.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">longueur_m : integer</text>
+<text x="914.5" y="161.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">tarif_dh : numeric(5,2)</text>
+<text x="914.5" y="177.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">tarif_nuit_dh : numeric(5,2)</text>
+<text x="914.5" y="193.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">active : boolean</text>
+<rect x="904.5" y="412.0" width="212.4" height="118.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="904.5" y="412.0" width="212.4" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="1010.8" y="432.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">Chauffeur</text>
+<text x="914.5" y="457.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
+<text x="914.5" y="473.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">utilisateur_id : UUID «FK»</text>
+<text x="914.5" y="489.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">numero_permis : varchar</text>
+<text x="914.5" y="505.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">statut : StatutValidation</text>
+<text x="914.5" y="521.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">note_moyenne : numeric(2,1)</text>
+<rect x="904.5" y="778.0" width="212.4" height="134.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="904.5" y="778.0" width="212.4" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="1010.8" y="798.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">Utilisateur</text>
+<text x="914.5" y="823.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
+<text x="914.5" y="839.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">telephone : varchar «unique»</text>
+<text x="914.5" y="855.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">mot_de_passe_hash : varchar</text>
+<text x="914.5" y="871.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">role : Role</text>
+<text x="914.5" y="887.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">suspendu : boolean</text>
+<text x="914.5" y="903.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">cree_le : timestamptz</text>
+<rect x="904.5" y="1002.0" width="212.4" height="102.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="904.5" y="1002.0" width="212.4" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="1010.8" y="1022.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">AppareilNotification</text>
+<text x="914.5" y="1047.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
+<text x="914.5" y="1063.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">utilisateur_id : UUID «FK»</text>
+<text x="914.5" y="1079.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">jeton_fcm : varchar</text>
+<text x="914.5" y="1095.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">plateforme : varchar</text>
+<rect x="1207.0" y="20.0" width="200.1" height="134.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="1207.0" y="20.0" width="200.1" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="1307.0" y="40.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">Arret</text>
+<text x="1217.0" y="65.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
+<text x="1217.0" y="81.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">ligne_id : UUID «FK»</text>
+<text x="1217.0" y="97.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">nom : varchar</text>
+<text x="1217.0" y="113.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">position : geometry(Point, 4326)</text>
+<text x="1217.0" y="129.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">ordre : smallint</text>
+<text x="1217.0" y="145.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">abscisse_m : integer</text>
+<rect x="1207.0" y="214.0" width="200.1" height="118.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="1207.0" y="214.0" width="200.1" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="1307.0" y="234.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">PrevisionDemande</text>
+<text x="1217.0" y="259.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">id : bigint «PK»</text>
+<text x="1217.0" y="275.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">ligne_id : UUID «FK»</text>
+<text x="1217.0" y="291.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">creneau_debut : timestamptz</text>
+<text x="1217.0" y="307.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">passagers_prevus : numeric</text>
+<text x="1217.0" y="323.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">version_modele : varchar</text>
+<rect x="1207.0" y="778.0" width="200.1" height="134.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="1207.0" y="778.0" width="200.1" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="1307.0" y="798.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">Signalement</text>
+<text x="1217.0" y="823.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
+<text x="1217.0" y="839.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">auteur_id : UUID «FK»</text>
+<text x="1217.0" y="855.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">chauffeur_id : UUID «FK»</text>
+<text x="1217.0" y="871.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">reservation_id : UUID «FK»</text>
+<text x="1217.0" y="887.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">motif : text</text>
+<text x="1217.0" y="903.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">statut : varchar</text>
+<rect x="1207.0" y="1002.0" width="200.1" height="86.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="1207.0" y="1002.0" width="200.1" height="30.0" rx="3" fill="#EEF2FB" stroke="#23262D" stroke-width="1.3"/>
+<text x="1307.0" y="1022.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">Parametre</text>
+<text x="1217.0" y="1047.0" font-size="11.5" font-weight="600" text-anchor="start" fill="#23262D">cle : varchar «PK»</text>
+<text x="1217.0" y="1063.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">valeur : varchar</text>
+<text x="1217.0" y="1079.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">modifie_le : timestamptz</text>
+<rect x="1497.0" y="20.0" width="124.6" height="118.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="1497.0" y="20.0" width="124.6" height="46.0" rx="3" fill="#FFF8DC" stroke="#23262D" stroke-width="1.3"/>
+<text x="1559.3" y="38.0" font-size="10.5" font-weight="400" font-style="italic" text-anchor="middle" fill="#23262D">«enumeration»</text>
+<text x="1559.3" y="55.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">Role</text>
+<text x="1507.0" y="81.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">CLIENT</text>
+<text x="1507.0" y="97.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">CHAUFFEUR</text>
+<text x="1507.0" y="113.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">ADMIN</text>
+<text x="1507.0" y="129.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">SUPPORT</text>
+<rect x="1497.0" y="168.0" width="124.6" height="198.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="1497.0" y="168.0" width="124.6" height="46.0" rx="3" fill="#FFF8DC" stroke="#23262D" stroke-width="1.3"/>
+<text x="1559.3" y="186.0" font-size="10.5" font-weight="400" font-style="italic" text-anchor="middle" fill="#23262D">«enumeration»</text>
+<text x="1559.3" y="203.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">EtatReservation</text>
+<text x="1507.0" y="229.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">DEMANDEE</text>
+<text x="1507.0" y="245.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">ACCEPTEE</text>
+<text x="1507.0" y="261.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">EN_APPROCHE</text>
+<text x="1507.0" y="277.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">A_BORD</text>
+<text x="1507.0" y="293.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">TERMINEE</text>
+<text x="1507.0" y="309.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">REFUSEE</text>
+<text x="1507.0" y="325.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">ANNULEE</text>
+<text x="1507.0" y="341.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">EXPIREE</text>
+<text x="1507.0" y="357.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">NON_PRESENTE</text>
+<rect x="1497.0" y="396.0" width="124.6" height="102.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="1497.0" y="396.0" width="124.6" height="46.0" rx="3" fill="#FFF8DC" stroke="#23262D" stroke-width="1.3"/>
+<text x="1559.3" y="414.0" font-size="10.5" font-weight="400" font-style="italic" text-anchor="middle" fill="#23262D">«enumeration»</text>
+<text x="1559.3" y="431.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">MotifAnnulation</text>
+<text x="1507.0" y="457.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">CLIENT</text>
+<text x="1507.0" y="473.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">CHAUFFEUR</text>
+<text x="1507.0" y="489.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">SYSTEME</text>
+<rect x="1497.0" y="528.0" width="124.6" height="86.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="1497.0" y="528.0" width="124.6" height="46.0" rx="3" fill="#FFF8DC" stroke="#23262D" stroke-width="1.3"/>
+<text x="1559.3" y="546.0" font-size="10.5" font-weight="400" font-style="italic" text-anchor="middle" fill="#23262D">«enumeration»</text>
+<text x="1559.3" y="563.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">Sens</text>
+<text x="1507.0" y="589.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">ALLER</text>
+<text x="1507.0" y="605.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">RETOUR</text>
+<rect x="1497.0" y="644.0" width="124.6" height="102.0" rx="3" fill="#FFFFFF" stroke="#23262D" stroke-width="1.3"/>
+<rect x="1497.0" y="644.0" width="124.6" height="46.0" rx="3" fill="#FFF8DC" stroke="#23262D" stroke-width="1.3"/>
+<text x="1559.3" y="662.0" font-size="10.5" font-weight="400" font-style="italic" text-anchor="middle" fill="#23262D">«enumeration»</text>
+<text x="1559.3" y="679.0" font-size="13" font-weight="600" text-anchor="middle" fill="#23262D">StatutValidation</text>
+<text x="1507.0" y="705.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">EN_ATTENTE</text>
+<text x="1507.0" y="721.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">VALIDE</text>
+<text x="1507.0" y="737.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">REFUSE</text>
+<polyline points="125.9,106.0 125.9,156.0" fill="none" stroke="#23262D" stroke-width="1.3"/>
+<text x="131.9" y="122.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="131.9" y="148.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1..*</text>
+<polyline points="381.8,106.0 381.8,196.0 231.8,196.0" fill="none" stroke="#23262D" stroke-width="1.3"/>
+<text x="387.8" y="122.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="239.8" y="190.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<polyline points="814.5,70.0 904.5,70.0" fill="none" stroke="#23262D" stroke-width="1.3"/>
+<text x="822.5" y="64.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="896.5" y="64.0" font-size="11" font-weight="400" text-anchor="end" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<polyline points="1117.0,70.0 1207.0,70.0" fill="none" stroke="#23262D" stroke-width="1.3" marker-start="url(#diamond)"/>
+<text x="1125.0" y="64.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="1199.0" y="64.0" font-size="11" font-weight="400" text-anchor="end" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<polyline points="1117.0,172.0 1162.0,172.0 1162.0,264.0 1207.0,264.0" fill="none" stroke="#23262D" stroke-width="1.3"/>
+<text x="1125.0" y="166.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="1199.0" y="258.0" font-size="11" font-weight="400" text-anchor="end" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<polyline points="125.9,290.0 125.9,412.0" fill="none" stroke="#23262D" stroke-width="1.3"/>
+<text x="131.9" y="306.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="131.9" y="404.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">0..1</text>
+<polyline points="231.8,472.0 321.8,472.0" fill="none" stroke="#23262D" stroke-width="1.3"/>
+<text x="239.8" y="466.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="313.8" y="466.0" font-size="11" font-weight="400" text-anchor="end" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<polyline points="944.5,202.0 944.5,372.0 568.2,372.0 568.2,412.0" fill="none" stroke="#23262D" stroke-width="1.3"/>
+<text x="950.5" y="218.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="574.2" y="404.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<polyline points="904.5,462.0 814.5,462.0" fill="none" stroke="#23262D" stroke-width="1.3"/>
+<text x="896.5" y="456.0" font-size="11" font-weight="400" text-anchor="end" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="822.5" y="456.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<polyline points="1010.8,778.0 1010.8,530.0" fill="none" stroke="#23262D" stroke-width="1.3"/>
+<text x="1016.8" y="770.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="1016.8" y="546.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">0..1</text>
+<polyline points="568.2,678.0 568.2,758.0" fill="none" stroke="#23262D" stroke-width="1.3"/>
+<text x="574.2" y="694.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="574.2" y="750.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<polyline points="904.5,828.0 814.5,828.0" fill="none" stroke="#23262D" stroke-width="1.3"/>
+<text x="896.5" y="822.0" font-size="11" font-weight="400" text-anchor="end" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="822.5" y="822.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<text x="845.5" y="844.0" font-size="11" font-weight="400" font-style="italic" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">client</text>
+<polyline points="321.8,808.0 231.8,808.0" fill="none" stroke="#23262D" stroke-width="1.3" marker-start="url(#diamond)"/>
+<text x="313.8" y="802.0" font-size="11" font-weight="400" text-anchor="end" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="239.8" y="802.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<polyline points="321.8,992.0 231.8,992.0" fill="none" stroke="#23262D" stroke-width="1.3"/>
+<text x="313.8" y="986.0" font-size="11" font-weight="400" text-anchor="end" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="239.8" y="986.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">0..1</text>
+<polyline points="1117.0,848.0 1207.0,848.0" fill="none" stroke="#23262D" stroke-width="1.3"/>
+<text x="1125.0" y="842.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="1199.0" y="842.0" font-size="11" font-weight="400" text-anchor="end" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<text x="1146.0" y="864.0" font-size="11" font-weight="400" font-style="italic" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">auteur</text>
+<polyline points="1117.0,462.0 1307.0,462.0 1307.0,778.0" fill="none" stroke="#23262D" stroke-width="1.3"/>
+<text x="1125.0" y="456.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="1313.0" y="770.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<text x="1315.0" y="748.0" font-size="11" font-weight="400" font-style="italic" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">visé</text>
+<polyline points="1010.8,912.0 1010.8,1002.0" fill="none" stroke="#23262D" stroke-width="1.3"/>
+<text x="1016.8" y="928.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="1016.8" y="994.0" font-size="11" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<rect x="20.0" y="1094.0" width="560.0" height="74.0" rx="0" fill="#FFF8DC" stroke="#B59A2E" stroke-width="1.2"/>
+<text x="32.0" y="1114.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">Modèle persistant (PostgreSQL + PostGIS, SRID 4326). L'état vivant</text>
+<text x="32.0" y="1129.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">(positions, expirations) est dans Redis, hors de ce diagramme.</text>
+<text x="32.0" y="1144.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">Losange plein = composition. PK en gras. En rouge : contraintes CHECK et index</text>
+<text x="32.0" y="1159.0" font-size="11.5" font-weight="400" text-anchor="start" fill="#23262D">uniques partiels (UNIQUE ... WHERE) posés sur la table.</text><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo1NDFlMTUyNS04N2JlLTQ5ODctOGE0OS1jYjNjYjk4M2VkNTkAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaL7y5/mzc4ovmnfgKhxmeK4AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo4ZmJiNzRjOC03YTFiLTRmNWQtOGQ0My1lZTdmYjA2OTM5NTZscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNomvugzmrdUa22O2fMQwHy0QAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggtv83yEvl0BHiCXdhAsUyScLWAh9YmLNF34tk0883Q3ykZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaO/S0OhpKPyoC3PmOfAWOHwAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIHZFkEgAX4UF+PSfmsUbh89dI1VgNAYUpXOtcJdn9VQrZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GYUOZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjU0MWUxNTI1LTg3YmUtNDk4Ny04YTQ5LWNiM2NiOTgzZWQ1OS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmZlZTdmY2IzLTVlODktNDRlNS04YmVkLTY2ZTlhMmNiYjNiZXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCC2/zfIS+XQEeIJd2ECxTJJwtYCH1iYs0Xfi2TTzzdDfKJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggYcGrkDtUSi2OCQDR4sZuKVyqkcvFcwKGNqekPH3ANsiiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg3H/s/qCfQGSWmK9zTNWL8aNd9rDmMz52zVIf93grtJl0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQPe8NmiH5aUZsmwDVVg46Zs/O5KAUWL9BE0QBtv6CHobxVT24JKdOLUa8CDWTZjcBIv3fI9vdEjUE/w/60yBArw=</c2pa:manifest></metadata></svg>

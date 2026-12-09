@@ -1,0 +1,211 @@
+@startuml modele_donnees
+' Modèle de données persistant (PostgreSQL + PostGIS, SRID 4326)
+' L'état vivant (positions, expirations) est dans Redis, hors de ce diagramme.
+
+enum Role {
+  CLIENT
+  CHAUFFEUR
+  ADMIN
+  SUPPORT
+}
+
+enum EtatReservation {
+  DEMANDEE
+  ACCEPTEE
+  EN_APPROCHE
+  A_BORD
+  TERMINEE
+  REFUSEE
+  ANNULEE
+  EXPIREE
+  NON_PRESENTE
+}
+
+enum Sens {
+  ALLER
+  RETOUR
+}
+
+enum MotifAnnulation {
+  CLIENT
+  CHAUFFEUR
+  SYSTEME
+}
+
+enum StatutValidation {
+  EN_ATTENTE
+  VALIDE
+  REFUSE
+}
+
+class Utilisateur {
+  id : UUID <<PK>>
+  telephone : varchar <<unique>>
+  mot_de_passe_hash : varchar
+  role : Role
+  suspendu : boolean
+  cree_le : timestamptz
+}
+
+class Chauffeur {
+  id : UUID <<PK>>
+  utilisateur_id : UUID <<FK>>
+  numero_permis : varchar
+  statut : StatutValidation
+  {field} note_moyenne : numeric(2,1)
+}
+
+class TitulaireAgrement {
+  id : UUID <<PK>>
+  nom : varchar
+  telephone : varchar
+}
+
+class Agrement {
+  id : UUID <<PK>>
+  numero : varchar <<unique>>
+  titulaire_id : UUID <<FK>>
+  ville_id : UUID <<FK>>
+  statut : StatutValidation
+  date_fin : date
+}
+
+class Vehicule {
+  id : UUID <<PK>>
+  immatriculation : varchar <<unique>>
+  numero_taxi : varchar
+  capacite : smallint = 6
+  agrement_id : UUID <<FK>>
+  statut : StatutValidation
+}
+
+class Ville {
+  id : UUID <<PK>>
+  nom : varchar
+  {field} emprise : geometry(Polygon, 4326)
+}
+
+class Ligne {
+  id : UUID <<PK>>
+  ville_id : UUID <<FK>>
+  nom : varchar
+  sens : Sens
+  {field} trace : geometry(LineString, 4326)
+  longueur_m : integer
+  {field} tarif_dh : numeric(5,2)
+  {field} tarif_nuit_dh : numeric(5,2)
+  active : boolean
+}
+
+class Arret {
+  id : UUID <<PK>>
+  ligne_id : UUID <<FK>>
+  nom : varchar
+  {field} position : geometry(Point, 4326)
+  ordre : smallint
+  abscisse_m : integer
+}
+
+class ServiceTaxi {
+  id : UUID <<PK>>
+  chauffeur_id : UUID <<FK>>
+  vehicule_id : UUID <<FK>>
+  ligne_id : UUID <<FK>>
+  capacite : smallint
+  places_occupees : smallint
+  places_reservees : smallint
+  a_la_station : boolean
+  debut : timestamptz
+  fin : timestamptz
+  --
+  {field} CHECK (places_occupees + places_reservees <= capacite)
+  {field} CHECK (places_occupees >= 0 AND places_reservees >= 0)
+  {field} UNIQUE (chauffeur_id) WHERE fin IS NULL
+  {field} UNIQUE (vehicule_id) WHERE fin IS NULL
+}
+
+class Reservation {
+  id : UUID <<PK>>
+  client_id : UUID <<FK>>
+  service_id : UUID <<FK>>
+  {field} nb_places : smallint CHECK (1..6)
+  etat : EtatReservation
+  {field} motif_annulation : MotifAnnulation [0..1]
+  {field} point_prise_en_charge : geometry(Point, 4326)
+  {field} point_depose : geometry(Point, 4326)
+  abscisse_pec_m : integer
+  abscisse_depose_m : integer
+  trajet_croise : boolean
+  cle_idempotence : UUID <<unique>>
+  demandee_le : timestamptz
+  expire_le : timestamptz
+  terminee_le : timestamptz
+  --
+  {field} UNIQUE (client_id) WHERE etat IN (DEMANDEE, ACCEPTEE, EN_APPROCHE, A_BORD)
+  {field} CHECK ((etat = 'ANNULEE') = (motif_annulation IS NOT NULL))
+}
+
+class TransitionEtat {
+  id : bigint <<PK>>
+  reservation_id : UUID <<FK>>
+  de : EtatReservation
+  vers : EtatReservation
+  acteur : varchar
+  horodatage : timestamptz
+}
+
+class Evaluation {
+  reservation_id : UUID <<PK, FK>>
+  {field} note : smallint CHECK (1..5)
+  masquee : boolean
+  cree_le : timestamptz
+}
+
+class Signalement {
+  id : UUID <<PK>>
+  auteur_id : UUID <<FK>>
+  chauffeur_id : UUID <<FK>>
+  reservation_id : UUID <<FK>>
+  motif : text
+  statut : varchar
+}
+
+class Parametre {
+  cle : varchar <<PK>>
+  valeur : varchar
+  modifie_le : timestamptz
+}
+
+class PrevisionDemande {
+  id : bigint <<PK>>
+  ligne_id : UUID <<FK>>
+  creneau_debut : timestamptz
+  passagers_prevus : numeric
+  version_modele : varchar
+}
+
+class AppareilNotification {
+  id : UUID <<PK>>
+  utilisateur_id : UUID <<FK>>
+  jeton_fcm : varchar
+  plateforme : varchar
+}
+
+Utilisateur "1" -- "0..1" Chauffeur
+TitulaireAgrement "1" -- "1..*" Agrement
+Agrement "1" -- "0..1" Vehicule
+Ville "1" -- "*" Agrement
+Ville "1" -- "*" Ligne
+Ligne "1" *-- "*" Arret
+Chauffeur "1" -- "*" ServiceTaxi
+Vehicule "1" -- "*" ServiceTaxi
+Ligne "1" -- "*" ServiceTaxi
+ServiceTaxi "1" -- "*" Reservation
+Utilisateur "1" -- "*" Reservation : client
+Reservation "1" *-- "*" TransitionEtat
+Reservation "1" -- "0..1" Evaluation
+Utilisateur "1" -- "*" Signalement : auteur
+Chauffeur "1" -- "*" Signalement : visé
+Ligne "1" -- "*" PrevisionDemande
+Utilisateur "1" -- "*" AppareilNotification
+@enduml
