@@ -1,0 +1,102 @@
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
+import { Roles, UtilisateurCourant } from '../auth/decorateurs';
+import type { UtilisateurConnecte } from '../auth/types';
+import { CreerReservationDto } from './dto/reservation.dto';
+import { Evenement } from './etats';
+import { ReservationsService } from './reservations.service';
+
+@Controller()
+export class ReservationsController {
+  constructor(private readonly reservations: ReservationsService) {}
+
+  /** EF-05. 201 à la création ; 200 si la même clé d'idempotence est rejouée (D5c). */
+  @Post('reservations')
+  @Roles('CLIENT')
+  async creer(
+    @UtilisateurCourant() u: UtilisateurConnecte,
+    @Body() dto: CreerReservationDto,
+    @Res({ passthrough: true }) res: { status(code: number): unknown },
+  ) {
+    const { reservation, rejouee } = await this.reservations.creer(u.id, dto);
+    res.status(rejouee ? 200 : 201);
+    return reservation;
+  }
+
+  @Get('reservations/courante')
+  @Roles('CLIENT')
+  courante(@UtilisateurCourant() u: UtilisateurConnecte) {
+    return this.reservations.courante(u.id);
+  }
+
+  @Get('reservations')
+  @Roles('CLIENT')
+  historique(@UtilisateurCourant() u: UtilisateurConnecte) {
+    return this.reservations.historique(u.id);
+  }
+
+  @Get('reservations/:id')
+  @Roles('CLIENT', 'CHAUFFEUR', 'ADMIN', 'SUPPORT')
+  detail(@UtilisateurCourant() u: UtilisateurConnecte, @Param('id', ParseUUIDPipe) id: string) {
+    return this.reservations.detail(id, u);
+  }
+
+  @Get('services/courant/reservations')
+  @Roles('CHAUFFEUR')
+  actifs(@UtilisateurCourant() u: UtilisateurConnecte) {
+    return this.reservations.actifsDuChauffeur(u.id);
+  }
+
+  /** EF-17 / RM-15. */
+  @Post('reservations/:id/accepter')
+  @Roles('CHAUFFEUR')
+  @HttpCode(200)
+  accepter(@UtilisateurCourant() u: UtilisateurConnecte, @Param('id', ParseUUIDPipe) id: string) {
+    return this.action(id, 'accepter', u);
+  }
+
+  @Post('reservations/:id/refuser')
+  @Roles('CHAUFFEUR')
+  @HttpCode(200)
+  refuser(@UtilisateurCourant() u: UtilisateurConnecte, @Param('id', ParseUUIDPipe) id: string) {
+    return this.action(id, 'refuser', u);
+  }
+
+  /** EF-08 / RM-08 : annulation par le client jusqu'à À bord. */
+  @Post('reservations/:id/annuler')
+  @Roles('CLIENT')
+  @HttpCode(200)
+  annuler(@UtilisateurCourant() u: UtilisateurConnecte, @Param('id', ParseUUIDPipe) id: string) {
+    return this.action(id, 'annulerClient', u);
+  }
+
+  /** Abandon par le chauffeur. Garde « taxi à l'arrêt » ajoutée en 4D (D3c). */
+  @Post('reservations/:id/abandonner')
+  @Roles('CHAUFFEUR')
+  @HttpCode(200)
+  abandonner(@UtilisateurCourant() u: UtilisateurConnecte, @Param('id', ParseUUIDPipe) id: string) {
+    return this.action(id, 'abandonner', u);
+  }
+
+  /** EF-20 / RM-06 : un appui, les places réservées deviennent occupées. */
+  @Post('reservations/:id/prise-en-charge')
+  @Roles('CHAUFFEUR')
+  @HttpCode(200)
+  prendreEnCharge(
+    @UtilisateurCourant() u: UtilisateurConnecte,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.action(id, 'prendreEnCharge', u);
+  }
+
+  /** EF-21 / RM-06 : dépose confirmée, les places se libèrent. */
+  @Post('reservations/:id/depose')
+  @Roles('CHAUFFEUR')
+  @HttpCode(200)
+  deposer(@UtilisateurCourant() u: UtilisateurConnecte, @Param('id', ParseUUIDPipe) id: string) {
+    return this.action(id, 'deposer', u);
+  }
+
+  private action(id: string, evenement: Evenement, u: UtilisateurConnecte) {
+    return this.reservations.appliquer(id, evenement, u);
+  }
+}

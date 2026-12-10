@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Patch, Post } from '@nestjs/common';
 import { Roles, UtilisateurCourant } from '../auth/decorateurs';
 import type { UtilisateurConnecte } from '../auth/types';
-import { ChangerLigneDto, DemarrerServiceDto } from './dto/service.dto';
+import { ChangerLigneDto, CorrigerPlacesDto, DemarrerServiceDto } from './dto/service.dto';
 import { ServicesTaxiService } from './services-taxi.service';
 
 @Roles('CHAUFFEUR')
@@ -22,6 +22,12 @@ export class ServicesTaxiController {
   @Patch('courant/ligne')
   changerLigne(@UtilisateurCourant() u: UtilisateurConnecte, @Body() dto: ChangerLigneDto) {
     return this.services.changerLigne(u.id, dto.ligneId);
+  }
+
+  /** RM-02 / EF-18 : +1 ou −1 sur les places occupées, en un appui. */
+  @Patch('courant/places')
+  corrigerPlaces(@UtilisateurCourant() u: UtilisateurConnecte, @Body() dto: CorrigerPlacesDto) {
+    return this.services.corrigerPlaces(u.id, dto.delta);
   }
 
   @Post('courant/fin')

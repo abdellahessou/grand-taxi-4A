@@ -6,6 +6,7 @@ import { ChauffeursModule } from './chauffeurs/chauffeurs.module';
 import { DatabaseModule } from './database/database.module';
 import { LignesModule } from './lignes/lignes.module';
 import { RedisModule } from './redis/redis.module';
+import { ReservationsModule } from './reservations/reservations.module';
 import { SanteController } from './sante/sante.controller';
 import { ServicesTaxiModule } from './services-taxi/services-taxi.module';
 
@@ -24,6 +25,7 @@ import { ServicesTaxiModule } from './services-taxi/services-taxi.module';
     ChauffeursModule,
     LignesModule,
     ServicesTaxiModule,
+    ReservationsModule,
   ],
   controllers: [SanteController],
 })

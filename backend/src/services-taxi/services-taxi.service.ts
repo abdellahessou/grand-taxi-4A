@@ -149,6 +149,50 @@ export class ServicesTaxiService {
     });
   }
 
+  /**
+   * RM-02 / EF-18. +1 : un passager monte hors app ; refusé (409, PLACES_RESERVEES) quand
+   * toutes les places restantes sont réservées, car une place promise dans l'app doit être
+   * tenue (U07). −1 : un passager descend ; refusé à 0. Même verrou que les réservations (D1c).
+   */
+  async corrigerPlaces(utilisateurId: string, delta: 1 | -1): Promise<ServiceTaxi> {
+    return this.db.transaction(async (c) => {
+      const s = await c.query<{
+        id: string;
+        capacite: number;
+        places_occupees: number;
+        places_reservees: number;
+      }>(
+        `SELECT s.id, s.capacite, s.places_occupees, s.places_reservees
+           FROM service_taxi s JOIN chauffeur ch ON ch.id = s.chauffeur_id
+          WHERE ch.utilisateur_id = $1 AND s.fin IS NULL
+            FOR UPDATE OF s`,
+        [utilisateurId],
+      );
+      if (s.rows.length === 0) throw new NotFoundException('Aucun service ouvert');
+      const svc = s.rows[0];
+      if (delta === 1 && svc.places_occupees + svc.places_reservees >= svc.capacite) {
+        // D7c : un seul code pour l'app chauffeur, qui l'affiche en grand ; le message précise.
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'PLACES_RESERVEES',
+          message:
+            svc.places_reservees > 0
+              ? "Les places restantes sont réservées par des clients de l'app"
+              : 'Le taxi est déjà plein',
+        });
+      }
+      if (delta === -1 && svc.places_occupees === 0) {
+        throw new ConflictException('Aucune place occupée à libérer');
+      }
+      const r = await c.query<ServiceTaxi>(
+        `UPDATE service_taxi SET places_occupees = places_occupees + $2 WHERE id = $1
+         RETURNING ${COLONNES}`,
+        [svc.id, delta],
+      );
+      return r.rows[0];
+    });
+  }
+
   private async chauffeurValide(c: PoolClient, utilisateurId: string): Promise<string> {
     const r = await c.query<{ id: string; statut: string }>(
       'SELECT id, statut FROM chauffeur WHERE utilisateur_id = $1',

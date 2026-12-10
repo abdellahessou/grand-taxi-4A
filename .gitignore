@@ -16,3 +16,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
+
+# Jetons du test de charge (npm run charge:preparer)
+backend/charge/donnees.json

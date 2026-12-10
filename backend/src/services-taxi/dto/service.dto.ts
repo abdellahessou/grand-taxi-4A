@@ -1,4 +1,4 @@
-import { IsInt, IsUUID, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsUUID, Max, Min } from 'class-validator';
 
 export class DemarrerServiceDto {
   @IsUUID()
@@ -17,4 +17,10 @@ export class DemarrerServiceDto {
 export class ChangerLigneDto {
   @IsUUID()
   ligneId!: string;
+}
+
+/** RM-02 / EF-18 : correction du compteur de places occupées, une place à la fois. */
+export class CorrigerPlacesDto {
+  @IsIn([1, -1])
+  delta!: 1 | -1;
 }

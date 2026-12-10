@@ -1,0 +1,507 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import Redis from 'ioredis';
+import { PoolClient } from 'pg';
+import type { UtilisateurConnecte } from '../auth/types';
+import { codePg, contraintePg, PG_UNICITE } from '../commun/erreurs-pg';
+import { DatabaseService } from '../database/database.module';
+import { REDIS } from '../redis/redis.module';
+import { CreerReservationDto } from './dto/reservation.dto';
+import {
+  Acteur,
+  cibleDe,
+  EFFET_CREATION,
+  EffetPlaces,
+  Etat,
+  ETATS_ACTIFS,
+  Evenement,
+  MotifAnnulation,
+  transition,
+} from './etats';
+
+export interface Point {
+  lon: number;
+  lat: number;
+}
+
+export interface Reservation {
+  id: string;
+  serviceId: string;
+  clientId: string;
+  nbPlaces: number;
+  etat: Etat;
+  motifAnnulation: MotifAnnulation | null;
+  priseEnCharge: Point;
+  depose: Point;
+  abscissePecM: number;
+  abscisseDeposeM: number;
+  trajetCroise: boolean;
+  demandeeLe: string;
+  expireLe: string;
+  termineeLe: string | null;
+}
+
+export interface TransitionHistorique {
+  de: Etat | null;
+  vers: Etat;
+  acteur: Acteur;
+  horodatage: string;
+}
+
+/** ZSET Redis des échéances (séquence 06) : membre = id de réservation, score = expire_le en ms. */
+export const CLE_EXPIRATIONS = 'expirations';
+
+const SQL_ACTIFS = `(${ETATS_ACTIFS.map((e) => `'${e}'`).join(', ')})`;
+
+const COLONNES = `r.id, r.service_id AS "serviceId", r.client_id AS "clientId",
+  r.nb_places AS "nbPlaces", r.etat, r.motif_annulation AS "motifAnnulation",
+  json_build_object('lon', ST_X(r.point_prise_en_charge), 'lat', ST_Y(r.point_prise_en_charge)) AS "priseEnCharge",
+  json_build_object('lon', ST_X(r.point_depose), 'lat', ST_Y(r.point_depose)) AS "depose",
+  r.abscisse_pec_m AS "abscissePecM", r.abscisse_depose_m AS "abscisseDeposeM",
+  r.trajet_croise AS "trajetCroise", r.demandee_le AS "demandeeLe", r.expire_le AS "expireLe",
+  r.terminee_le AS "termineeLe"`;
+
+/** Route REST → événement de la machine à états, avec le rôle qui a le droit de le déclencher. */
+const ROLE_EVENEMENT: Partial<Record<Evenement, 'CLIENT' | 'CHAUFFEUR'>> = {
+  accepter: 'CHAUFFEUR',
+  refuser: 'CHAUFFEUR',
+  abandonner: 'CHAUFFEUR',
+  prendreEnCharge: 'CHAUFFEUR',
+  deposer: 'CHAUFFEUR',
+  annulerClient: 'CLIENT',
+};
+
+/** Résultat interne d'une transition, pour agir après le COMMIT (Redis, erreurs). */
+type Issue =
+  | { type: 'faite'; reservation: Reservation; quittaitDemandee: boolean }
+  | { type: 'rejouee'; reservation: Reservation }
+  | { type: 'expiree'; id: string };
+
+@Injectable()
+export class ReservationsService {
+  constructor(
+    private readonly db: DatabaseService,
+    @Inject(REDIS) private readonly redis: Redis,
+  ) {}
+
+  /**
+   * EF-05, RM-01, RM-03, RM-05. Verrouille le service du taxi (D1c), vérifie les points
+   * (D4c) et les places libres, puis crée la demande et bloque ses places dans la même
+   * transaction. Deux clients sur la dernière place sont donc servis l'un après l'autre :
+   * le second voit places_reservees à jour et reçoit 409 (séquence 05).
+   */
+  async creer(
+    clientId: string,
+    dto: CreerReservationDto,
+  ): Promise<{ reservation: Reservation; rejouee: boolean }> {
+    const existante = await this.parCle(dto.cleIdempotence);
+    if (existante) return { reservation: this.rejouer(existante, clientId), rejouee: true };
+
+    let creee: { reservation: Reservation; expireMs: number };
+    try {
+      creee = await this.db.transaction((c) => this.inserer(c, clientId, dto));
+    } catch (err) {
+      if (codePg(err) === PG_UNICITE) {
+        const contrainte = contraintePg(err);
+        // D5c : la même requête envoyée deux fois en parallèle ; la seconde retrouve la première.
+        if (contrainte === 'reservation_cle_idempotence_key') {
+          const r = await this.parCle(dto.cleIdempotence);
+          if (r) return { reservation: this.rejouer(r, clientId), rejouee: true };
+        }
+        // Index reservation_une_active_par_client (migration 003) : une réservation active en V1.
+        if (contrainte === 'reservation_une_active_par_client') {
+          throw new ConflictException('Vous avez déjà une réservation en cours');
+        }
+      }
+      throw err;
+    }
+    // Après le COMMIT : une échéance perdue ici sera rattrapée par le balayage SQL (D2c).
+    await this.redis.zadd(CLE_EXPIRATIONS, creee.expireMs, creee.reservation.id);
+    return { reservation: creee.reservation, rejouee: false };
+  }
+
+  /**
+   * Applique un événement venant d'une route REST. L'utilisateur doit être le client de la
+   * réservation (événements client) ou le chauffeur du taxi (événements chauffeur) ; sinon 404
+   * (D6c), pour ne pas révéler qu'une réservation existe.
+   */
+  async appliquer(
+    reservationId: string,
+    evenement: Evenement,
+    utilisateur: UtilisateurConnecte,
+  ): Promise<Reservation> {
+    const role = ROLE_EVENEMENT[evenement];
+    if (!role || role !== utilisateur.role) throw new NotFoundException('Réservation introuvable');
+    const issue = await this.db.transaction(async (c) => {
+      const acces = await c.query<{ client: string; chauffeur: string }>(
+        `SELECT r.client_id AS client, ch.utilisateur_id AS chauffeur
+           FROM reservation r
+           JOIN service_taxi s ON s.id = r.service_id
+           JOIN chauffeur ch ON ch.id = s.chauffeur_id
+          WHERE r.id = $1`,
+        [reservationId],
+      );
+      const proprietaire =
+        acces.rows.length > 0 &&
+        (role === 'CLIENT' ? acces.rows[0].client : acces.rows[0].chauffeur) === utilisateur.id;
+      if (!proprietaire) throw new NotFoundException('Réservation introuvable');
+      return this.executer(c, reservationId, evenement);
+    });
+    return this.conclure(issue);
+  }
+
+  /**
+   * Événements du système (sans contrôle d'accès). En 4C, seuls la tâche d'expiration et les
+   * tests l'utilisent ; en 4D, la détection d'approche appellera approcher (D3c).
+   */
+  async appliquerSysteme(reservationId: string, evenement: Evenement): Promise<Reservation> {
+    const issue = await this.db.transaction((c) => this.executer(c, reservationId, evenement));
+    return this.conclure(issue);
+  }
+
+  /** D3c : ACCEPTEE → EN_APPROCHE. Pas de route REST : le déclencheur sera la position (4D). */
+  passerEnApproche(reservationId: string): Promise<Reservation> {
+    return this.appliquerSysteme(reservationId, 'approcher');
+  }
+
+  /**
+   * RM-04 / EF-37. Fait expirer une demande dont l'échéance est passée, selon l'horloge de
+   * PostgreSQL. 'pas-encore' : l'échéance n'est pas atteinte (horloge de Node en avance) ;
+   * 'deja-traitee' : la demande a été acceptée, refusée ou annulée entre-temps.
+   */
+  async expirer(reservationId: string): Promise<'expiree' | 'pas-encore' | 'deja-traitee'> {
+    const resultat = await this.db.transaction(async (c) => {
+      const serviceId = await this.serviceDe(c, reservationId);
+      if (!serviceId) return 'deja-traitee' as const;
+      await c.query('SELECT id FROM service_taxi WHERE id = $1 FOR UPDATE', [serviceId]);
+      const r = await c.query<{ etat: Etat; echue: boolean }>(
+        'SELECT etat, expire_le <= now() AS echue FROM reservation WHERE id = $1 FOR UPDATE',
+        [reservationId],
+      );
+      if (r.rows[0].etat !== 'DEMANDEE') return 'deja-traitee' as const;
+      if (!r.rows[0].echue) return 'pas-encore' as const;
+      await this.ecrireTransition(c, reservationId, serviceId, 'DEMANDEE', 'expirer');
+      return 'expiree' as const;
+    });
+    if (resultat !== 'pas-encore') await this.redis.zrem(CLE_EXPIRATIONS, reservationId);
+    return resultat;
+  }
+
+  /** D2c : demandes échues encore en DEMANDEE, pour le balayage de secours. */
+  async demandesEchues(limite = 100): Promise<string[]> {
+    const r = await this.db.query<{ id: string }>(
+      `SELECT id FROM reservation WHERE etat = 'DEMANDEE' AND expire_le <= now()
+        ORDER BY expire_le LIMIT $1`,
+      [limite],
+    );
+    return r.rows.map((x) => x.id);
+  }
+
+  async courante(clientId: string): Promise<Reservation> {
+    const r = await this.db.query<Reservation>(
+      `SELECT ${COLONNES} FROM reservation r WHERE r.client_id = $1 AND r.etat IN ${SQL_ACTIFS}`,
+      [clientId],
+    );
+    if (r.rows.length === 0) throw new NotFoundException('Aucune réservation en cours');
+    return r.rows[0];
+  }
+
+  /** EF-10 : les 50 dernières réservations du client, la plus récente d'abord. */
+  async historique(clientId: string): Promise<Reservation[]> {
+    const r = await this.db.query<Reservation>(
+      `SELECT ${COLONNES} FROM reservation r WHERE r.client_id = $1
+        ORDER BY r.demandee_le DESC LIMIT 50`,
+      [clientId],
+    );
+    return r.rows;
+  }
+
+  /**
+   * Détail avec l'historique des transitions (EF-31). Client : les siennes ; chauffeur : celles
+   * de ses services ; ADMIN et SUPPORT : toutes. Sinon 404 (D6c).
+   */
+  async detail(
+    id: string,
+    u: UtilisateurConnecte,
+  ): Promise<Reservation & { transitions: TransitionHistorique[] }> {
+    const r = await this.db.query<Reservation & { chauffeurUtilisateurId: string }>(
+      `SELECT ${COLONNES}, ch.utilisateur_id AS "chauffeurUtilisateurId"
+         FROM reservation r
+         JOIN service_taxi s ON s.id = r.service_id
+         JOIN chauffeur ch ON ch.id = s.chauffeur_id
+        WHERE r.id = $1`,
+      [id],
+    );
+    const ligne = r.rows[0];
+    const autorise =
+      ligne &&
+      (u.role === 'ADMIN' ||
+        u.role === 'SUPPORT' ||
+        (u.role === 'CLIENT' && ligne.clientId === u.id) ||
+        (u.role === 'CHAUFFEUR' && ligne.chauffeurUtilisateurId === u.id));
+    if (!autorise) throw new NotFoundException('Réservation introuvable');
+    const t = await this.db.query<TransitionHistorique>(
+      `SELECT de, vers, acteur, horodatage FROM transition_etat
+        WHERE reservation_id = $1 ORDER BY id`,
+      [id],
+    );
+    const { chauffeurUtilisateurId, ...reservation } = ligne;
+    void chauffeurUtilisateurId; // sert au contrôle d'accès, pas renvoyé au client
+    return { ...reservation, transitions: t.rows };
+  }
+
+  /** EF-16 / EF-19 : demandes et réservations actives du service ouvert du chauffeur. */
+  async actifsDuChauffeur(utilisateurId: string): Promise<Reservation[]> {
+    const s = await this.db.query<{ id: string }>(
+      `SELECT s.id FROM service_taxi s JOIN chauffeur ch ON ch.id = s.chauffeur_id
+        WHERE ch.utilisateur_id = $1 AND s.fin IS NULL`,
+      [utilisateurId],
+    );
+    if (s.rows.length === 0) throw new NotFoundException('Aucun service ouvert');
+    const r = await this.db.query<Reservation>(
+      `SELECT ${COLONNES} FROM reservation r
+        WHERE r.service_id = $1 AND r.etat IN ${SQL_ACTIFS} ORDER BY r.demandee_le`,
+      [s.rows[0].id],
+    );
+    return r.rows;
+  }
+
+  // ----------------------------------------------------------------------------------------
+
+  private async inserer(
+    c: PoolClient,
+    clientId: string,
+    dto: CreerReservationDto,
+  ): Promise<{ reservation: Reservation; expireMs: number }> {
+    // D1c : verrou du service d'abord. Toute opération sur les places de ce taxi attend ici.
+    const s = await c.query<{
+      ligne_id: string;
+      capacite: number;
+      places_occupees: number;
+      places_reservees: number;
+    }>(
+      `SELECT ligne_id, capacite, places_occupees, places_reservees
+         FROM service_taxi WHERE id = $1 AND fin IS NULL FOR UPDATE`,
+      [dto.serviceId],
+    );
+    if (s.rows.length === 0) throw new NotFoundException('Taxi introuvable ou hors service');
+    const service = s.rows[0];
+
+    // D4c : points à moins de corridor_m du tracé, dépose après la prise en charge.
+    const g = await c.query<{
+      abs_pec: number;
+      abs_dep: number;
+      dist_pec: number;
+      dist_dep: number;
+      corridor: number;
+    }>(
+      `WITH p AS (
+         SELECT ST_SetSRID(ST_MakePoint($2, $3), 4326) AS pec,
+                ST_SetSRID(ST_MakePoint($4, $5), 4326) AS dep
+       )
+       SELECT round(ST_LineLocatePoint(l.trace, p.pec) * l.longueur_m)::int AS abs_pec,
+              round(ST_LineLocatePoint(l.trace, p.dep) * l.longueur_m)::int AS abs_dep,
+              ST_Distance(l.trace::geography, p.pec::geography) AS dist_pec,
+              ST_Distance(l.trace::geography, p.dep::geography) AS dist_dep,
+              (SELECT valeur::int FROM parametre WHERE cle = 'corridor_m') AS corridor
+         FROM ligne l, p WHERE l.id = $1`,
+      [
+        service.ligne_id,
+        dto.priseEnCharge.lon,
+        dto.priseEnCharge.lat,
+        dto.depose.lon,
+        dto.depose.lat,
+      ],
+    );
+    const geo = g.rows[0];
+    if (geo.dist_pec > geo.corridor) {
+      throw new BadRequestException(
+        `Point de prise en charge à plus de ${geo.corridor} m de la ligne du taxi`,
+      );
+    }
+    if (geo.dist_dep > geo.corridor) {
+      throw new BadRequestException(
+        `Point de dépose à plus de ${geo.corridor} m de la ligne du taxi`,
+      );
+    }
+    if (geo.abs_pec >= geo.abs_dep) {
+      throw new BadRequestException(
+        'La dépose doit se trouver après la prise en charge dans le sens de la ligne',
+      );
+    }
+
+    // RM-01 + RM-05 : la demande entière tient dans les places libres, sinon refus complet.
+    const libres = service.capacite - service.places_occupees - service.places_reservees;
+    if (dto.nbPlaces > libres) {
+      throw new ConflictException(
+        libres === 0 ? 'Plus aucune place libre' : `Plus que ${libres} place(s) libre(s)`,
+      );
+    }
+
+    // RM-04 : échéance calculée par PostgreSQL à partir du paramètre (EF-29).
+    const r = await c.query<Reservation & { expireMs: string }>(
+      `WITH r AS (
+         INSERT INTO reservation (client_id, service_id, nb_places, point_prise_en_charge,
+                                  point_depose, abscisse_pec_m, abscisse_depose_m,
+                                  cle_idempotence, expire_le)
+         VALUES ($1, $2, $3, ST_SetSRID(ST_MakePoint($4, $5), 4326),
+                 ST_SetSRID(ST_MakePoint($6, $7), 4326), $8, $9, $10,
+                 now() + (SELECT valeur::int FROM parametre WHERE cle = 'expiration_demande_s')
+                         * interval '1 second')
+         RETURNING *
+       )
+       SELECT ${COLONNES}, (extract(epoch FROM r.expire_le) * 1000)::bigint AS "expireMs" FROM r`,
+      [
+        clientId,
+        dto.serviceId,
+        dto.nbPlaces,
+        dto.priseEnCharge.lon,
+        dto.priseEnCharge.lat,
+        dto.depose.lon,
+        dto.depose.lat,
+        geo.abs_pec,
+        geo.abs_dep,
+        dto.cleIdempotence,
+      ],
+    );
+    const { expireMs, ...reservation } = r.rows[0];
+    // RM-03 : les places sont bloquées dès la demande.
+    await this.modifierPlaces(c, dto.serviceId, EFFET_CREATION, dto.nbPlaces);
+    await c.query(
+      `INSERT INTO transition_etat (reservation_id, de, vers, acteur) VALUES ($1, NULL, 'DEMANDEE', 'CLIENT')`,
+      [reservation.id],
+    );
+    return { reservation, expireMs: Number(expireMs) };
+  }
+
+  /**
+   * Cœur des transitions : verrou du service puis de la réservation (D1c), contrôle par la
+   * table du diagramme 03, mise à jour des compteurs et historique dans la même transaction.
+   */
+  private async executer(
+    c: PoolClient,
+    reservationId: string,
+    evenement: Evenement,
+  ): Promise<Issue> {
+    const serviceId = await this.serviceDe(c, reservationId);
+    if (!serviceId) throw new NotFoundException('Réservation introuvable');
+    await c.query('SELECT id FROM service_taxi WHERE id = $1 FOR UPDATE', [serviceId]);
+    const r = await c.query<{ etat: Etat; motif: MotifAnnulation | null; echue: boolean }>(
+      `SELECT etat, motif_annulation AS motif, expire_le <= now() AS echue
+         FROM reservation WHERE id = $1 FOR UPDATE`,
+      [reservationId],
+    );
+    const { etat, motif, echue } = r.rows[0];
+
+    // EF-43 : une acceptation arrivée après l'échéance fait expirer la demande, même si la
+    // tâche d'expiration n'est pas encore passée. Le COMMIT a lieu, puis 409 (séquence 06).
+    if (evenement === 'accepter' && etat === 'DEMANDEE' && echue) {
+      await this.ecrireTransition(c, reservationId, serviceId, etat, 'expirer');
+      return { type: 'expiree', id: reservationId };
+    }
+
+    if (!transition(etat, evenement)) {
+      // D5c : la même action rejouée après une coupure renvoie l'état courant.
+      const cible = cibleDe(evenement);
+      if (etat === cible.vers && (cible.motif ?? null) === motif) {
+        return { type: 'rejouee', reservation: await this.lire(c, reservationId) };
+      }
+      if (etat === 'EXPIREE') throw new ConflictException('Demande expirée');
+      throw new ConflictException(`Action impossible : la réservation est dans l'état ${etat}`);
+    }
+    await this.ecrireTransition(c, reservationId, serviceId, etat, evenement);
+    return {
+      type: 'faite',
+      reservation: await this.lire(c, reservationId),
+      quittaitDemandee: etat === 'DEMANDEE',
+    };
+  }
+
+  /** Écrit l'état, les compteurs (RM-01, RM-03) et la ligne transition_etat (D10c). */
+  private async ecrireTransition(
+    c: PoolClient,
+    reservationId: string,
+    serviceId: string,
+    de: Etat,
+    evenement: Evenement,
+  ): Promise<void> {
+    const t = transition(de, evenement);
+    if (!t) throw new Error(`Transition absente du diagramme : ${de} / ${evenement}`);
+    const r = await c.query<{ nb_places: number }>(
+      `UPDATE reservation
+          SET etat = $2::etat_reservation, motif_annulation = $3::motif_annulation,
+              terminee_le = CASE WHEN $2::etat_reservation = 'TERMINEE' THEN now() ELSE terminee_le END
+        WHERE id = $1 RETURNING nb_places`,
+      [reservationId, t.vers, t.motif ?? null],
+    );
+    await this.modifierPlaces(c, serviceId, t.effet, r.rows[0].nb_places);
+    await c.query(
+      'INSERT INTO transition_etat (reservation_id, de, vers, acteur) VALUES ($1, $2, $3, $4)',
+      [reservationId, de, t.vers, t.acteur],
+    );
+  }
+
+  /** Le CHECK service_taxi_places_max reste le dernier rempart si ce calcul était faux. */
+  private async modifierPlaces(
+    c: PoolClient,
+    serviceId: string,
+    effet: EffetPlaces,
+    n: number,
+  ): Promise<void> {
+    if (effet.reservees === 0 && effet.occupees === 0) return;
+    await c.query(
+      `UPDATE service_taxi
+          SET places_reservees = places_reservees + $2,
+              places_occupees = places_occupees + $3
+        WHERE id = $1`,
+      [serviceId, effet.reservees * n, effet.occupees * n],
+    );
+  }
+
+  private async conclure(issue: Issue): Promise<Reservation> {
+    if (issue.type === 'expiree') {
+      await this.redis.zrem(CLE_EXPIRATIONS, issue.id);
+      throw new ConflictException('Demande expirée');
+    }
+    if (issue.type === 'faite' && issue.quittaitDemandee) {
+      await this.redis.zrem(CLE_EXPIRATIONS, issue.reservation.id);
+    }
+    return issue.reservation;
+  }
+
+  private async serviceDe(c: PoolClient, reservationId: string): Promise<string | null> {
+    const r = await c.query<{ service_id: string }>(
+      'SELECT service_id FROM reservation WHERE id = $1',
+      [reservationId],
+    );
+    return r.rows[0]?.service_id ?? null;
+  }
+
+  private async lire(c: PoolClient, id: string): Promise<Reservation> {
+    const r = await c.query<Reservation>(`SELECT ${COLONNES} FROM reservation r WHERE r.id = $1`, [
+      id,
+    ]);
+    return r.rows[0];
+  }
+
+  private async parCle(cle: string): Promise<Reservation | null> {
+    const r = await this.db.query<Reservation>(
+      `SELECT ${COLONNES} FROM reservation r WHERE r.cle_idempotence = $1`,
+      [cle],
+    );
+    return r.rows[0] ?? null;
+  }
+
+  /** D5c : même clé, même client → la réservation existante ; autre client → 409. */
+  private rejouer(r: Reservation, clientId: string): Reservation {
+    if (r.clientId !== clientId) {
+      throw new ConflictException("Clé d'idempotence déjà utilisée");
+    }
+    return r;
+  }
+}

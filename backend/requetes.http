@@ -1,13 +1,21 @@
-### Parcours 4B avec l'extension VS Code « REST Client » (humao.rest-client).
+### Parcours 4B (étapes 1 à 19) et 4C (20 à 37) avec l'extension VS Code « REST Client » (humao.rest-client).
 ### Prérequis : docker compose up -d, npm run migrer, npm run importer:geojson,
 ### npm run creer:admin -- ADMIN (avec ADMIN_TELEPHONE et ADMIN_MOT_DE_PASSE du .env).
 ### Lancer les requêtes dans l'ordre : chacune réutilise la réponse des précédentes.
-### Changer @chauffeurTel et @immat si on relance le parcours (sinon 409 ou véhicule existant).
+### Changer @chauffeurTel, @clientTel et @immat si on relance le parcours (sinon 409 ou véhicule existant).
+### /auth est limité à 5 requêtes par minute (D9a) : si une étape /auth renvoie 429, attendre une minute.
+### Le mot de passe admin n'est pas dans ce fichier. Il est lu depuis l'environnement REST Client
+### « dev », défini dans .vscode/settings.json (dossier ignoré par git) :
+###   "rest-client.environmentVariables": {
+###     "$shared": {},
+###     "dev": { "adminMdp": "<valeur de ADMIN_MOT_DE_PASSE du .env>" }
+###   }
+### Puis Ctrl+Alt+E (« Switch Environment ») et choisir « dev ».
 
 @api = http://localhost:3000
 @adminTel = 0600000001
-@adminMdp = a-remplacer-par-un-vrai-mot-de-passe
 @chauffeurTel = 0611000001
+@clientTel = 0622000001
 @immat = 12345-A-1
 @agrement = AG-RABAT-0001
 
@@ -135,3 +143,129 @@ Authorization: Bearer {{admin.response.body.jetons.acces}}
 Content-Type: application/json
 
 { "suspendu": false }
+
+### ----------------------------------------------------------------------------------
+### Partie 4C : réservations. EN_APPROCHE et NON_PRESENTE ne sont pas accessibles ici :
+### leur déclencheur dépend des positions du taxi, branchées en 4D (voir README).
+### ----------------------------------------------------------------------------------
+
+### 20. Reconnexion du chauffeur (son refresh token a été révoqué par la suspension)
+# @name chauffeur2
+POST {{api}}/auth/connexion
+Content-Type: application/json
+
+{ "telephone": "{{chauffeurTel}}", "motDePasse": "motdepasse-chauffeur" }
+
+### 21. Nouveau service sur la première ligne, 3 places libres (occupées 3)
+# @name service2
+POST {{api}}/services
+Authorization: Bearer {{chauffeur2.response.body.jetons.acces}}
+Content-Type: application/json
+
+{ "vehiculeId": "{{chauffeur.response.body.vehicule.id}}", "ligneId": "{{lignes.response.body.$[0].id}}", "placesLibres": 3 }
+
+### 22. Détail de cette ligne : les arrêts 2 et 4 servent de prise en charge et de dépose
+# @name ligne0
+GET {{api}}/lignes/{{lignes.response.body.$[0].id}}
+Authorization: Bearer {{chauffeur2.response.body.jetons.acces}}
+
+### 23. Inscription d'un client (EF-01)
+# @name client
+POST {{api}}/auth/inscription
+Content-Type: application/json
+
+{ "telephone": "{{clientTel}}", "motDePasse": "motdepasse-client" }
+
+### 24. Demande de 2 places (EF-05) : 201 DEMANDEE, placesReservees = 2, échéance dans 30 s
+# @name resa
+POST {{api}}/reservations
+Authorization: Bearer {{client.response.body.jetons.acces}}
+Content-Type: application/json
+
+{
+  "serviceId": "{{service2.response.body.id}}",
+  "nbPlaces": 2,
+  "priseEnCharge": { "lon": {{ligne0.response.body.$.arrets[1].position.coordinates[0]}}, "lat": {{ligne0.response.body.$.arrets[1].position.coordinates[1]}} },
+  "depose": { "lon": {{ligne0.response.body.$.arrets[3].position.coordinates[0]}}, "lat": {{ligne0.response.body.$.arrets[3].position.coordinates[1]}} },
+  "cleIdempotence": "{{$guid}}"
+}
+
+### 25. Même requête rejouée avec la même clé (D5c) : 200, même id, pas de doublon
+POST {{api}}/reservations
+Authorization: Bearer {{client.response.body.jetons.acces}}
+Content-Type: application/json
+
+{
+  "serviceId": "{{service2.response.body.id}}",
+  "nbPlaces": 2,
+  "priseEnCharge": { "lon": {{ligne0.response.body.$.arrets[1].position.coordinates[0]}}, "lat": {{ligne0.response.body.$.arrets[1].position.coordinates[1]}} },
+  "depose": { "lon": {{ligne0.response.body.$.arrets[3].position.coordinates[0]}}, "lat": {{ligne0.response.body.$.arrets[3].position.coordinates[1]}} },
+  "cleIdempotence": "{{resa.request.body.$.cleIdempotence}}"
+}
+
+### 26. Demandes actives du chauffeur (EF-16)
+GET {{api}}/services/courant/reservations
+Authorization: Bearer {{chauffeur2.response.body.jetons.acces}}
+
+### 27. RM-02 : +1 (un passager monte hors app) : occupées 4, réservées 2, libres 0
+PATCH {{api}}/services/courant/places
+Authorization: Bearer {{chauffeur2.response.body.jetons.acces}}
+Content-Type: application/json
+
+{ "delta": 1 }
+
+### 28. RM-02 : +1 refusé, les places restantes sont réservées (409, code PLACES_RESERVEES)
+PATCH {{api}}/services/courant/places
+Authorization: Bearer {{chauffeur2.response.body.jetons.acces}}
+Content-Type: application/json
+
+{ "delta": 1 }
+
+### 29. RM-02 : −1 (un passager descend) : occupées 3
+PATCH {{api}}/services/courant/places
+Authorization: Bearer {{chauffeur2.response.body.jetons.acces}}
+Content-Type: application/json
+
+{ "delta": -1 }
+
+### 30. Acceptation (EF-17), à faire moins de 30 s après l'étape 24, sinon 409 « Demande expirée »
+POST {{api}}/reservations/{{resa.response.body.id}}/accepter
+Authorization: Bearer {{chauffeur2.response.body.jetons.acces}}
+
+### 31. Acceptation rejouée après une coupure (D5c) : 200, état ACCEPTEE inchangé
+POST {{api}}/reservations/{{resa.response.body.id}}/accepter
+Authorization: Bearer {{chauffeur2.response.body.jetons.acces}}
+
+### 32. Prise en charge refusée (409) : il faut d'abord EN_APPROCHE, déclenché par la position en 4D
+POST {{api}}/reservations/{{resa.response.body.id}}/prise-en-charge
+Authorization: Bearer {{chauffeur2.response.body.jetons.acces}}
+
+### 33. Annulation par le client (EF-08, RM-08) : ANNULEE, motif CLIENT, places libérées
+POST {{api}}/reservations/{{resa.response.body.id}}/annuler
+Authorization: Bearer {{client.response.body.jetons.acces}}
+
+### 34. Détail et historique des transitions (DEMANDEE, ACCEPTEE, ANNULEE)
+GET {{api}}/reservations/{{resa.response.body.id}}
+Authorization: Bearer {{client.response.body.jetons.acces}}
+
+### 35. Nouvelle demande d'une place, laissée sans réponse
+# @name resa2
+POST {{api}}/reservations
+Authorization: Bearer {{client.response.body.jetons.acces}}
+Content-Type: application/json
+
+{
+  "serviceId": "{{service2.response.body.id}}",
+  "nbPlaces": 1,
+  "priseEnCharge": { "lon": {{ligne0.response.body.$.arrets[1].position.coordinates[0]}}, "lat": {{ligne0.response.body.$.arrets[1].position.coordinates[1]}} },
+  "depose": { "lon": {{ligne0.response.body.$.arrets[3].position.coordinates[0]}}, "lat": {{ligne0.response.body.$.arrets[3].position.coordinates[1]}} },
+  "cleIdempotence": "{{$guid}}"
+}
+
+### 36. Après 30 s (RM-04) : état EXPIREE, place libérée, transition par SYSTEME
+GET {{api}}/reservations/{{resa2.response.body.id}}
+Authorization: Bearer {{client.response.body.jetons.acces}}
+
+### 37. Fin du service : acceptée, plus aucune réservation active
+POST {{api}}/services/courant/fin
+Authorization: Bearer {{chauffeur2.response.body.jetons.acces}}
