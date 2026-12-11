@@ -106,7 +106,9 @@ Commande : `npm run simulateur -- --acceleration 20 --duree-min 4 --heure 07:30`
 
 À la fin, les 10 services étaient fermés et aucune place réservée ne restait sur un service : les compteurs reviennent à l'équilibre. Les logs de l'API ne contiennent aucune erreur. En revanche, 48 recherches sur 58 (83 %) n'ont trouvé aucun taxi.
 
-### Calibrage
+### Calibrage : un scénario qui dépend de l'hypothèse HR-11
+
+Les chiffres de cette partie décrivent un scénario de simulation et non le terrain. Le défaut retenu repose sur l'hypothèse HR-11 du CDC : en heure de pointe, le taxi quitte la station avec 2 places gardées pour l'app au lieu de partir plein. L'étude de terrain ne l'a pas validée. Le scénario dépend aussi des autres hypothèses de `modele.ts` (taux de demande, montées et descentes hors app, attentes).
 
 Objectif fixé : moins de 30 % de recherches sans taxi en heure de pointe. Le simulateur compte à part les demandes faites entre 07:30 et 09:30 (HR-7). Sauf mention contraire, chaque essai part de 07:00 (30 min de mise en route), en ×20, avec 30 clients et la graine 42.
 
@@ -129,9 +131,9 @@ Trois constats :
 
 - Quand tous les taxis partent de la station au même instant, ils roulent ensuite par vagues. Sur l'essai 2, la part de recherches sans taxi passe de 23 % à 80 % d'une tranche de 20 min à l'autre. Le simulateur place donc maintenant chaque taxi à un point tiré au hasard de sa ligne au lancement, avec 3 à 6 places occupées.
 - Avec un départ plein, multiplier les taxis par trois (essais 3 et 4) ne fait baisser la part sans taxi que de 68 % à 46 %. Un taxi qui part plein n'a de place qu'après les descentes aux arrêts, alors que les clients simulés attendent dans la première moitié de la ligne (entre 15 % et 60 % du tracé). Les taxis qui passent devant eux sont donc presque tous pleins.
-- Garder 2 places pour l'app au départ en pointe est ce qui fait vraiment baisser la part sans taxi. C'est le choix retenu (règle `placesGardeesDepart` de `modele.ts`). Il reste une hypothèse : l'étude de terrain doit dire si un chauffeur partirait avec des places vides quand il sait que des clients de l'app l'attendent sur la ligne. Gardées toute la journée (essai 5), ces 2 places suffisent avec 8 taxis par ligne. Gardées seulement en pointe (essais 6 et 7, code livré), elles ne suffisent pas avec 8 taxis : les taxis partis pleins juste avant 07:30 roulent encore au début de la pointe, et entre 07:30 et 07:40 presque toutes les recherches échouent. Avec 12 taxis par ligne, la part tombe à 17 % sur toute la pointe (18 % sur la machine de l'étudiant), et à environ 10 % entre 08:00 et 09:20 (7 sur 72).
+- Garder 2 places pour l'app au départ en pointe est ce qui fait vraiment baisser la part sans taxi. C'est le choix retenu (règle `placesGardeesDepart` de `modele.ts`). Il reste une hypothèse (HR-11) : l'étude de terrain doit dire si un chauffeur partirait avec des places vides quand il sait que des clients de l'app l'attendent sur la ligne. Gardées toute la journée (essai 5), ces 2 places suffisent avec 8 taxis par ligne. Gardées seulement en pointe (essais 6 et 7, code livré), elles ne suffisent pas avec 8 taxis : les taxis partis pleins juste avant 07:30 roulent encore au début de la pointe, et entre 07:30 et 07:40 presque toutes les recherches échouent. Avec 12 taxis par ligne, la part tombe à 17 % sur toute la pointe (18 % sur la machine de l'étudiant), et à environ 10 % entre 08:00 et 09:20 (7 sur 72).
 
-Le défaut du simulateur est donc de 12 taxis par ligne (48 sur les 4 lignes), avec 2 places gardées au départ en pointe. EF-46 parle d'« une dizaine de taxis » : `--taxis 10` reste possible, mais avec ce nombre la part de recherches sans taxi en pointe sera plus élevée. Les 30 clients peuvent aussi freiner la demande : un client qui a déjà une réservation en cours ne fait pas de nouvelle demande.
+Dans ce scénario, le défaut du simulateur est de 12 taxis par ligne (48 sur les 4 lignes), avec 2 places gardées au départ en pointe. EF-46 a été mis à jour en conséquence ; `--taxis` permet une démo plus légère, avec une part de recherches sans taxi plus élevée en pointe. Si l'étude de terrain montre que les chauffeurs partent pleins, ce calibrage est à refaire : avec un départ plein, même 24 taxis par ligne laissent 46 % de recherches sans taxi (essai 4). Les 30 clients peuvent aussi freiner la demande : un client qui a déjà une réservation en cours ne fait pas de nouvelle demande.
 
 ## 5. Historique pour le module IA (EF-48)
 
@@ -171,7 +173,7 @@ Limites de ces données :
 | Élément | Environnement de développement | Machine de l'étudiant |
 |---|---|---|
 | Date | 11/12/2026 | 11/12/2026 |
-| Système | Linux, 4 processeurs, 15 Go de mémoire, conteneurs Docker | Windows, Docker Desktop ; processeur et mémoire : à compléter |
+| Système | Linux, 4 processeurs, 15 Go de mémoire, conteneurs Docker | Windows, Docker Desktop, AMD Ryzen 7 170 with Radeon Graphics, 20 Go de mémoire, dont 9,6 Go alloués à Docker Desktop |
 | API | NestJS compilée (`node dist/main.js`), une instance, Node 24.23.0 (image `node:24.23.0-bookworm-slim`) | une instance, lancée comme décrit dans le README : à préciser |
 | Simulateur | tsx, sur la même machine | tsx, PowerShell, sur la même machine |
 | PostgreSQL + PostGIS | image `postgis/postgis:18-3.7` | image `postgis/postgis:18-3.7` |
@@ -179,4 +181,4 @@ Limites de ces données :
 | OSRM | serveur de test (durée fixe de 60 s) | OSRM v26.11.0, carte de Rabat |
 | Réseau | `--network host`, tout sur la même machine | tout sur la même machine |
 
-Sur la machine de l'étudiant, le même jour, les tests ont donné 214 tests unitaires (216 après les corrections de 4D-2, en 5,2 s) et 91 tests d'intégration réussis, et ENF-01 0 surréservation sur 100 essais de 50 clients (18,2 s). Pour le rapport, il reste à préciser le processeur, la mémoire et la mémoire allouée à Docker Desktop.
+Sur la machine de l'étudiant, le même jour, les tests ont donné 214 tests unitaires (216 après les corrections de 4D-2, en 5,2 s) et 91 tests d'intégration réussis, et ENF-01 0 surréservation sur 100 essais de 50 clients (18,2 s).

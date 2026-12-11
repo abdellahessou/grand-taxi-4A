@@ -211,6 +211,18 @@ describe('contraintes du modèle', () => {
   });
 });
 
+describe('paramètres', () => {
+  it('migration 010 : position_arret_s vaut 15, sous le seuil « non à jour » de 20 s (ENF-04, ENF-05)', async () => {
+    const r = await pool.query<{ cle: string; valeur: string }>(
+      "SELECT cle, valeur FROM parametre WHERE cle IN ('position_arret_s', 'position_non_a_jour_s') ORDER BY cle",
+    );
+    expect(r.rows).toEqual([
+      { cle: 'position_arret_s', valeur: '15' },
+      { cle: 'position_non_a_jour_s', valeur: '20' },
+    ]);
+  });
+});
+
 describe('GET /sante', () => {
   let app: INestApplication;
 
@@ -230,4 +242,3 @@ describe('GET /sante', () => {
     expect(r.body.postgis).toMatch(/^3\./);
   });
 });
-  

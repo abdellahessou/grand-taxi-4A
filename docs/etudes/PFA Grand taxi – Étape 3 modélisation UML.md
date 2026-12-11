@@ -183,7 +183,7 @@ Redis sert ici d'agenda, pas de source de vérité : si Redis redémarre, une re
 
 ### 3.4 Position en temps réel et perte de réseau (`07_sequence_position.puml`)
 
-L'app chauffeur envoie sa position toutes les 5 s en mouvement et toutes les 30 s à l'arrêt (ENF-04). La passerelle l'écrit dans Redis (`GEOADD` par ligne, `HSET` pour `last_seen`) et la publie sur le canal du taxi. Grâce au pub/sub Redis, un client connecté à une autre instance de la passerelle reçoit aussi la position. Seuls les clients abonnés à ce taxi la reçoivent.
+L'app chauffeur envoie sa position toutes les 5 s en mouvement et toutes les 15 s à l'arrêt (ENF-04), donc avant le seuil « non à jour » de 20 s (ENF-05). La passerelle l'écrit dans Redis (`GEOADD` par ligne, `HSET` pour `last_seen`) et la publie sur le canal du taxi. Grâce au pub/sub Redis, un client connecté à une autre instance de la passerelle reçoit aussi la position. Seuls les clients abonnés à ce taxi la reçoivent.
 
 Si aucune position n'arrive pendant 20 s, une tâche de surveillance marque le taxi « position non à jour » et l'app client affiche le taxi en gris ; au-delà de 60 s, il sort des résultats (ENF-05). L'app chauffeur se reconnecte seule avec des attentes croissantes (1, 2, 4 s), sans geste du conducteur (ENF-06).
 

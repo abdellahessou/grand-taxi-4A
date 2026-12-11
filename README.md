@@ -47,7 +47,7 @@ Si PowerShell refuse d'exécuter le script (politique d'exécution), lancer à l
 ### Résultats attendus
 
 - `docker compose ps` : `postgis`, `redis`, `osrm` et `backend` à l'état `healthy`.
-- `npm run migrer` : `Migrations appliquées : 1 extensions-enums, 2 referentiel, 3 exploitation, 4 annexes, 5 motif-annulation, 6 chauffeur-vehicule, 7 corridor, 8 temps-reel, 9 appareil-jeton-unique` (puis `Base déjà à jour.` si on relance).
+- `npm run migrer` : `Migrations appliquées : 1 extensions-enums, 2 referentiel, 3 exploitation, 4 annexes, 5 motif-annulation, 6 chauffeur-vehicule, 7 corridor, 8 temps-reel, 9 appareil-jeton-unique, 10 position-arret` (puis `Base déjà à jour.` si on relance).
 - `npm run importer:geojson` : `Import terminé : 4 lignes, 20 arrêts.` La commande peut être relancée sans créer de doublon.
 - `npm run creer:admin -- ADMIN` : `Compte créé : +2126... (ADMIN)` avec `ADMIN_TELEPHONE` et `ADMIN_MOT_DE_PASSE` du `.env`.
 
@@ -213,7 +213,7 @@ Depuis `backend/`, avec `docker compose` lancé, l'API sur le port 3000 (`docker
 [`backend/simulateur/README.md`](backend/simulateur/README.md).
 
 ```powershell
-npm run migrer                                   # Migrations appliquées : 9 appareil-jeton-unique
+npm run migrer                                   # Migrations appliquées : 10 position-arret
 npm run simulateur -- --demo --acceleration 10   # scénario de soutenance, ~1 min 30
 npm run simulateur -- --demo --absent --acceleration 10   # client absent, ~2 min 20
 npm run simulateur -- --acceleration 10          # 12 taxis par ligne et 30 clients pendant 30 min réelles
