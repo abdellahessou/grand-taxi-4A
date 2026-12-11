@@ -87,12 +87,14 @@ avant « client absent » (120 s), seuils ENF-05 (20 s et 60 s).
 
 Il écrit directement dans PostgreSQL des services fermés et des réservations à leur état final,
 avec leurs transitions (diagramme 03), sur `--jours` jours. L'API n'est pas nécessaire. Préfixe
-`+212699911` : le mode direct ne l'efface pas, une nouvelle génération le remplace. Requête de
-départ pour le module IA (demandes par ligne et par heure, heure légale GMT+1) :
+`+212699911` : le mode direct ne l'efface pas, une nouvelle génération le remplace. L'heure
+légale est GMT depuis le 20/09/2026 (décret n° 2.26.530) : l'heure locale est l'heure UTC, et une
+période qui commence avant cette date est refusée. Requête de départ pour le module IA (demandes
+par ligne et par heure locale) :
 
 ```sql
 SELECT l.nom AS ligne,
-       date_trunc('hour', r.demandee_le AT TIME ZONE INTERVAL '+01:00') AS heure,
+       date_trunc('hour', r.demandee_le AT TIME ZONE 'UTC') AS heure,
        count(*) AS demandes
   FROM reservation r
   JOIN service_taxi s ON s.id = r.service_id
@@ -116,14 +118,14 @@ sont dans `modele.ts` pour être recalibrées.
 | Attente à la station (remarques terrain C07) | 3–5 min en pointe, 20–30 min en heure creuse                                                                          |
 | Départ de la station                         | plein hors pointe (indication des GeoJSON) ; 2 places gardées pour l'app en pointe (choix 4D-2, à valider)            |
 | Démarrage du mode direct                     | chaque taxi à un point au hasard de sa ligne, 3 à 6 places occupées                                                   |
-| Taxis par ligne                              | 12 (calibré : moins de 30 % de recherches sans taxi en pointe, voir `docs/rapport/resultats-4d.md`)                    |
+| Taxis par ligne                              | 12 (calibré : moins de 30 % de recherches sans taxi en pointe, voir `docs/rapport/resultats-4d.md`)                   |
 | Arrêt intermédiaire                          | 20 s, 0 à 2 descentes et 0 ou 1 montée hors app                                                                       |
 | Demandes par ligne                           | 4/h de 06:00 à 22:00, 0,5/h la nuit ; ×3 en pointe en semaine ; ×0,6 le samedi ; ×0,4 le dimanche et les jours fériés |
 | Jours fériés                                 | nationaux à date fixe ; fêtes religieuses non couvertes                                                               |
 | Trajet d'un client                           | prise en charge entre 15 % et 60 % du tracé, dépose au moins 1000 m plus loin                                         |
 | Places demandées                             | 1 (70 %), 2 (20 %) ou 3 (10 %)                                                                                        |
 | Issues dans l'historique                     | 71 % TERMINEE, 10 % REFUSEE, 10 % EXPIREE, 5 % ANNULEE, 4 % NON_PRESENTE                                              |
-| Historique                                   | GMT+1 toute l'année, aucun service entre 01:00 et 05:00                                                               |
+| Historique                                   | GMT toute l'année (décret n° 2.26.530), à partir du 20/09/2026 ; aucun service entre 01:00 et 05:00                   |
 
 ## Mesures ENF-03 et ENF-06
 

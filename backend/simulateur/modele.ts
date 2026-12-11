@@ -133,6 +133,26 @@ export function tirerPlaces(rng: () => number): number {
   return x < 0.7 ? 1 : x < 0.9 ? 2 : 3;
 }
 
+/**
+ * Heure légale du Maroc : retour définitif à GMT (UTC+0) le 20 septembre 2026, sans changement
+ * pendant le ramadan (décret n° 2.26.530). À partir de cette date, l'heure locale est l'heure UTC :
+ * le simulateur utilise les accesseurs UTC et ne dépend pas de la version tzdata du poste.
+ */
+export const DEBUT_GMT_MS = Date.UTC(2026, 8, 20);
+
+/**
+ * L'historique (EF-48) ne simule que la période GMT : avant le 20/09/2026, le Maroc était en
+ * GMT+1 (GMT pendant le ramadan), et des horodatages écrits en UTC seraient décalés d'une heure.
+ */
+export function verifierPeriodeGmt(premierJourMs: number): void {
+  if (premierJourMs < DEBUT_GMT_MS) {
+    throw new Error(
+      "l'historique doit commencer le 2026-09-20 ou après : avant le retour à GMT " +
+        '(décret n° 2.26.530), le Maroc était en GMT+1, ce que le générateur ne simule pas',
+    );
+  }
+}
+
 /** "HH:MM" → minutes depuis minuit. */
 export function lireHeure(texte: string): number {
   const m = /^(\d{1,2}):(\d{2})$/.exec(texte);

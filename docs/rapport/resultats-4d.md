@@ -142,7 +142,7 @@ Les réservations sont écrites directement dans PostgreSQL, sans passer par l'A
 | Mesure | Développement | Machine de l'étudiant |
 |---|---|---|
 | Période | du 02/11/2026 au 29/11/2026 | du 13/11/2026 au 10/12/2026 |
-| Réservations (10 taxis, 30 clients) | 8 318 | 8 505 |
+| Réservations (30 clients ; mêmes totaux avec 10 ou 48 taxis) | 8 318 | 8 505 |
 | TERMINEE | 5 955 | 6 120 |
 | EXPIREE | 825 | 832 |
 | REFUSEE | 805 | 789 |
@@ -164,7 +164,7 @@ Limites de ces données :
 
 - elles reproduisent le modèle et rien d'autre : un modèle de prévision entraîné dessus retrouvera les règles du simulateur. L'intérêt est de tester la démarche, la métrique et l'intégration, comme le demande le sujet ;
 - les fêtes religieuses (Aïd al-Fitr, Aïd al-Adha, 1er Moharram, Aïd al-Mawlid) ne sont pas dans la liste des jours fériés, car leur date change chaque année ;
-- l'heure légale est GMT+1 toute l'année : le passage à GMT pendant le ramadan n'est pas simulé ;
+- l'heure légale est GMT (UTC+0) toute l'année, sans changement pendant le ramadan, comme le fixe le décret n° 2.26.530 depuis le 20 septembre 2026. Le générateur écrit donc l'heure locale directement en UTC et refuse une période qui commence avant cette date. La première version supposait GMT+1 : ses horodatages étaient écrits une heure trop tôt. L'historique a été régénéré après la correction ; les totaux et la répartition par heure locale ci-dessus sont inchangés ;
 - aucun taxi n'est en service entre 01:00 et 05:00, donc aucune demande n'est générée dans ce créneau ;
 - l'occupation des taxis n'est pas rejouée : deux réservations d'un même service peuvent se chevaucher au-delà de 6 places. Seule la demande est exploitée.
 
@@ -174,7 +174,7 @@ Limites de ces données :
 |---|---|---|
 | Date | 11/12/2026 | 11/12/2026 |
 | Système | Linux, 4 processeurs, 15 Go de mémoire, conteneurs Docker | Windows, Docker Desktop, AMD Ryzen 7 170 with Radeon Graphics, 20 Go de mémoire, dont 9,6 Go alloués à Docker Desktop |
-| API | NestJS compilée (`node dist/main.js`), une instance, Node 24.23.0 (image `node:24.23.0-bookworm-slim`) | une instance, lancée comme décrit dans le README : à préciser |
+| API | NestJS compilée (`node dist/main.js`), une instance, Node 24.23.0 (image `node:24.23.0-bookworm-slim`) | NestJS dans Docker (`docker compose up -d --build backend`), une instance, image `node:24.23.0-alpine` |
 | Simulateur | tsx, sur la même machine | tsx, PowerShell, sur la même machine |
 | PostgreSQL + PostGIS | image `postgis/postgis:18-3.7` | image `postgis/postgis:18-3.7` |
 | Redis | image `redis:8.8.6-alpine` | image `redis:8.8.6-alpine` |

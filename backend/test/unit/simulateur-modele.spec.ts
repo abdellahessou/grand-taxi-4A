@@ -10,6 +10,7 @@ import {
   poisson,
   tirerIssue,
   tirerPlaces,
+  verifierPeriodeGmt,
   transitions,
   vitesseKmh,
 } from '../../simulateur/modele';
@@ -135,6 +136,14 @@ describe('centile (mesure ENF-03)', () => {
     expect(centile(v, 50)).toBe(50);
     expect(centile([5, 1, 3], 95)).toBe(5);
     expect(centile([], 95)).toBeNull();
+  });
+});
+
+describe('heure légale GMT (décret n° 2.26.530)', () => {
+  it('refuse un historique qui commence avant le 20/09/2026, accepte à partir de cette date', () => {
+    expect(() => verifierPeriodeGmt(Date.UTC(2026, 8, 19))).toThrow(/2026-09-20/);
+    expect(() => verifierPeriodeGmt(Date.UTC(2026, 8, 20))).not.toThrow();
+    expect(() => verifierPeriodeGmt(Date.UTC(2026, 10, 2))).not.toThrow();
   });
 });
 

@@ -60,11 +60,11 @@ Autres résultats de la même exécution : 2 950 itérations, 145,3 requêtes pa
 | Machine | p95 `reserver` | p95 `accepter` | Seuils |
 |---|---|---|---|
 | Environnement de développement (section 3) | 22,04 ms | 21,48 ms | respectés |
-| Machine de l'étudiant (Windows, Docker Desktop) | à compléter | à compléter | respectés |
+| Machine de l'étudiant (Windows, Docker Desktop) | 107,54 ms | 87,22 ms | respectés |
 
 ### Lecture et limites
 
-Les deux p95 sont environ 20 fois sous le seuil de 500 ms. Ces chiffres sont à lire avec prudence :
+Les p95 sont environ 20 fois sous le seuil de 500 ms dans l'environnement de développement. Sur la machine de l'étudiant, ils valent 107,54 ms pour `reserver` et 87,22 ms pour `accepter`, avec 100 % de vérifications réussies : plus de 4 fois sous le seuil. Ces chiffres sont à lire avec prudence :
 
 - tout tourne sur une seule machine, sans latence réseau entre l'API, PostgreSQL et Redis, et sans réseau mobile entre le client et l'API ;
 - avec 50 clients pour 10 taxis de 6 places, un taxi n'est jamais plein : le test mesure le temps de réponse, pas la contention sur une même place (c'est le rôle d'ENF-01) ;
@@ -82,4 +82,4 @@ Les deux p95 sont environ 20 fois sous le seuil de 500 ms. Ces chiffres sont à 
 | Redis | image `redis:8.8.6-alpine` |
 | Réseau | `--network host`, tout sur la même machine |
 
-Le processeur et la mémoire de cet environnement n'ont pas été relevés. Pour le rapport, il vaut mieux citer les chiffres mesurés sur la machine de l'étudiant, avec son processeur, sa mémoire et la mémoire allouée à Docker Desktop.
+Le processeur et la mémoire de cet environnement n'ont pas été relevés. Pour le rapport, il vaut mieux citer les chiffres mesurés sur la machine de l'étudiant : Windows, Docker Desktop, AMD Ryzen 7 170 with Radeon Graphics, 20 Go de mémoire, dont 9,6 Go alloués à Docker Desktop.

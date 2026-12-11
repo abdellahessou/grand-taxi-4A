@@ -10,6 +10,7 @@ import {
   tirerIssue,
   tirerPlaces,
   transitions,
+  verifierPeriodeGmt,
 } from './modele';
 import { nombreTaxis, Options } from './options';
 
@@ -20,14 +21,15 @@ import { nombreTaxis, Options } from './options';
  * lignes ne sont jamais vivantes (aucun état dans Redis, services fermés).
  *
  * Hypothèses propres à ce mode (en plus de celles de modele.ts) :
- * - heure légale GMT+1 toute l'année (le passage à GMT pendant le ramadan n'est pas simulé) ;
+ * - heure légale GMT (UTC+0) toute l'année, sans changement pendant le ramadan (décret
+ *   n° 2.26.530, en vigueur depuis le 20/09/2026) : heure locale = heure UTC. Une période qui
+ *   commence avant le 20/09/2026 est refusée (voir verifierPeriodeGmt) ;
  * - un service par taxi et par jour, de 05:00 à 01:00 le lendemain, sur une ligne fixe ; aucune
  *   demande n'est générée entre 01:00 et 05:00 (pas de taxi en service) ;
  * - l'historique ne rejoue pas l'occupation des taxis : deux réservations d'un même service
  *   peuvent se chevaucher au-delà de 6 places. Seule la demande (EF-48) est exploitée.
  */
 
-const DECALAGE_MS = 3600_000; // GMT+1
 const MINUTE_MS = 60_000;
 const CRENEAU_MIN = 15;
 /** Fenêtre de service : de 05:00 (300 min) à 01:00 le lendemain (1500 min). */
@@ -42,6 +44,7 @@ export async function genererHistorique(p: Pool, o: Options): Promise<void> {
     ? Date.parse(`${o.debut}T00:00:00Z`)
     : Date.UTC(aujourdhui.getUTCFullYear(), aujourdhui.getUTCMonth(), aujourdhui.getUTCDate()) -
       o.jours * 86_400_000;
+  verifierPeriodeGmt(premier);
 
   const supprimes = await nettoyer(p, PREFIXE_HISTORIQUE);
   if (supprimes > 0) console.log(`Ancien historique supprimé (${supprimes} comptes).`);
@@ -68,7 +71,7 @@ export async function genererHistorique(p: Pool, o: Options): Promise<void> {
 
     for (let d = 0; d < o.jours; d++) {
       const jour = premier + d * 86_400_000;
-      const date = (m: number) => new Date(jour + m * MINUTE_MS - DECALAGE_MS).toISOString();
+      const date = (m: number) => new Date(jour + m * MINUTE_MS).toISOString();
 
       // Services fermés du jour, un par taxi.
       const services = await c.query<{ id: string; ligne_id: string }>(
@@ -116,7 +119,7 @@ export async function genererHistorique(p: Pool, o: Options): Promise<void> {
             (demandesParHeure(m % 1440, instant.getUTCDay(), estFerie(instant)) * CRENEAU_MIN) / 60;
           const n = poisson(lambda, rng);
           for (let k = 0; k < n; k++) {
-            const t0 = jour + (m + entre(rng, 0, CRENEAU_MIN)) * MINUTE_MS - DECALAGE_MS;
+            const t0 = jour + (m + entre(rng, 0, CRENEAU_MIN)) * MINUTE_MS;
             const fPec = entre(rng, 0.15, 0.6);
             const maxDep = 1 - 100 / ligne.longueurM;
             const minDep = fPec + 1000 / ligne.longueurM;

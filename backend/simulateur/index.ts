@@ -107,8 +107,10 @@ async function direct(p: Pool, o: Options): Promise<void> {
 
   // EF-47 : demandes de Poisson par ligne, au taux de l'heure simulée (pointes HR-7).
   const finReelle = Date.now() + o.dureeMin * 60_000;
+  // Heure légale = GMT (décret n° 2.26.530) : jour de la semaine en UTC, comme estFerie, quel
+  // que soit le fuseau réglé sur le poste.
   const aujourdhui = new Date();
-  const jourSemaine = aujourdhui.getDay();
+  const jourSemaine = aujourdhui.getUTCDay();
   const ferie = estFerie(aujourdhui);
   let precedent = horloge.ecouleesS();
   let prochainBilan = Date.now() + 60_000;
