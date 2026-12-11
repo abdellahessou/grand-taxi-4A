@@ -11,6 +11,8 @@ interface ChargeJeton {
   role: Role;
   typ: 'acces' | 'refresh';
   jti?: string;
+  /** Ajouté par jsonwebtoken : expiration en secondes depuis 1970. */
+  exp?: number;
 }
 
 const cleRefresh = (jti: string) => `refresh:${jti}`;
@@ -59,6 +61,20 @@ export class JetonsService {
     const charge = await this.decoder(jeton);
     if (charge.typ !== 'acces') throw new UnauthorizedException("Jeton d'accès invalide");
     return { id: charge.sub, role: charge.role };
+  }
+
+  /**
+   * 4D-2 : même contrôle que verifierAcces, avec l'heure d'expiration du jeton (ms). La
+   * passerelle WebSocket s'en sert pour fermer la connexion quand le jeton expire.
+   */
+  async verifierAccesAvecExpiration(
+    jeton: string,
+  ): Promise<{ utilisateur: UtilisateurConnecte; expireLe: number }> {
+    const charge = await this.decoder(jeton);
+    if (charge.typ !== 'acces' || typeof charge.exp !== 'number') {
+      throw new UnauthorizedException("Jeton d'accès invalide");
+    }
+    return { utilisateur: { id: charge.sub, role: charge.role }, expireLe: charge.exp * 1000 };
   }
 
   /**

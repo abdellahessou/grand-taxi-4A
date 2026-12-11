@@ -1,0 +1,114 @@
+/*
+ * Options de la ligne de commande du simulateur, sans dépendance (pas de yargs) :
+ * --cle valeur, ou --drapeau seul. Fonction pure, testée unitairement.
+ */
+
+export type Mode = 'direct' | 'nettoyer' | 'historique' | 'demo';
+
+export interface Options {
+  mode: Mode;
+  taxis: number;
+  clients: number;
+  /** Facteur d'accélération du temps simulé (×1 à ×20, D13d). */
+  acceleration: number;
+  /** Durée du mode direct, en minutes réelles. */
+  dureeMin: number;
+  /** Heure simulée de départ (HH:MM). */
+  heure: string;
+  /** Mode historique : nombre de jours et premier jour (AAAA-MM-JJ). */
+  jours: number;
+  debut: string | null;
+  /** Probabilité qu'un chauffeur simulé accepte une demande. */
+  acceptation: number;
+  /** Probabilité qu'un client simulé soit absent au point de prise en charge. */
+  absence: number;
+  /** Démo : faire jouer le client absent (NON_PRESENTE, 2 min d'attente réelle). */
+  absent: boolean;
+  /** Attente à la station imposée (s simulées), à la place du modèle (démos courtes). */
+  attenteStationS: number | null;
+  graine: number;
+}
+
+export const DEFAUTS: Options = {
+  mode: 'direct',
+  taxis: 10,
+  clients: 30,
+  acceleration: 1,
+  dureeMin: 30,
+  heure: '08:00',
+  jours: 28,
+  debut: null,
+  acceptation: 0.9,
+  absence: 0.05,
+  absent: false,
+  attenteStationS: null,
+  graine: 42,
+};
+
+function nombre(cle: string, v: string | undefined, min: number, max: number): number {
+  const n = Number(v);
+  if (v === undefined || !Number.isFinite(n) || n < min || n > max) {
+    throw new Error(`--${cle} attend un nombre entre ${min} et ${max}`);
+  }
+  return n;
+}
+
+export function lireOptions(argv: string[]): Options {
+  const o: Options = { ...DEFAUTS };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    const suivant = () => argv[++i];
+    switch (a) {
+      case '--nettoyer':
+        o.mode = 'nettoyer';
+        break;
+      case '--historique':
+        o.mode = 'historique';
+        break;
+      case '--demo':
+        o.mode = 'demo';
+        break;
+      case '--absent':
+        o.absent = true;
+        break;
+      case '--taxis':
+        o.taxis = nombre('taxis', suivant(), 1, 50);
+        break;
+      case '--clients':
+        o.clients = nombre('clients', suivant(), 1, 500);
+        break;
+      case '--acceleration':
+        o.acceleration = nombre('acceleration', suivant(), 1, 20);
+        break;
+      case '--duree-min':
+        o.dureeMin = nombre('duree-min', suivant(), 1, 24 * 60);
+        break;
+      case '--heure':
+        o.heure = suivant() ?? '';
+        if (!/^\d{1,2}:\d{2}$/.test(o.heure)) throw new Error('--heure attend HH:MM');
+        break;
+      case '--jours':
+        o.jours = nombre('jours', suivant(), 1, 366);
+        break;
+      case '--debut':
+        o.debut = suivant() ?? '';
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(o.debut)) throw new Error('--debut attend AAAA-MM-JJ');
+        break;
+      case '--acceptation':
+        o.acceptation = nombre('acceptation', suivant(), 0, 1);
+        break;
+      case '--absence':
+        o.absence = nombre('absence', suivant(), 0, 1);
+        break;
+      case '--attente-station-s':
+        o.attenteStationS = nombre('attente-station-s', suivant(), 0, 7200);
+        break;
+      case '--graine':
+        o.graine = nombre('graine', suivant(), 0, 2 ** 31);
+        break;
+      default:
+        throw new Error(`Option inconnue : ${a}`);
+    }
+  }
+  return o;
+}

@@ -1,3 +1,5 @@
 # Simulateur de flotte
 
-Réservé à la partie 4D : une dizaine de taxis sur les 4 tracés, passagers hors app, demandes avec pics.
+Le simulateur (partie 4D-2) est dans [`backend/simulateur/`](../backend/simulateur/README.md) : il
+réutilise les dépendances de l'API (tsx, socket.io-client, pg, ioredis, @nestjs/jwt) au lieu
+d'avoir son propre `package.json`.

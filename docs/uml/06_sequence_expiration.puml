@@ -1,7 +1,9 @@
 @startuml sequence_expiration
 ' Expiration d'une demande et acceptation qui arrive trop tard
+' 4D (D4d) : l'acceptation, y compris son renvoi après une coupure, passe par l'API REST.
 participant "Tâche d'expiration\n(chaque seconde)" as JOB
 database "Redis" as R
+participant "API REST" as API
 participant "Service réservation" as RES
 database "PostgreSQL" as PG
 participant "Passerelle WebSocket" as WS
@@ -22,9 +24,10 @@ else déjà acceptée entre-temps
 end
 
 == retour du réseau chez le chauffeur ==
-ACH -> WS : reconnexion (JWT) puis renvoi de l'action en attente\naccepter(812, clé d'idempotence)
-WS -> RES : accepter(812)
+ACH -> WS : reconnexion (JWT)
+ACH -> API : renvoi de l'action en attente\nPOST /reservations/812/accepter
+API -> RES : accepter(812)
 RES -> PG : SELECT réservation FOR UPDATE : état EXPIREE
-RES --> ACH : 409 demande expirée
+API --> ACH : 409 demande expirée
 ACH -> ACH : retire la demande de l'écran\n+ son « demande expirée »
 @enduml

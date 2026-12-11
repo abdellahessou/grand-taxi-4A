@@ -4,8 +4,8 @@ Plateforme de réservation de places dans les grands taxis intra-ville de Rabat 
 
 | Dossier | Contenu | État |
 |---|---|---|
-| `backend/` | API NestJS : REST, WebSocket, PostgreSQL + PostGIS, Redis | Parties 4A à 4C |
-| `simulateur/` | Flotte de taxis virtuels et demandes de clients | Partie 4D |
+| `backend/` | API NestJS : REST, WebSocket, PostgreSQL + PostGIS, Redis | Parties 4A à 4D |
+| `backend/simulateur/` | Flotte de taxis virtuels, demandes de clients, historique, mesure ENF-03 | Partie 4D-2 |
 | `mobile/` | Apps Flutter client et chauffeur (une base, deux flavors) | Étape 5 |
 | `backoffice/` | Back-office React | Étape 5 |
 | `osrm/` | Préparation de la carte de Rabat pour OSRM | Partie 4A |
@@ -47,7 +47,7 @@ Si PowerShell refuse d'exécuter le script (politique d'exécution), lancer à l
 ### Résultats attendus
 
 - `docker compose ps` : `postgis`, `redis`, `osrm` et `backend` à l'état `healthy`.
-- `npm run migrer` : `Migrations appliquées : 1 extensions-enums, 2 referentiel, 3 exploitation, 4 annexes, 5 motif-annulation, 6 chauffeur-vehicule, 7 corridor, 8 temps-reel` (puis `Base déjà à jour.` si on relance).
+- `npm run migrer` : `Migrations appliquées : 1 extensions-enums, 2 referentiel, 3 exploitation, 4 annexes, 5 motif-annulation, 6 chauffeur-vehicule, 7 corridor, 8 temps-reel, 9 appareil-jeton-unique` (puis `Base déjà à jour.` si on relance).
 - `npm run importer:geojson` : `Import terminé : 4 lignes, 20 arrêts.` La commande peut être relancée sans créer de doublon.
 - `npm run creer:admin -- ADMIN` : `Compte créé : +2126... (ADMIN)` avec `ADMIN_TELEPHONE` et `ADMIN_MOT_DE_PASSE` du `.env`.
 
@@ -128,7 +128,7 @@ Les étapes 20 à 37 de `backend/requetes.http` déroulent ce parcours. EN_APPRO
 n'y sont pas accessibles : leur déclencheur dépend de la position du taxi (moins de 500 m ou 2 min
 du client, attente de 2 min à moins de 100 m). Depuis la partie 4D-1, ces positions arrivent par
 WebSocket, que REST Client ne sait pas envoyer : le parcours complet est couvert par
-`temps-reel-4d.int-spec.ts` et sera montré à la main avec le simulateur de flotte (4D-2).
+`temps-reel-4d.int-spec.ts` et montré par la démo du simulateur (`npm run simulateur -- --demo`).
 
 Fonctionnement :
 
@@ -190,13 +190,55 @@ Fonctionnement :
   répond pas en 1 s, ETA le long du tracé à 20 km/h (`etaSource: "trace"`). Tri par ETA, puis note.
 - Les notifications push passent par l'interface `Notificateur`. En 4D-1, l'adaptateur « journal »
   les écrit dans les logs de l'API (`[Notifications] → ...`). FCM arrive à l'étape 5.
+- Une connexion WebSocket ne survit pas à son jeton d'accès (15 min). À l'expiration, le serveur
+  envoie `jeton:expire` puis ferme la connexion ; l'app appelle `POST /auth/rafraichir` et se
+  reconnecte avec le nouveau jeton (4D-2).
+- Un jeton FCM n'appartient qu'à un appareil (migration 009, `jeton_fcm` unique). S'il arrive avec un
+  autre compte, par exemple après un changement d'utilisateur sur le même téléphone, il est
+  réattribué au nouveau compte (4D-2).
 
 `OSRM_URL` est lu par l'API : `http://localhost:5000` depuis le poste, `http://osrm:5000` dans
 docker compose. Sans OSRM, l'API démarre quand même et prend le repli le long du tracé.
 
 Les étapes 38 et 39 de `backend/requetes.http` appellent `/appareils` et `/recherches`. Tant
 qu'aucun taxi n'envoie de position, la recherche renvoie les lignes trouvées et une liste de
-candidats vide ; le simulateur (4D-2) enverra ces positions.
+candidats vide ; avec le simulateur lancé (section suivante), elle renvoie des taxis.
+
+## Simulateur, démo et mesure ENF-03 (partie 4D-2)
+
+Depuis `backend/`, avec `docker compose` lancé, l'API sur le port 3000 (`docker compose up -d
+--build backend`) et OSRM prêt. Le détail des options et des hypothèses est dans
+[`backend/simulateur/README.md`](backend/simulateur/README.md).
+
+```powershell
+npm run migrer                                   # Migrations appliquées : 9 appareil-jeton-unique
+npm run simulateur -- --demo --acceleration 10   # scénario de soutenance, ~1 min 30
+npm run simulateur -- --demo --absent --acceleration 10   # client absent, ~2 min 20
+npm run simulateur -- --acceleration 10          # 10 taxis et 30 clients pendant 30 min réelles
+npm run simulateur -- --historique --jours 28    # historique pour le module IA, quelques secondes
+npm run mesure:temps-reel                        # ENF-03, ~4 min
+npm run simulateur -- --nettoyer                 # supprime tout ce que le simulateur a créé
+```
+
+Résultats attendus :
+
+- démo : les états `DEMANDEE`, `ACCEPTEE`, `EN_APPROCHE`, `A_BORD`, `TERMINEE` s'affichent avec
+  leur temps, la ligne `Recherche Avenue Ibn Sina → Avenue Annakhil : ETA ... s, source osrm`,
+  puis `Démo réussie`. Si l'ETA vient du repli le long du tracé (OSRM absent ou `OSRM_URL` vide),
+  la démo s'arrête sur `ÉCHEC` avec le code de sortie 1 ;
+- `--absent` : `NON_PRESENTE` environ 2 min après `Le taxi est au point de prise en charge` ;
+- mode direct : un bilan toutes les minutes réelles, puis le bilan final (positions, montées et
+  descentes hors app, demandes, réservations par état, source des ETA) ;
+- historique : `Historique généré du ... au ... (28 jours, graine 42)`, le nombre de réservations
+  par état et par ligne ;
+- mesure : `reçues par le client : 200 / 200`, la médiane et le p95, puis
+  `ENF-03 (p95 < 3000 ms) : respectée` et `Comptes de mesure supprimés : 12` ;
+- `--nettoyer` : `Données du simulateur supprimées : N comptes.`
+
+Les comptes du simulateur ont des numéros `+21269991xxxx` (`+212699910xxx` pour le mode direct et
+la démo, `+212699911xxx` pour l'historique) et ceux de la mesure `+21269992xxxx`. Ils sont créés en
+SQL dans la base de développement, comme ceux du test de charge. Les mesures de la partie 4D sont
+dans [`docs/rapport/resultats-4d.md`](docs/rapport/resultats-4d.md).
 
 ## Vérifications
 

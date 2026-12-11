@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import Redis from 'ioredis';
 import { Pool } from 'pg';
@@ -686,6 +687,30 @@ describe('appareils et notifications « journal » (D12d)', () => {
     expect((await http().post('/appareils').set(bearer(admin)).send(corps)).status).toBe(403);
   });
 
+  it('migration 009 : un jeton déjà connu est réattribué au nouvel utilisateur', async () => {
+    const [ancien, nouveau] = await fx.clients(2);
+    const corps = { jetonFcm: `fcm-${randomUUID()}`, plateforme: 'android' };
+    const r1 = await http().post('/appareils').set(bearer(ancien)).send(corps);
+    expect(r1.status).toBe(201);
+    const r2 = await http()
+      .post('/appareils')
+      .set(bearer(nouveau))
+      .send({ ...corps, plateforme: 'ios' });
+    expect(r2.status).toBe(201);
+    expect(r2.body.id).toBe(r1.body.id);
+    const lignes = await pool.query<{ utilisateur_id: string; plateforme: string }>(
+      'SELECT utilisateur_id, plateforme FROM appareil_notification WHERE jeton_fcm = $1',
+      [corps.jetonFcm],
+    );
+    expect(lignes.rows).toEqual([{ utilisateur_id: nouveau.id, plateforme: 'ios' }]);
+    await expect(
+      pool.query(
+        'INSERT INTO appareil_notification (utilisateur_id, jeton_fcm, plateforme) VALUES ($1, $2, $3)',
+        [ancien.id, corps.jetonFcm, 'android'],
+      ),
+    ).rejects.toThrow(/appareil_notification_jeton_unique/);
+  });
+
   it('journalise la notification du chauffeur pour une nouvelle demande, avec ses appareils', async () => {
     const { taxi } = await taxiEnRoute(300);
     await http()
@@ -701,5 +726,35 @@ describe('appareils et notifications « journal » (D12d)', () => {
     );
     const n = journal.historique.find((x) => x.donnees.reservationId === id)!;
     expect(n).toMatchObject({ utilisateurId: taxi.chauffeur.id, appareils: 1 });
+  });
+});
+
+describe('expiration du jeton sur le WebSocket (4D-2)', () => {
+  it('ferme la connexion à l’expiration ; le client se reconnecte avec un jeton rafraîchi', async () => {
+    const [client] = await fx.clients(1);
+    // Jeton d'accès de 2 s, signé comme ceux de JetonsService (même secret, même charge).
+    const court = await app
+      .get(JwtService)
+      .signAsync({ sub: client.id, role: 'CLIENT', typ: 'acces' }, { expiresIn: 2 });
+    const s = ouvrir({ id: client.id, jeton: court });
+    const expire = attendre(s, 'jeton:expire', () => true, 5000);
+    const raison = new Promise<string>((ok) => s.once('disconnect', (r) => ok(r)));
+    await connecte(s);
+    await expire;
+    expect(await raison).toBe('io server disconnect');
+    expect(s.connected).toBe(false);
+
+    // Le même jeton est refusé : il faut passer par le refresh token.
+    s.connect();
+    await expect(connecte(s)).rejects.toThrow('Jeton invalide ou expiré');
+
+    const paire = await app.get(JetonsService).emettre({ id: client.id, role: 'CLIENT' });
+    const r = await http().post('/auth/rafraichir').send({ refreshToken: paire.refresh });
+    expect(r.status).toBe(200);
+    s.auth = { token: r.body.acces };
+    s.connect();
+    await connecte(s);
+    await pause(300);
+    expect(s.connected).toBe(true);
   });
 });

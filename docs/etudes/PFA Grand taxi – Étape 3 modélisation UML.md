@@ -195,7 +195,7 @@ Le bloc alt montre quatre issues. Le client monte et le chauffeur appuie sur « 
 
 ## 4. Modèle de données
 
-Le modèle sépare deux choses : les données durables dans PostgreSQL + PostGIS (diagramme de classes 09\_modele\_donnees.puml, 16 classes et 5 énumérations) et l'état vivant dans Redis (positions, échéances), qui change toutes les quelques secondes et peut être perdu sans dommage. Toutes les géométries sont en SRID 4326, le système des fichiers GeoJSON.
+Le modèle sépare deux choses : les données durables dans PostgreSQL + PostGIS (diagramme de classes 09\_modele\_donnees.puml, 17 classes et 5 énumérations) et l'état vivant dans Redis (positions, échéances), qui change toutes les quelques secondes et peut être perdu sans dommage. Toutes les géométries sont en SRID 4326, le système des fichiers GeoJSON.
 
 ### Tables PostgreSQL
 
@@ -204,6 +204,7 @@ Le modèle sépare deux choses : les données durables dans PostgreSQL + PostGIS
 | `utilisateur` | Téléphone, mot de passe haché, rôle (CLIENT, CHAUFFEUR, ADMIN, SUPPORT), suspendu | Un seul compte par personne, le rôle alimente le JWT |
 | `chauffeur` | Permis, statut de validation, note moyenne | Profil propre au chauffeur |
 | `titulaire_agrement`, `agrement`, `vehicule` | Qui détient l'agrément, à quel véhicule il est attaché | RM-14 : le titulaire n'est souvent pas le chauffeur (C01, C05, C07) |
+| `chauffeur_vehicule` | Lien entre un chauffeur et un véhicule qu'il conduit, avec la date du lien (migration 006) | Association n–n : un véhicule peut être conduit par plusieurs chauffeurs et un chauffeur peut changer de véhicule. Le démarrage d'un service exige ce lien |
 | `ville`, `ligne`, `arret` | Tracé `LineString` par sens, tarifs jour et nuit, arrêts avec leur abscisse le long du tracé | M4 : un tracé par sens ; import direct des GeoJSON |
 | `service_taxi` | Une période de travail : chauffeur, véhicule, ligne, capacité, `places_occupees`, `places_reservees`, `a_la_station` | C'est la ligne qu'on verrouille ; elle porte CHECK (places\_occupees + places\_reservees <= capacite), CHECK (places\_occupees >= 0 AND places\_reservees >= 0) et deux index uniques partiels WHERE fin IS NULL (un service ouvert par chauffeur, un par véhicule) |
 | `reservation` | Client, service, nombre de places (1 à 6), état, motif\_annulation (CLIENT, CHAUFFEUR, SYSTEME), points et abscisses de prise en charge et de dépose, expire\_le, clé d'idempotence, indicateur de trajet croisé ; index unique partiel : une réservation active par client en V1 | Cœur du cycle de vie |
@@ -232,6 +233,7 @@ Trois index uniques partiels complètent les contraintes. Sur service\_taxi, UNI
 | `taxis:ligne:{id}` | GEO | Position de chaque taxi en service sur la ligne | Retrait à la fin du service ou après 60 s sans position |
 | `taxi:{serviceId}` | Hash | Latitude, longitude, vitesse, `last_seen`, places libres (copie pour l'affichage) | Expire 5 min après la dernière position, pour que la surveillance puisse encore mesurer les 3 min de l'annulation système ; l'affichage se fonde sur last\_seen |
 | `taxi:{serviceId}:position` | Canal pub/sub | Diffusion de chaque position aux passerelles | Aucune donnée stockée |
+| `taxis:vus` | Ensemble trié | Identifiants des services de taxi, score = `last_seen` (ms) : la surveillance lit d'un coup les taxis sans position depuis 20 s, sans parcourir tous les taxis | Mis à jour à chaque position ; retrait à la fin du service, au changement de ligne ou après l'annulation système (180 s) |
 | `expirations` | Ensemble trié | Identifiants des demandes, score = `expire_le` | Retrait à l'acceptation, au refus, à l'annulation ou à l'expiration |
 
 La copie des places libres dans Redis sert seulement à l'affichage de la liste. La décision de réserver se prend toujours dans PostgreSQL.

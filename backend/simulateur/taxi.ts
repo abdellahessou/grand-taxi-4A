@@ -1,0 +1,354 @@
+import type { Socket } from 'socket.io-client';
+import { attendreConnexion, pause } from './api';
+import { Identite, LigneSimulee, ligneRetour } from './comptes';
+import { Contexte } from './contexte';
+import { Coord, pointA, projeter } from './geometrie';
+import { attenteStationS, entre, vitesseKmh } from './modele';
+
+/** Réservation telle que l'API la renvoie (champs utiles au simulateur). */
+export interface ReservationApi {
+  id: string;
+  serviceId: string;
+  clientId: string;
+  nbPlaces: number;
+  etat: string;
+  priseEnCharge: Coord;
+  depose: Coord;
+}
+
+export const ETATS_TERMINAUX = ['TERMINEE', 'REFUSEE', 'ANNULEE', 'EXPIREE', 'NON_PRESENTE'];
+
+/** Arrêt intermédiaire : durée simulée (hypothèse D13d). */
+const ARRET_S = 20;
+/** Taxi immobile : une position toutes les 30 s (ENF-04). */
+const POSITION_ARRET_S = 30;
+
+interface Suivie {
+  r: ReservationApi;
+  abscissePec: number;
+  abscisseDepose: number;
+}
+
+type Cible =
+  | { type: 'arret'; abscisse: number; ordre: number; nom: string }
+  | { type: 'pec'; abscisse: number; suivie: Suivie }
+  | { type: 'depose'; abscisse: number; suivie: Suivie }
+  | { type: 'terminus'; abscisse: number };
+
+/**
+ * Taxi virtuel (EF-46, D13d). Il fait ce que fera l'app chauffeur : service ouvert par l'API,
+ * position par le WebSocket, actions en REST. Cycle : attente à la station puis départ plein
+ * (hypothèse tirée des GeoJSON), arrêts avec montées et descentes hors app (EF-47), prises en
+ * charge et déposes des clients de l'app, terminus, puis ligne retour (RM-13).
+ */
+export class TaxiSimule {
+  serviceId = '';
+  private socket!: Socket;
+  private abscisse = 0;
+  private vitesse = 0;
+  /** Passagers montés hors app, d'après les appuis +1/−1 acceptés par le serveur (RM-02). */
+  private horsApp = 0;
+  private readonly suivies = new Map<string, Suivie>();
+  private arretsFaits = new Set<number>();
+  private dernierEnvoi = 0;
+  private arreter = false;
+  private fini: Promise<void> | null = null;
+
+  constructor(
+    readonly numero: number,
+    readonly qui: Identite,
+    private readonly vehiculeId: string,
+    private ligne: LigneSimulee,
+    private readonly ctx: Contexte,
+    /** Places occupées au départ (démo) ; null : attente à la station puis départ plein. */
+    private readonly placesDepart: number | null = null,
+  ) {}
+
+  /** Abscisse (m) du taxi sur sa ligne, d'après le simulateur. */
+  get abscisseCourante(): number {
+    return this.abscisse;
+  }
+
+  get nom(): string {
+    return `taxi ${this.numero} (${this.ligne.nom})`;
+  }
+
+  /** EF-15 : ouverture du service (6 places libres), puis connexion du WebSocket. */
+  async demarrer(): Promise<void> {
+    const r = await this.ctx.api.appel<{ id: string }>('POST', '/services', this.qui, {
+      vehiculeId: this.vehiculeId,
+      ligneId: this.ligne.id,
+      placesLibres: 6,
+    });
+    if (r.statut !== 201) throw new Error(`${this.nom} : POST /services → ${r.statut}`);
+    this.serviceId = r.corps.id;
+    this.socket = this.ctx.api.socket(this.qui);
+    this.socket.on('demande', (x: ReservationApi) => this.surDemande(x));
+    this.socket.on('reservation', (x: ReservationApi) => this.surReservation(x));
+    await attendreConnexion(this.socket);
+  }
+
+  /** Lance la boucle de conduite ; elle tourne jusqu'à terminer(). */
+  lancer(): void {
+    this.fini = this.boucle().catch((err: Error) =>
+      this.ctx.journal(`${this.nom} : arrêt sur erreur, ${err.message}`),
+    );
+  }
+
+  /**
+   * Fin de simulation : la boucle s'arrête, les demandes en suspens sont refusées, les
+   * réservations acceptées abandonnées (taxi à l'arrêt, garde D10d), les passagers à bord
+   * déposés, puis le service est fermé (EF-26, refusé tant qu'une réservation est en cours).
+   */
+  async terminer(): Promise<void> {
+    this.arreter = true;
+    await this.fini;
+    await this.envoyer(0);
+    for (const s of [...this.suivies.values()]) {
+      const action =
+        s.r.etat === 'DEMANDEE' ? 'refuser' : s.r.etat === 'A_BORD' ? 'depose' : 'abandonner';
+      await this.action(s.r.id, action);
+    }
+    const f = await this.ctx.api.appel('POST', '/services/courant/fin', this.qui);
+    if (f.statut !== 200) this.ctx.journal(`${this.nom} : fin de service → ${f.statut}`);
+    this.socket.close();
+  }
+
+  // ---------------------------------------------------------------- événements du serveur
+
+  /** RM-15 : acceptation manuelle, avec la probabilité et le délai de réaction du modèle. */
+  private surDemande(r: ReservationApi): void {
+    const s: Suivie = {
+      r,
+      abscissePec: projeter(this.ligne.trace, this.ligne.cumul, r.priseEnCharge),
+      abscisseDepose: projeter(this.ligne.trace, this.ligne.cumul, r.depose),
+    };
+    this.suivies.set(r.id, s);
+    // 3 à 8 s simulées pour lire et appuyer, bornées en temps réel à [1 s, 20 s] : la demande
+    // expire au bout de 30 s réelles (RM-04), quel que soit le facteur d'accélération.
+    const delai = Math.min(
+      20_000,
+      Math.max(1000, this.ctx.horloge.reelMs(entre(this.ctx.rng, 3, 8))),
+    );
+    const accepte = this.ctx.rng() < this.ctx.options.acceptation;
+    setTimeout(() => {
+      if (this.arreter || this.suivies.get(r.id)?.r.etat !== 'DEMANDEE') return;
+      void this.action(r.id, accepte ? 'accepter' : 'refuser');
+    }, delai);
+  }
+
+  private surReservation(r: ReservationApi): void {
+    const s = this.suivies.get(r.id);
+    if (!s) return;
+    if (ETATS_TERMINAUX.includes(r.etat)) this.suivies.delete(r.id);
+    else s.r = { ...s.r, etat: r.etat };
+  }
+
+  /** Action REST du chauffeur ; met à jour l'état local avec la réponse. */
+  private async action(id: string, action: string): Promise<number> {
+    const r = await this.ctx.api.appel<ReservationApi>(
+      'POST',
+      `/reservations/${id}/${action}`,
+      this.qui,
+    );
+    if (r.statut === 200) this.surReservation(r.corps);
+    return r.statut;
+  }
+
+  // ---------------------------------------------------------------- conduite
+
+  private async boucle(): Promise<void> {
+    if (this.placesDepart !== null) {
+      for (let i = 0; i < this.placesDepart; i++) await this.places(1);
+    }
+    let premiereStation = this.placesDepart === null;
+    while (!this.arreter) {
+      if (premiereStation) await this.station();
+      premiereStation = true;
+      await this.parcourir();
+      if (this.arreter) return;
+      await this.terminus();
+    }
+  }
+
+  /**
+   * À la station (RM-11, hypothèse) : le taxi est invisible dans la recherche. Il attend
+   * 3–5 min en pointe ou 20–30 min en heure creuse (remarques terrain C07), puis part plein.
+   */
+  private async station(): Promise<void> {
+    this.abscisse = 0;
+    this.arretsFaits = new Set();
+    const attente =
+      this.ctx.options.attenteStationS ??
+      attenteStationS(this.ctx.horloge.minutesDuJour(), this.ctx.rng);
+    await this.immobile(attente);
+    while (!this.arreter && (await this.places(1))) {
+      /* un passager hors app monte, jusqu'à ce que le serveur réponde 409 (taxi plein) */
+    }
+  }
+
+  /** De l'abscisse courante au terminus, cible par cible. */
+  private async parcourir(): Promise<void> {
+    while (!this.arreter) {
+      const cible = this.prochaineCible();
+      const v = vitesseKmh(this.ctx.horloge.minutesDuJour(), this.ctx.rng);
+      const pasS = (this.ctx.horloge.pasMs() * this.ctx.horloge.acceleration) / 1000;
+      const suivante = this.abscisse + (v / 3.6) * pasS;
+      if (suivante < cible.abscisse) {
+        this.abscisse = suivante;
+        await this.envoyer(v);
+        continue;
+      }
+      // Le taxi s'arrête exactement sur la cible : la détection (100 m) marche même à ×20.
+      this.abscisse = cible.abscisse;
+      await this.envoyer(0);
+      if (cible.type === 'terminus') return;
+      if (cible.type === 'arret') await this.arret(cible.ordre);
+      if (cible.type === 'pec') await this.priseEnCharge(cible.suivie);
+      if (cible.type === 'depose') await this.depose(cible.suivie);
+    }
+  }
+
+  /** Cible la plus proche devant le taxi : arrêt, client à prendre, client à déposer, terminus. */
+  private prochaineCible(): Cible {
+    const cibles: Cible[] = [{ type: 'terminus', abscisse: this.ligne.longueurM }];
+    const arrets = this.ligne.arrets.slice(1, -1);
+    for (const a of arrets) {
+      if (!this.arretsFaits.has(a.ordre) && a.abscisseM >= this.abscisse) {
+        cibles.push({ type: 'arret', abscisse: a.abscisseM, ordre: a.ordre, nom: a.nom });
+      }
+    }
+    for (const s of this.suivies.values()) {
+      if (['DEMANDEE', 'ACCEPTEE', 'EN_APPROCHE'].includes(s.r.etat)) {
+        cibles.push({ type: 'pec', abscisse: Math.max(s.abscissePec, this.abscisse), suivie: s });
+      } else if (s.r.etat === 'A_BORD') {
+        cibles.push({
+          type: 'depose',
+          abscisse: Math.max(s.abscisseDepose, this.abscisse),
+          suivie: s,
+        });
+      }
+    }
+    return cibles.reduce((a, b) => (b.abscisse < a.abscisse ? b : a));
+  }
+
+  /** EF-47 : à un arrêt, 0 à 2 passagers hors app descendent et 0 ou 1 monte. */
+  private async arret(ordre: number): Promise<void> {
+    this.arretsFaits.add(ordre);
+    const descentes = Math.min(this.horsApp, Math.floor(this.ctx.rng() * 3));
+    for (let i = 0; i < descentes; i++) await this.places(-1);
+    if (this.ctx.rng() < 0.5) await this.places(1);
+    await this.immobile(ARRET_S);
+  }
+
+  /**
+   * Séquence 08 : la position envoyée sur le point fait passer la réservation EN_APPROCHE et
+   * démarre l'attente. Client présent : prise en charge après une dizaine de secondes (EF-20).
+   * Client absent : le chauffeur réessaie « absent » jusqu'à ce que le serveur l'accepte, après
+   * attente_absent_s réelles (RM-07, garde D10d), en envoyant sa position à l'arrêt.
+   */
+  private async priseEnCharge(s: Suivie): Promise<void> {
+    // Demande pas encore traitée (taxi arrivé avant l'appui) : le chauffeur s'arrête et attend
+    // sa décision ou l'expiration (30 s réelles, RM-04).
+    while (this.suivies.get(s.r.id)?.r.etat === 'DEMANDEE' && !this.arreter) {
+      await this.immobileReel(1100);
+    }
+    if (!this.suivies.has(s.r.id) || this.arreter) return;
+    const present = this.ctx.presences.get(s.r.id) ?? true;
+    await this.immobile(10);
+    if (present) {
+      for (let essai = 0; essai < 10 && this.suivies.has(s.r.id); essai++) {
+        if ((await this.action(s.r.id, 'prise-en-charge')) === 200) return;
+        await pause(1000);
+      }
+    } else {
+      const fin = Date.now() + 300_000;
+      while (this.suivies.has(s.r.id) && Date.now() < fin && !this.arreter) {
+        if ((await this.action(s.r.id, 'absent')) === 200) {
+          this.ctx.journal(`${this.nom} : client absent, réservation ${s.r.id.slice(0, 8)}`);
+          return;
+        }
+        await this.immobileReel(5000);
+      }
+    }
+    // Ni prise en charge ni absence acceptées : le chauffeur abandonne (taxi arrêté, D10d).
+    if (this.suivies.has(s.r.id)) await this.action(s.r.id, 'abandonner');
+  }
+
+  /** RM-06 : la position sur le point de dépose suffit (TERMINEE par le système). */
+  private async depose(s: Suivie): Promise<void> {
+    await this.immobile(10);
+    if (this.suivies.get(s.r.id)?.r.etat === 'A_BORD') await this.action(s.r.id, 'depose');
+  }
+
+  /** Terminus : tout le monde descend, puis le taxi passe sur la ligne retour (RM-13). */
+  private async terminus(): Promise<void> {
+    while (this.horsApp > 0 && (await this.places(-1))) {
+      /* descente des passagers hors app */
+    }
+    const retour = ligneRetour(this.ctx.lignes, this.ligne) ?? this.ligne;
+    for (let essai = 0; essai < 30 && !this.arreter; essai++) {
+      const r = await this.ctx.api.appel('PATCH', '/services/courant/ligne', this.qui, {
+        ligneId: retour.id,
+      });
+      if (r.statut === 200) {
+        this.ligne = retour;
+        return;
+      }
+      // 409 : une réservation est encore en cours ; on attend sa fin.
+      await this.immobileReel(2000);
+    }
+  }
+
+  // ---------------------------------------------------------------- envois
+
+  /** RM-02 / EF-18 : un appui +1 ou −1. Renvoie false si le serveur refuse (409). */
+  private async places(delta: 1 | -1): Promise<boolean> {
+    const r = await this.ctx.api.appel('PATCH', '/services/courant/places', this.qui, { delta });
+    if (r.statut !== 200) return false;
+    this.horsApp += delta;
+    if (delta === 1) this.ctx.stats.montees++;
+    else this.ctx.stats.descentes++;
+    return true;
+  }
+
+  /** Immobile pendant s secondes simulées : une position toutes les 30 s (ENF-04). */
+  private async immobile(s: number): Promise<void> {
+    let reste = s;
+    while (reste > 0 && !this.arreter) {
+      const pas = Math.min(POSITION_ARRET_S, reste);
+      await this.ctx.horloge.attendre(pas);
+      reste -= pas;
+      await this.envoyer(0);
+    }
+  }
+
+  /** Immobile pendant une durée réelle (attentes imposées par le serveur). */
+  private async immobileReel(ms: number): Promise<void> {
+    await pause(ms);
+    await this.envoyer(0);
+  }
+
+  /** EF-20 / D6d : position avec accusé de réception, jamais deux en moins de 1,1 s. */
+  private async envoyer(vitesse: number): Promise<void> {
+    const attente = this.dernierEnvoi + 1100 - Date.now();
+    if (attente > 0) await pause(attente);
+    this.vitesse = vitesse;
+    const p = pointA(this.ligne.trace, this.ligne.cumul, this.abscisse);
+    this.dernierEnvoi = Date.now();
+    try {
+      const accuse = (await this.socket
+        .timeout(5000)
+        .emitWithAck('position', { ...p, vitesse: this.vitesse, horodatage: Date.now() })) as {
+        ok: boolean;
+        ignoree?: boolean;
+        raison?: string;
+      };
+      this.ctx.stats.positions++;
+      if (!accuse.ok) this.ctx.journal(`${this.nom} : position refusée, ${accuse.raison}`);
+      if (accuse.ignoree) this.ctx.stats.positionsIgnorees++;
+    } catch {
+      // Pas d'accusé en 5 s (coupure) : la position suivante partira à la reconnexion.
+    }
+  }
+}

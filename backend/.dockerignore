@@ -3,6 +3,7 @@ dist
 coverage
 test
 scripts
+simulateur
 migrations
 data
 *.log

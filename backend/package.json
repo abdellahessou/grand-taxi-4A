@@ -12,7 +12,7 @@
     "start": "node dist/main.js",
     "start:dev": "nest start --watch",
     "lint": "eslint .",
-    "format": "prettier --write \"src/**/*.ts\" \"scripts/**/*.ts\" \"test/**/*.ts\"",
+    "format": "prettier --write \"src/**/*.ts\" \"scripts/**/*.ts\" \"test/**/*.ts\" \"simulateur/**/*.ts\"",
     "migrer": "tsx --env-file-if-exists=../.env scripts/migrer.ts",
     "importer:geojson": "tsx --env-file-if-exists=../.env scripts/importer-geojson.ts",
     "recaler:traces": "tsx --env-file-if-exists=../.env scripts/recaler-traces.ts",
@@ -21,7 +21,9 @@
     "test:int": "node --experimental-vm-modules --env-file-if-exists=../.env node_modules/jest/bin/jest.js -c jest.int.config.cjs --runInBand",
     "test:concurrence": "node --experimental-vm-modules --env-file-if-exists=../.env node_modules/jest/bin/jest.js -c jest.concurrence.config.cjs --runInBand",
     "charge:preparer": "tsx --env-file-if-exists=../.env scripts/preparer-charge.ts",
-    "charge:k6": "docker run --rm -v ./charge:/scripts --add-host=host.docker.internal:host-gateway grafana/k6:2.4.0 run /scripts/reservation.js"
+    "charge:k6": "docker run --rm -v ./charge:/scripts --add-host=host.docker.internal:host-gateway grafana/k6:2.4.0 run /scripts/reservation.js",
+    "simulateur": "tsx --env-file-if-exists=../.env simulateur/index.ts",
+    "mesure:temps-reel": "tsx --env-file-if-exists=../.env simulateur/mesure-temps-reel.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
