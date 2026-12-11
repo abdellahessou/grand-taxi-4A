@@ -3,7 +3,7 @@ import { attendreConnexion, pause } from './api';
 import { Identite, LigneSimulee, ligneRetour } from './comptes';
 import { Contexte } from './contexte';
 import { Coord, pointA, projeter } from './geometrie';
-import { attenteStationS, entre, vitesseKmh } from './modele';
+import { attenteStationS, entre, placesGardeesDepart, vitesseKmh } from './modele';
 
 /** Réservation telle que l'API la renvoie (champs utiles au simulateur). */
 export interface ReservationApi {
@@ -20,8 +20,11 @@ export const ETATS_TERMINAUX = ['TERMINEE', 'REFUSEE', 'ANNULEE', 'EXPIREE', 'NO
 
 /** Arrêt intermédiaire : durée simulée (hypothèse D13d). */
 const ARRET_S = 20;
-/** Taxi immobile : une position toutes les 30 s (ENF-04). */
-const POSITION_ARRET_S = 30;
+/**
+ * Taxi immobile : une position toutes les 15 s (ENF-04, corrigé en 4D-2 : sous le seuil
+ * « non à jour » de 20 s d'ENF-05, un taxi arrêté n'est plus grisé entre deux envois).
+ */
+const POSITION_ARRET_S = 15;
 
 interface Suivie {
   r: ReservationApi;
@@ -60,8 +63,11 @@ export class TaxiSimule {
     private readonly vehiculeId: string,
     private ligne: LigneSimulee,
     private readonly ctx: Contexte,
-    /** Places occupées au départ (démo) ; null : attente à la station puis départ plein. */
-    private readonly placesDepart: number | null = null,
+    /**
+     * Point de départ déjà sur la ligne (démo, démarrage en régime établi du mode direct) :
+     * places occupées et abscisse. null : attente à la station puis départ plein.
+     */
+    private readonly depart: { places: number; abscisse: number } | null = null,
   ) {}
 
   /** Abscisse (m) du taxi sur sa ligne, d'après le simulateur. */
@@ -158,10 +164,14 @@ export class TaxiSimule {
   // ---------------------------------------------------------------- conduite
 
   private async boucle(): Promise<void> {
-    if (this.placesDepart !== null) {
-      for (let i = 0; i < this.placesDepart; i++) await this.places(1);
+    if (this.depart !== null) {
+      for (let i = 0; i < this.depart.places; i++) await this.places(1);
+      this.abscisse = this.depart.abscisse;
+      for (const a of this.ligne.arrets) {
+        if (a.abscisseM < this.abscisse) this.arretsFaits.add(a.ordre);
+      }
     }
-    let premiereStation = this.placesDepart === null;
+    let premiereStation = this.depart === null;
     while (!this.arreter) {
       if (premiereStation) await this.station();
       premiereStation = true;
@@ -173,7 +183,8 @@ export class TaxiSimule {
 
   /**
    * À la station (RM-11, hypothèse) : le taxi est invisible dans la recherche. Il attend
-   * 3–5 min en pointe ou 20–30 min en heure creuse (remarques terrain C07), puis part plein.
+   * 3–5 min en pointe ou 20–30 min en heure creuse (remarques terrain C07), puis se remplit de
+   * passagers hors app : plein hors pointe, 2 places gardées pour l'app en pointe (hypothèse).
    */
   private async station(): Promise<void> {
     this.abscisse = 0;
@@ -182,8 +193,9 @@ export class TaxiSimule {
       this.ctx.options.attenteStationS ??
       attenteStationS(this.ctx.horloge.minutesDuJour(), this.ctx.rng);
     await this.immobile(attente);
-    while (!this.arreter && (await this.places(1))) {
-      /* un passager hors app monte, jusqu'à ce que le serveur réponde 409 (taxi plein) */
+    const pleinA = 6 - placesGardeesDepart(this.ctx.horloge.minutesDuJour());
+    while (!this.arreter && this.horsApp < pleinA && (await this.places(1))) {
+      /* un passager hors app monte, jusqu'au remplissage voulu ou au refus du serveur (409) */
     }
   }
 
@@ -312,7 +324,7 @@ export class TaxiSimule {
     return true;
   }
 
-  /** Immobile pendant s secondes simulées : une position toutes les 30 s (ENF-04). */
+  /** Immobile pendant s secondes simulées : une position toutes les 15 s (ENF-04). */
   private async immobile(s: number): Promise<void> {
     let reste = s;
     while (reste > 0 && !this.arreter) {

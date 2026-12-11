@@ -168,6 +168,8 @@ devant le taxi », pas d'annulation SYSTEME après 3 min sans position, pas de r
 
 Fonctionnement :
 
+- L'app chauffeur envoie sa position toutes les 5 s en mouvement et toutes les 15 s à l'arrêt
+  (ENF-04), donc toujours avant le seuil « non à jour » de 20 s (ENF-05).
 - Une position est refusée hors de `RABAT_BBOX` ou datée de plus de 5 s dans le futur. Une position
   plus ancienne que la dernière, ou arrivée moins d'1 s après elle, est ignorée sans erreur.
 - PostGIS calcule l'abscisse du taxi sur sa ligne. L'état vivant est dans Redis : `taxi:{serviceId}`
@@ -214,9 +216,9 @@ Depuis `backend/`, avec `docker compose` lancé, l'API sur le port 3000 (`docker
 npm run migrer                                   # Migrations appliquées : 9 appareil-jeton-unique
 npm run simulateur -- --demo --acceleration 10   # scénario de soutenance, ~1 min 30
 npm run simulateur -- --demo --absent --acceleration 10   # client absent, ~2 min 20
-npm run simulateur -- --acceleration 10          # 10 taxis et 30 clients pendant 30 min réelles
+npm run simulateur -- --acceleration 10          # 12 taxis par ligne et 30 clients pendant 30 min réelles
 npm run simulateur -- --historique --jours 28    # historique pour le module IA, quelques secondes
-npm run mesure:temps-reel                        # ENF-03, ~4 min
+npm run mesure:temps-reel                        # ENF-03 puis ENF-06, ~5 min
 npm run simulateur -- --nettoyer                 # supprime tout ce que le simulateur a créé
 ```
 
@@ -228,11 +230,14 @@ Résultats attendus :
   la démo s'arrête sur `ÉCHEC` avec le code de sortie 1 ;
 - `--absent` : `NON_PRESENTE` environ 2 min après `Le taxi est au point de prise en charge` ;
 - mode direct : un bilan toutes les minutes réelles, puis le bilan final (positions, montées et
-  descentes hors app, demandes, réservations par état, source des ETA) ;
+  descentes hors app, demandes, part des recherches sans taxi en heure de pointe, réservations
+  par état, source des ETA) ;
 - historique : `Historique généré du ... au ... (28 jours, graine 42)`, le nombre de réservations
   par état et par ligne ;
 - mesure : `reçues par le client : 200 / 200`, la médiane et le p95, puis
-  `ENF-03 (p95 < 3000 ms) : respectée` et `Comptes de mesure supprimés : 12` ;
+  `ENF-03 (p95 < 3000 ms) : respectée` ; ensuite 5 lignes `coupure i : reconnecté en ... ms,
+  état retrouvé en ... ms`, puis `ENF-06 (< 10 s) : respectée` et
+  `Comptes de mesure supprimés : 12` ;
 - `--nettoyer` : `Données du simulateur supprimées : N comptes.`
 
 Les comptes du simulateur ont des numéros `+21269991xxxx` (`+212699910xxx` pour le mode direct et

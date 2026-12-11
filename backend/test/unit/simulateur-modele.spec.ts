@@ -6,6 +6,7 @@ import {
   estPointe,
   generateur,
   lireHeure,
+  placesGardeesDepart,
   poisson,
   tirerIssue,
   tirerPlaces,
@@ -59,6 +60,12 @@ describe('heures de pointe HR-7 (hypothèse)', () => {
       expect(vc).toBeGreaterThanOrEqual(25);
       expect(vc).toBeLessThanOrEqual(40);
     }
+  });
+
+  it('départ de la station : 2 places gardées pour l’app en pointe, plein sinon (hypothèse)', () => {
+    expect(placesGardeesDepart(lireHeure('08:00'))).toBe(2);
+    expect(placesGardeesDepart(lireHeure('18:30'))).toBe(2);
+    expect(placesGardeesDepart(lireHeure('11:00'))).toBe(0);
   });
 
   it('attente à la station : 3–5 min en pointe, 20–30 min en heure creuse (C07)', () => {

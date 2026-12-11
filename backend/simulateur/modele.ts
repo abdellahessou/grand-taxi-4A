@@ -61,6 +61,17 @@ export function attenteStationS(minutes: number, rng: () => number): number {
 }
 
 /**
+ * Places laissées libres au départ de la station (choix de l'étudiant en 4D-2, HYPOTHÈSE à
+ * valider sur le terrain) : en pointe, le taxi part avec 2 places gardées pour l'app au lieu de
+ * partir plein ; hors pointe, il part plein (indication des GeoJSON). Avec un départ toujours
+ * plein, une place ne se libère qu'aux descentes en route, et le calibrage a montré que le
+ * nombre de taxis seul ne fait pas passer les recherches sans taxi sous 30 % en pointe.
+ */
+export function placesGardeesDepart(minutes: number): number {
+  return estPointe(minutes) ? 2 : 0;
+}
+
+/**
  * Jours fériés nationaux à date fixe (mois-jour). Les fêtes religieuses (Aïd al-Fitr,
  * Aïd al-Adha, 1er Moharram, Aïd al-Mawlid) suivent le calendrier hégirien et changent chaque
  * année : elles ne sont pas dans cette liste, ce qui est une limite des données générées.

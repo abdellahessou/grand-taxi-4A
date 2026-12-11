@@ -50,6 +50,8 @@ export class Horloge {
 export interface Statistiques {
   demandes: number;
   sansTaxi: number;
+  /** Mêmes compteurs pour les seules demandes faites en heure de pointe (HR-7). */
+  pointe: { demandes: number; sansTaxi: number };
   creationsRefusees: number;
   etats: Record<string, number>;
   etaSource: { osrm: number; trace: number };
@@ -63,6 +65,7 @@ export function statistiquesVides(): Statistiques {
   return {
     demandes: 0,
     sansTaxi: 0,
+    pointe: { demandes: 0, sansTaxi: 0 },
     creationsRefusees: 0,
     etats: {},
     etaSource: { osrm: 0, trace: 0 },

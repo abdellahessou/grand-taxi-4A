@@ -73,7 +73,7 @@ export async function demo(p: Pool, o: Options): Promise<number> {
     taxiCree.vehiculeId,
     ligne,
     ctx,
-    2,
+    { places: 2, abscisse: 0 },
   );
   const client = new Identite(clientId, 'CLIENT', jwt, dureeS);
 

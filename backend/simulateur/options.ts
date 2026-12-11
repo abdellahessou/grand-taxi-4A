@@ -7,7 +7,10 @@ export type Mode = 'direct' | 'nettoyer' | 'historique' | 'demo';
 
 export interface Options {
   mode: Mode;
-  taxis: number;
+  /** Nombre total de taxis imposé ; null : taxisParLigne × nombre de lignes actives. */
+  taxis: number | null;
+  /** Taxis par ligne (calibré en 4D-2 : voir TAXIS_PAR_LIGNE). */
+  taxisParLigne: number;
   clients: number;
   /** Facteur d'accélération du temps simulé (×1 à ×20, D13d). */
   acceleration: number;
@@ -29,9 +32,17 @@ export interface Options {
   graine: number;
 }
 
+/**
+ * Calibrage 4D-2 (docs/rapport/resultats-4d.md, section 4) : nombre de taxis par ligne pour
+ * qu'en heure de pointe moins de 30 % des recherches restent sans taxi, avec les hypothèses
+ * de modele.ts (départ plein de la station, descentes hors app aux arrêts).
+ */
+export const TAXIS_PAR_LIGNE = 12;
+
 export const DEFAUTS: Options = {
   mode: 'direct',
-  taxis: 10,
+  taxis: null,
+  taxisParLigne: TAXIS_PAR_LIGNE,
   clients: 30,
   acceleration: 1,
   dureeMin: 30,
@@ -72,7 +83,10 @@ export function lireOptions(argv: string[]): Options {
         o.absent = true;
         break;
       case '--taxis':
-        o.taxis = nombre('taxis', suivant(), 1, 50);
+        o.taxis = nombre('taxis', suivant(), 1, 100);
+        break;
+      case '--taxis-par-ligne':
+        o.taxisParLigne = nombre('taxis-par-ligne', suivant(), 1, 25);
         break;
       case '--clients':
         o.clients = nombre('clients', suivant(), 1, 500);
@@ -111,4 +125,9 @@ export function lireOptions(argv: string[]): Options {
     }
   }
   return o;
+}
+
+/** Nombre de taxis à créer : --taxis s'il est donné, sinon --taxis-par-ligne × lignes. */
+export function nombreTaxis(o: Options, nbLignes: number): number {
+  return o.taxis ?? o.taxisParLigne * nbLignes;
 }

@@ -17,7 +17,7 @@ import { Contexte, Horloge, statistiquesVides } from './contexte';
 import { demo } from './demo';
 import { genererHistorique } from './historique';
 import { demandesParHeure, estFerie, generateur, lireHeure, poisson } from './modele';
-import { lireOptions, Options } from './options';
+import { lireOptions, nombreTaxis, Options } from './options';
 import { TaxiSimule } from './taxi';
 
 /*
@@ -37,6 +37,7 @@ async function direct(p: Pool, o: Options): Promise<void> {
   const supprimes = await nettoyer(p, PREFIXE_DIRECT);
   if (supprimes > 0) console.log(`Simulation précédente supprimée (${supprimes} comptes).`);
   const lignes = await chargerLignes(p);
+  const nbTaxis = nombreTaxis(o, lignes.length);
   const { jwt, dureeS } = signeur();
 
   // Comptes créés en SQL (l'inscription par l'API est limitée à 5/min, D9a) ; les services,
@@ -46,11 +47,11 @@ async function direct(p: Pool, o: Options): Promise<void> {
   const clientsIds: string[] = [];
   try {
     await c.query('BEGIN');
-    for (let i = 0; i < o.taxis; i++) {
+    for (let i = 0; i < nbTaxis; i++) {
       crees.push(await creerTaxi(c, PREFIXE_DIRECT, i, lignes[i % lignes.length].id, false));
     }
     for (let j = 0; j < o.clients; j++) {
-      clientsIds.push(await creerCompte(c, PREFIXE_DIRECT, o.taxis + j, 'CLIENT'));
+      clientsIds.push(await creerCompte(c, PREFIXE_DIRECT, nbTaxis + j, 'CLIENT'));
     }
     await c.query('COMMIT');
   } catch (err) {
@@ -72,16 +73,21 @@ async function direct(p: Pool, o: Options): Promise<void> {
     journal: (m) => console.log(`[${hhmm(horloge.minutesDuJour())}] ${m}`),
   };
 
-  const taxis = crees.map(
-    (t, i) =>
-      new TaxiSimule(
-        i,
-        new Identite(t.utilisateurId, 'CHAUFFEUR', jwt, dureeS),
-        t.vehiculeId,
-        lignes[i % lignes.length],
-        ctx,
-      ),
-  );
+  // Démarrage en régime établi (4D-2) : une flotte qui part toute de la station au même
+  // instant roule ensuite par vagues, et les places libres n'apparaissent qu'à certains moments.
+  // Chaque taxi commence donc à un point tiré au hasard de sa ligne, avec 3 à 6 places occupées
+  // (hypothèse de simulation) ; les attentes à la station suivent ensuite le modèle.
+  const taxis = crees.map((t, i) => {
+    const ligne = lignes[i % lignes.length];
+    return new TaxiSimule(
+      i,
+      new Identite(t.utilisateurId, 'CHAUFFEUR', jwt, dureeS),
+      t.vehiculeId,
+      ligne,
+      ctx,
+      { places: 3 + Math.floor(ctx.rng() * 4), abscisse: ctx.rng() * (ligne.longueurM - 200) },
+    );
+  });
   const clients = clientsIds.map(
     (id, j) => new ClientSimule(j, new Identite(id, 'CLIENT', jwt, dureeS), ctx),
   );
@@ -147,6 +153,10 @@ async function direct(p: Pool, o: Options): Promise<void> {
   );
   console.log(`  passagers hors app : ${s.montees} montées, ${s.descentes} descentes`);
   console.log(`  demandes : ${s.demandes}, sans taxi disponible : ${s.sansTaxi}`);
+  const taux = s.pointe.demandes ? Math.round((100 * s.pointe.sansTaxi) / s.pointe.demandes) : 0;
+  console.log(
+    `  en heure de pointe : ${s.pointe.sansTaxi} sans taxi sur ${s.pointe.demandes} demandes (${taux} %)`,
+  );
   console.log(`  réservations refusées à la création (409/400) : ${s.creationsRefusees}`);
   console.log(`  ETA des taxis choisis : osrm ${s.etaSource.osrm}, trace ${s.etaSource.trace}`);
   for (const [etat, n] of Object.entries(s.etats).sort()) console.log(`  ${etat} : ${n}`);

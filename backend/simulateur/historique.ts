@@ -11,7 +11,7 @@ import {
   tirerPlaces,
   transitions,
 } from './modele';
-import { Options } from './options';
+import { nombreTaxis, Options } from './options';
 
 /*
  * Mode historique (EF-48) : génère en quelques secondes des semaines de réservations
@@ -46,8 +46,9 @@ export async function genererHistorique(p: Pool, o: Options): Promise<void> {
   const supprimes = await nettoyer(p, PREFIXE_HISTORIQUE);
   if (supprimes > 0) console.log(`Ancien historique supprimé (${supprimes} comptes).`);
   const lignes = await chargerLignes(p);
+  const nbTaxis = nombreTaxis(o, lignes.length);
 
-  // Comptes : o.taxis taxis répartis sur les lignes, o.clients clients.
+  // Comptes : taxis répartis sur les lignes (comme le mode direct), o.clients clients.
   const c = await p.connect();
   const parEtat: Record<string, number> = {};
   const parLigne = new Map<string, number>();
@@ -55,14 +56,14 @@ export async function genererHistorique(p: Pool, o: Options): Promise<void> {
   try {
     await c.query('BEGIN');
     const taxis: { chauffeurId: string; vehiculeId: string; ligneId: string }[] = [];
-    for (let i = 0; i < o.taxis; i++) {
+    for (let i = 0; i < nbTaxis; i++) {
       const ligne = lignes[i % lignes.length];
       const t = await creerTaxi(c, PREFIXE_HISTORIQUE, i, ligne.id, false);
       taxis.push({ chauffeurId: t.chauffeurId, vehiculeId: t.vehiculeId, ligneId: ligne.id });
     }
     const clients: string[] = [];
     for (let j = 0; j < o.clients; j++) {
-      clients.push(await creerCompte(c, PREFIXE_HISTORIQUE, o.taxis + j, 'CLIENT'));
+      clients.push(await creerCompte(c, PREFIXE_HISTORIQUE, nbTaxis + j, 'CLIENT'));
     }
 
     for (let d = 0; d < o.jours; d++) {
@@ -191,7 +192,7 @@ export async function genererHistorique(p: Pool, o: Options): Promise<void> {
   const du = new Date(premier).toISOString().slice(0, 10);
   const au = new Date(premier + (o.jours - 1) * 86_400_000).toISOString().slice(0, 10);
   console.log(`Historique généré du ${du} au ${au} (${o.jours} jours, graine ${o.graine}) :`);
-  console.log(`  ${total} réservations, ${o.taxis} taxis, ${o.clients} clients`);
+  console.log(`  ${total} réservations, ${nbTaxis} taxis, ${o.clients} clients`);
   for (const [etat, n] of Object.entries(parEtat).sort()) console.log(`  ${etat} : ${n}`);
   for (const [nom, n] of [...parLigne].sort()) console.log(`  ${nom} : ${n}`);
   console.log(`  durée : ${((Date.now() - debutChrono) / 1000).toFixed(1)} s`);

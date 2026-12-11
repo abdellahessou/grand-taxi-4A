@@ -1,11 +1,23 @@
-import { DEFAUTS, lireOptions } from '../../simulateur/options';
+import { DEFAUTS, lireOptions, nombreTaxis, TAXIS_PAR_LIGNE } from '../../simulateur/options';
 
 /* Ligne de commande du simulateur (D13d). */
 
 describe('options du simulateur', () => {
-  it('sans option : mode direct, 10 taxis, ×1', () => {
+  it('sans option : mode direct, taxis par ligne calibrés, ×1', () => {
     expect(lireOptions([])).toEqual(DEFAUTS);
-    expect(DEFAUTS).toMatchObject({ mode: 'direct', taxis: 10, acceleration: 1 });
+    expect(DEFAUTS).toMatchObject({
+      mode: 'direct',
+      taxis: null,
+      taxisParLigne: TAXIS_PAR_LIGNE,
+      acceleration: 1,
+    });
+  });
+
+  it('nombre de taxis : --taxis l’emporte sur --taxis-par-ligne × lignes', () => {
+    expect(nombreTaxis(lireOptions([]), 4)).toBe(TAXIS_PAR_LIGNE * 4);
+    expect(nombreTaxis(lireOptions(['--taxis-par-ligne', '3']), 4)).toBe(12);
+    expect(nombreTaxis(lireOptions(['--taxis', '10', '--taxis-par-ligne', '3']), 4)).toBe(10);
+    expect(() => lireOptions(['--taxis-par-ligne', '0'])).toThrow('entre 1 et 25');
   });
 
   it('modes et valeurs', () => {

@@ -4,7 +4,7 @@ import { attendreConnexion } from './api';
 import { Identite, LigneSimulee } from './comptes';
 import { Contexte } from './contexte';
 import { pointA } from './geometrie';
-import { entre, tirerPlaces } from './modele';
+import { entre, estPointe, tirerPlaces } from './modele';
 import { ETATS_TERMINAUX, ReservationApi } from './taxi';
 
 /** Candidat renvoyé par POST /recherches (champs utiles au simulateur). */
@@ -68,7 +68,9 @@ export class ClientSimule {
     const destination = pointA(ligne.trace, ligne.cumul, entre(rng, aPec + TRAJET_MIN_M, maxDep));
     const nbPlaces = tirerPlaces(rng);
     this.reservation = { id: '', etat: 'RECHERCHE' } as ReservationApi;
+    const enPointe = estPointe(this.ctx.horloge.minutesDuJour());
     stats.demandes++;
+    if (enPointe) stats.pointe.demandes++;
     try {
       const rech = await api.appel<{ candidats: CandidatApi[] }>('POST', '/recherches', this.qui, {
         position,
@@ -81,6 +83,7 @@ export class ClientSimule {
       const choix = ajour.find((c) => c.ligneId === ligne.id) ?? ajour[0];
       if (!choix) {
         stats.sansTaxi++;
+        if (enPointe) stats.pointe.sansTaxi++;
         this.reservation = null;
         return;
       }
