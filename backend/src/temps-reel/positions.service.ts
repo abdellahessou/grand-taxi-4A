@@ -1,0 +1,141 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import Redis from 'ioredis';
+import type { UtilisateurConnecte } from '../auth/types';
+import { DatabaseService } from '../database/database.module';
+import {
+  canalPosition,
+  CLE_TAXIS_VUS,
+  cleLigne,
+  cleTaxi,
+  DUREE_HASH_TAXI_S,
+  PositionDiffusee,
+} from '../etat-taxi/etat-taxi.store';
+import type { Bbox } from '../lignes/geojson';
+import { ParametresService } from '../parametres/parametres.service';
+import { REDIS } from '../redis/redis.module';
+import { DetectionService } from './detection.service';
+import { aQuitteLaStation, raisonIgnorer, validerPosition } from './regles';
+
+/** Accusé de réception renvoyé à l'app chauffeur pour chaque message « position ». */
+export type AccusePosition =
+  | { ok: true; abscisse: number; aLaStation: boolean }
+  | { ok: true; ignoree: true; raison: 'ancienne' | 'trop-frequente' }
+  | { ok: false; raison: string };
+
+@Injectable()
+export class PositionsService {
+  private readonly logger = new Logger(PositionsService.name);
+  private readonly bbox: Bbox;
+
+  constructor(
+    private readonly db: DatabaseService,
+    @Inject(REDIS) private readonly redis: Redis,
+    private readonly parametres: ParametresService,
+    private readonly detection: DetectionService,
+    config: ConfigService,
+  ) {
+    this.bbox = config.getOrThrow<Bbox>('rabatBbox');
+  }
+
+  /**
+   * EF-20 / D6d. Une position du chauffeur : contrôles, abscisse sur la ligne calculée par
+   * PostGIS, état vivant dans Redis, diffusion (D2d), sortie de station (D7d) puis détection
+   * des transitions (D9d). Rien n'est écrit dans PostgreSQL à part a_la_station : une position
+   * toutes les 5 s par taxi n'a pas sa place dans une table transactionnelle (étape 3, partie 4).
+   */
+  async enregistrer(u: UtilisateurConnecte, brut: unknown): Promise<AccusePosition> {
+    const maintenant = Date.now();
+    const v = validerPosition(brut, this.bbox, maintenant);
+    if (!v.ok) return { ok: false, raison: v.raison };
+    const p = v.position;
+
+    // D3d : seul un chauffeur avec un service ouvert envoie des positions.
+    const s = await this.db.query<{
+      id: string;
+      ligne_id: string;
+      a_la_station: boolean;
+      libres: number;
+      abscisse: number;
+    }>(
+      `SELECT s.id, s.ligne_id, s.a_la_station,
+              s.capacite - s.places_occupees - s.places_reservees AS libres,
+              round(ST_LineLocatePoint(l.trace, ST_SetSRID(ST_MakePoint($2, $3), 4326))
+                    * l.longueur_m)::int AS abscisse
+         FROM service_taxi s
+         JOIN chauffeur ch ON ch.id = s.chauffeur_id
+         JOIN ligne l ON l.id = s.ligne_id
+        WHERE ch.utilisateur_id = $1 AND s.fin IS NULL`,
+      [u.id, p.lon, p.lat],
+    );
+    if (s.rows.length === 0) return { ok: false, raison: 'Aucun service ouvert' };
+    const service = s.rows[0];
+
+    // D6d : une position plus vieille que la dernière (réseau qui rejoue un tampon) ou arrivée
+    // moins d'une seconde après la précédente est ignorée, sans erreur pour l'app.
+    const [horodatage, lastSeen] = await this.redis.hmget(
+      cleTaxi(service.id),
+      'horodatage',
+      'last_seen',
+    );
+    const precedente =
+      horodatage !== null && lastSeen !== null
+        ? { horodatage: Number(horodatage), recu: Number(lastSeen) }
+        : null;
+    const ignorer = raisonIgnorer(p, precedente, maintenant);
+    if (ignorer) return { ok: true, ignoree: true, raison: ignorer };
+
+    const diffusee: PositionDiffusee = {
+      serviceId: service.id,
+      lat: p.lat,
+      lon: p.lon,
+      vitesse: p.vitesse,
+      horodatage: p.horodatage,
+      recuLe: maintenant,
+      abscisse: service.abscisse,
+      etatPosition: 'ok',
+    };
+    // Une seule transaction Redis : le hash, l'index géographique, l'index de surveillance et
+    // la publication changent ensemble. Les drapeaux de la surveillance repartent de zéro.
+    await this.redis
+      .multi()
+      .hset(cleTaxi(service.id), {
+        lat: p.lat,
+        lon: p.lon,
+        vitesse: p.vitesse,
+        horodatage: p.horodatage,
+        last_seen: maintenant,
+        abscisse: service.abscisse,
+        ligne_id: service.ligne_id,
+        places_libres: service.libres,
+        etat_position: 'ok',
+      })
+      .hdel(cleTaxi(service.id), 'non_a_jour', 'averti', 'retire')
+      .expire(cleTaxi(service.id), DUREE_HASH_TAXI_S)
+      .geoadd(cleLigne(service.ligne_id), p.lon, p.lat, service.id)
+      .zadd(CLE_TAXIS_VUS, maintenant, service.id)
+      .publish(canalPosition(service.id), JSON.stringify(diffusee))
+      .exec();
+
+    // D7d / RM-11 (hypothèse de l'étude de terrain) : le taxi quitte la station de départ quand
+    // il s'en éloigne de plus de station_rayon_m le long de la ligne. Il devient alors visible
+    // dans la recherche. Le passage inverse n'a lieu qu'au démarrage et au changement de ligne.
+    const seuils = await this.parametres.seuils();
+    let aLaStation = service.a_la_station;
+    if (aLaStation && aQuitteLaStation(service.abscisse, seuils)) {
+      await this.db.query(
+        'UPDATE service_taxi SET a_la_station = false WHERE id = $1 AND a_la_station',
+        [service.id],
+      );
+      aLaStation = false;
+    }
+
+    // D9d : une erreur de détection ne doit pas faire perdre la position, déjà enregistrée.
+    try {
+      await this.detection.surPosition(service.id, p, seuils);
+    } catch (err) {
+      this.logger.error(`Détection en échec pour ${service.id} : ${(err as Error).message}`);
+    }
+    return { ok: true, abscisse: service.abscisse, aLaStation };
+  }
+}

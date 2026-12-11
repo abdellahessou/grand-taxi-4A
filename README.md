@@ -22,8 +22,8 @@ Toutes les commandes ci-dessous se tapent dans PowerShell.
 ## De git clone à une base remplie
 
 ```powershell
-git clone <url-du-depot> grand-taxi
-cd grand-taxi
+git clone <url-du-depot>      # dépôt GitHub grand-taxi-4A
+cd grand-taxi-4A
 Copy-Item .env.example .env
 
 # 1. Carte OSRM de Rabat (une seule fois, quelques minutes)
@@ -47,7 +47,7 @@ Si PowerShell refuse d'exécuter le script (politique d'exécution), lancer à l
 ### Résultats attendus
 
 - `docker compose ps` : `postgis`, `redis`, `osrm` et `backend` à l'état `healthy`.
-- `npm run migrer` : `Migrations appliquées : 1 extensions-enums, 2 referentiel, 3 exploitation, 4 annexes, 5 motif-annulation, 6 chauffeur-vehicule, 7 corridor` (puis `Base déjà à jour.` si on relance).
+- `npm run migrer` : `Migrations appliquées : 1 extensions-enums, 2 referentiel, 3 exploitation, 4 annexes, 5 motif-annulation, 6 chauffeur-vehicule, 7 corridor, 8 temps-reel` (puis `Base déjà à jour.` si on relance).
 - `npm run importer:geojson` : `Import terminé : 4 lignes, 20 arrêts.` La commande peut être relancée sans créer de doublon.
 - `npm run creer:admin -- ADMIN` : `Compte créé : +2126... (ADMIN)` avec `ADMIN_TELEPHONE` et `ADMIN_MOT_DE_PASSE` du `.env`.
 
@@ -126,9 +126,9 @@ Choix et limites :
 
 Les étapes 20 à 37 de `backend/requetes.http` déroulent ce parcours. EN_APPROCHE et NON_PRESENTE
 n'y sont pas accessibles : leur déclencheur dépend de la position du taxi (moins de 500 m ou 2 min
-du client, attente de 2 min à moins de 100 m), qui arrive avec le temps réel de la partie 4D.
-En attendant, la prise en charge, la dépose et ces deux états sont couverts par les tests
-d'intégration, qui appellent directement le service.
+du client, attente de 2 min à moins de 100 m). Depuis la partie 4D-1, ces positions arrivent par
+WebSocket, que REST Client ne sait pas envoyer : le parcours complet est couvert par
+`temps-reel-4d.int-spec.ts` et sera montré à la main avec le simulateur de flotte (4D-2).
 
 Fonctionnement :
 
@@ -142,8 +142,61 @@ Fonctionnement :
   de la ligne, et la dépose après la prise en charge dans le sens de la ligne.
 - Une réservation d'un autre client ou d'un autre taxi renvoie 404, pas 403.
 
-Limites en 4C, levées en 4D : pas de garde « taxi à l'arrêt » sur l'abandon, pas de contrôle « client
+Limites en 4C, levées en 4D-1 (section suivante) : pas de garde « taxi à l'arrêt » sur l'abandon, pas de contrôle « client
 devant le taxi », pas d'annulation SYSTEME après 3 min sans position, pas de recherche de candidats.
+
+## Temps réel, recherche et notifications (partie 4D-1)
+
+| Route ou message | Rôle | Réf. |
+|---|---|---|
+| WebSocket socket.io, même port que l'API, jeton d'accès dans `auth.token` | tous | D1d, D3d |
+| message `position` `{ lat, lon, vitesse, horodatage }` (avec accusé de réception) | CHAUFFEUR avec un service ouvert | EF-20, D6d |
+| `POST /recherches` `{ position, destination, nbPlaces }` (200) | CLIENT | EF-03, EF-04, D8d |
+| `POST /reservations/:id/absent` (après 2 min d'attente au point) | CHAUFFEUR | RM-07, D10d |
+| `POST /appareils` `{ jetonFcm, plateforme: "android" \| "ios" }` (201) | CLIENT, CHAUFFEUR | D12d |
+
+Événements poussés par le serveur (les actions restent en REST, D4d) :
+
+| Événement | Destinataire | Quand |
+|---|---|---|
+| `demande` | chauffeur | nouvelle demande sur son taxi |
+| `reservation` | client et chauffeur | chaque changement d'état |
+| `taxi:position` | clients qui suivent le taxi (ACCEPTEE, EN_APPROCHE) | chaque position, et à l'abonnement |
+| `attente` `{ reservationId, absentPossibleDansS }` | chauffeur | taxi à moins de 100 m du point |
+| `taxi:au-point` | client | même moment |
+| `taxi:non-a-jour`, `taxi:position-indisponible` | clients qui suivent le taxi | 20 s, puis 60 s sans position |
+
+Fonctionnement :
+
+- Une position est refusée hors de `RABAT_BBOX` ou datée de plus de 5 s dans le futur. Une position
+  plus ancienne que la dernière, ou arrivée moins d'1 s après elle, est ignorée sans erreur.
+- PostGIS calcule l'abscisse du taxi sur sa ligne. L'état vivant est dans Redis : `taxi:{serviceId}`
+  (hash), `taxis:ligne:{id}` (GEO), `taxis:vus` (ZSET trié par dernière réception, pour la
+  surveillance), `resa:{id}` (début de l'attente). Le canal `taxi:{serviceId}:position` et le canal
+  `ws:diffusion` relient les instances de l'API (pub/sub Redis, sans adaptateur).
+- Le taxi quitte la station au-delà de `station_rayon_m` (150 m) ; il redevient « à la station » au
+  démarrage et au changement de ligne. Hypothèse RM-11 à valider sur le terrain.
+- Chaque position fait avancer les réservations du taxi : EN_APPROCHE à moins de 500 m (ou ETA OSRM
+  ≤ 120 s), début de l'attente à moins de 100 m, dépose automatique (acteur SYSTEME) à moins de 100 m
+  de la destination.
+- Surveillance toutes les 5 s : taxi grisé à 20 s sans position, avertissement et retrait de la carte
+  à 60 s, annulation SYSTEME des réservations ACCEPTEE et EN_APPROCHE à 180 s.
+- L'abandon est refusé si le taxi roule à plus de `arret_vitesse_kmh` (5 km/h), sauf si sa dernière
+  position a plus de 60 s. Une demande est refusée (409) si le taxi a déjà dépassé le point de prise
+  en charge.
+- Recherche V1 : lignes à moins de `corridor_m` du client et de la destination, dans le bon sens ;
+  taxis hors station avec assez de places, position de moins de 60 s (`nonAJour: true` entre 20 et
+  60 s), pas encore passés devant le client. ETA par une seule requête OSRM `/table` ; si OSRM ne
+  répond pas en 1 s, ETA le long du tracé à 20 km/h (`etaSource: "trace"`). Tri par ETA, puis note.
+- Les notifications push passent par l'interface `Notificateur`. En 4D-1, l'adaptateur « journal »
+  les écrit dans les logs de l'API (`[Notifications] → ...`). FCM arrive à l'étape 5.
+
+`OSRM_URL` est lu par l'API : `http://localhost:5000` depuis le poste, `http://osrm:5000` dans
+docker compose. Sans OSRM, l'API démarre quand même et prend le repli le long du tracé.
+
+Les étapes 38 et 39 de `backend/requetes.http` appellent `/appareils` et `/recherches`. Tant
+qu'aucun taxi n'envoie de position, la recherche renvoie les lignes trouvées et une liste de
+candidats vide ; le simulateur (4D-2) enverra ces positions.
 
 ## Vérifications
 
@@ -181,8 +234,11 @@ pas par `_test` ou si la base Redis est la 0.
 Les tests d'intégration vérifient que la base refuse une surréservation, un compteur négatif, un
 second service ouvert et une seconde réservation active. Ceux de l'API (`api-4b.int-spec.ts`,
 `reservations-4c.int-spec.ts`) passent par HTTP : authentification, rôles, service, cycle de vie
-complet de la réservation, idempotence, expiration, compteur +1/−1 et concurrence. Les données qu'ils
-créent sont supprimées à la fin, refresh tokens et échéances Redis compris.
+complet de la réservation, idempotence, expiration, compteur +1/−1 et concurrence.
+`temps-reel-4d.int-spec.ts` ouvre de vrais clients socket.io : positions, suivi par le client,
+approche, attente et client absent, dépose automatique, gardes, surveillance, recherche, deux
+instances de l'API, changement de ligne et notifications. Les données créées sont supprimées à la
+fin, refresh tokens et clés Redis compris.
 
 `npm run test:concurrence` applique ENF-01 tel qu'il est écrit dans le cahier des charges : 100 essais
 où 50 clients envoient au même instant une demande pour la dernière place libre. Sortie attendue :

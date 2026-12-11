@@ -28,6 +28,8 @@ export class JwtGarde implements CanActivate {
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    // Le WebSocket (4D) authentifie la connexion elle-même, au handshake (D3d).
+    if (ctx.getType() !== 'http') return true;
     const estPublic = this.reflector.getAllAndOverride<boolean>(CLE_PUBLIC, [
       ctx.getHandler(),
       ctx.getClass(),
@@ -50,6 +52,7 @@ export class RolesGarde implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(ctx: ExecutionContext): boolean {
+    if (ctx.getType() !== 'http') return true;
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(CLE_ROLES, [
       ctx.getHandler(),
       ctx.getClass(),

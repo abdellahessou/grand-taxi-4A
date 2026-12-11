@@ -1,3 +1,5 @@
+import { Bbox, lireBbox } from '../lignes/geojson';
+
 export interface Configuration {
   port: number;
   databaseUrl: string;
@@ -5,6 +7,10 @@ export interface Configuration {
   jwtSecret: string;
   jwtAccesDureeS: number;
   jwtRefreshDureeS: number;
+  /** D6d : rectangle de la ville, pour rejeter une position aberrante. */
+  rabatBbox: Bbox;
+  /** D8d / D9d : OSRM pour les ETA. Facultatif : sans lui, ETA le long du tracé. */
+  osrmUrl: string | null;
 }
 
 function entierPositif(env: Record<string, unknown>, cle: string, defaut: number): number {
@@ -20,7 +26,7 @@ function entierPositif(env: Record<string, unknown>, cle: string, defaut: number
  * avec une configuration incomplète plutôt que d'échouer à la première requête.
  */
 export function validerEnvironnement(env: Record<string, unknown>): Record<string, unknown> {
-  const manquantes = ['DATABASE_URL', 'REDIS_URL', 'JWT_SECRET'].filter(
+  const manquantes = ['DATABASE_URL', 'REDIS_URL', 'JWT_SECRET', 'RABAT_BBOX'].filter(
     (cle) => typeof env[cle] !== 'string' || (env[cle] as string).length === 0,
   );
   if (manquantes.length > 0) {
@@ -29,6 +35,7 @@ export function validerEnvironnement(env: Record<string, unknown>): Record<strin
   entierPositif(env, 'PORT', 3000);
   entierPositif(env, 'JWT_ACCES_DUREE_S', 900);
   entierPositif(env, 'JWT_REFRESH_DUREE_S', 2_592_000);
+  lireBbox(env.RABAT_BBOX as string);
   // HS256 : un secret court se casse par force brute hors ligne à partir d'un seul jeton.
   if ((env.JWT_SECRET as string).length < 32) {
     throw new Error('JWT_SECRET trop court : 32 caractères minimum');
@@ -43,4 +50,6 @@ export default (): Configuration => ({
   jwtSecret: process.env.JWT_SECRET as string,
   jwtAccesDureeS: Number(process.env.JWT_ACCES_DUREE_S ?? 900),
   jwtRefreshDureeS: Number(process.env.JWT_REFRESH_DUREE_S ?? 2_592_000),
+  rabatBbox: lireBbox(process.env.RABAT_BBOX),
+  osrmUrl: process.env.OSRM_URL ? process.env.OSRM_URL.replace(/\/+$/, '') : null,
 });

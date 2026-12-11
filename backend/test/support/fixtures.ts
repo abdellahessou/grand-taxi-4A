@@ -121,6 +121,14 @@ export class Fixtures {
     return taxi;
   }
 
+  /** Positionne la note du chauffeur (critère secondaire du classement, D8d). */
+  async noter(taxi: Taxi, note: number | null): Promise<void> {
+    await this.pool.query('UPDATE chauffeur SET note_moyenne = $2 WHERE id = $1', [
+      taxi.chauffeurId,
+      note,
+    ]);
+  }
+
   async compteurs(serviceId: string) {
     const r = await this.pool.query<{
       capacite: number;
@@ -132,14 +140,28 @@ export class Fixtures {
     return r.rows[0];
   }
 
-  /** Supprime tout ce qui a été créé, y compris les échéances Redis et les refresh tokens. */
+  /**
+   * Supprime tout ce qui a été créé, y compris les clés Redis (échéances, état des taxis,
+   * attente) et les refresh tokens.
+   */
   async nettoyer(redis: Redis): Promise<void> {
     const services = this.taxis.map((t) => t.serviceId);
     const res = await this.pool.query<{ id: string }>(
       `DELETE FROM reservation WHERE service_id = ANY($1) OR client_id = ANY($2) RETURNING id`,
       [services, this.utilisateurs],
     );
-    if (res.rows.length > 0) await redis.zrem('expirations', ...res.rows.map((r) => r.id));
+    if (res.rows.length > 0) {
+      await redis.zrem('expirations', ...res.rows.map((r) => r.id));
+      await redis.del(...res.rows.map((r) => `resa:${r.id}`));
+    }
+    // 4D : état vivant des taxis (hash, index de surveillance, index géographique de chaque
+    // ligne, car un test peut avoir changé la ligne du service).
+    if (services.length > 0) {
+      await redis.del(...services.map((id) => `taxi:${id}`));
+      await redis.zrem('taxis:vus', ...services);
+      const lignes = await this.pool.query<{ id: string }>('SELECT id FROM ligne');
+      for (const l of lignes.rows) await redis.zrem(`taxis:ligne:${l.id}`, ...services);
+    }
     await this.pool.query('DELETE FROM service_taxi WHERE id = ANY($1)', [services]);
     await this.pool.query('DELETE FROM chauffeur_vehicule WHERE chauffeur_id = ANY($1)', [
       this.taxis.map((t) => t.chauffeurId),
@@ -155,6 +177,9 @@ export class Fixtures {
     ]);
     await this.pool.query('DELETE FROM titulaire_agrement WHERE id = ANY($1)', [
       this.taxis.map((t) => t.titulaireId),
+    ]);
+    await this.pool.query('DELETE FROM appareil_notification WHERE utilisateur_id = ANY($1)', [
+      this.utilisateurs,
     ]);
     for (const id of this.utilisateurs) await this.jetons.revoquerTout(id);
     await this.pool.query('DELETE FROM utilisateur WHERE id = ANY($1)', [this.utilisateurs]);

@@ -69,7 +69,7 @@ export class ReservationsController {
     return this.action(id, 'annulerClient', u);
   }
 
-  /** Abandon par le chauffeur. Garde « taxi à l'arrêt » ajoutée en 4D (D3c). */
+  /** Abandon par le chauffeur, refusé si le taxi roule (D10d). */
   @Post('reservations/:id/abandonner')
   @Roles('CHAUFFEUR')
   @HttpCode(200)
@@ -94,6 +94,17 @@ export class ReservationsController {
   @HttpCode(200)
   deposer(@UtilisateurCourant() u: UtilisateurConnecte, @Param('id', ParseUUIDPipe) id: string) {
     return this.action(id, 'deposer', u);
+  }
+
+  /** EF-22 / RM-07 : client absent, après 2 min d'attente au point de prise en charge (D10d). */
+  @Post('reservations/:id/absent')
+  @Roles('CHAUFFEUR')
+  @HttpCode(200)
+  marquerAbsent(
+    @UtilisateurCourant() u: UtilisateurConnecte,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.action(id, 'marquerAbsent', u);
   }
 
   private action(id: string, evenement: Evenement, u: UtilisateurConnecte) {

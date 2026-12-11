@@ -8,6 +8,7 @@ import {
 import { PoolClient } from 'pg';
 import { codePg, contraintePg, PG_UNICITE } from '../commun/erreurs-pg';
 import { DatabaseService } from '../database/database.module';
+import { EtatTaxiStore } from '../etat-taxi/etat-taxi.store';
 import { DemarrerServiceDto } from './dto/service.dto';
 
 export interface ServiceTaxi {
@@ -33,7 +34,10 @@ const ETATS_ACTIFS = `('DEMANDEE', 'ACCEPTEE', 'EN_APPROCHE', 'A_BORD')`;
 
 @Injectable()
 export class ServicesTaxiService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly etatTaxi: EtatTaxiStore,
+  ) {}
 
   /**
    * EF-15. Le service ne démarre que si le chauffeur, le véhicule et l'agrément sont VALIDE,
@@ -116,26 +120,41 @@ export class ServicesTaxiService {
     return r.rows[0];
   }
 
-  /** RM-13 / EF-23 : changement de ligne en un geste, refusé si une réservation est en cours. */
+  /**
+   * RM-13 / EF-23 : changement de ligne en un geste, refusé si une réservation est en cours.
+   * D7d : le taxi repart de la station de la nouvelle ligne (a_la_station = true). Après le
+   * COMMIT, son état vivant est effacé de Redis : l'ancienne abscisse n'a pas de sens sur la
+   * nouvelle ligne, et la position suivante le recrée.
+   */
   async changerLigne(utilisateurId: string, ligneId: string): Promise<ServiceTaxi> {
-    return this.db.transaction(async (c) => {
+    const { service, ancienneLigne } = await this.db.transaction(async (c) => {
       const serviceId = await this.verrouillerServiceSansReservation(
         c,
         utilisateurId,
         'Changement de ligne impossible : une réservation est en cours',
       );
       await this.ligneActive(c, ligneId);
+      const avant = await c.query<{ ligne_id: string }>(
+        'SELECT ligne_id FROM service_taxi WHERE id = $1',
+        [serviceId],
+      );
       const r = await c.query<ServiceTaxi>(
-        `UPDATE service_taxi SET ligne_id = $2 WHERE id = $1 RETURNING ${COLONNES}`,
+        `UPDATE service_taxi SET ligne_id = $2, a_la_station = true WHERE id = $1
+         RETURNING ${COLONNES}`,
         [serviceId, ligneId],
       );
-      return r.rows[0];
+      return { service: r.rows[0], ancienneLigne: avant.rows[0].ligne_id };
     });
+    await this.etatTaxi.retirer(service.id, ancienneLigne);
+    return service;
   }
 
-  /** EF-26 avec D7a : fin refusée (409) tant qu'une réservation est en cours. */
+  /**
+   * EF-26 avec D7a : fin refusée (409) tant qu'une réservation est en cours. Après le COMMIT,
+   * le taxi disparaît des positions vivantes (D6d) sans attendre l'expiration du hash.
+   */
   async terminer(utilisateurId: string): Promise<ServiceTaxi> {
-    return this.db.transaction(async (c) => {
+    const service = await this.db.transaction(async (c) => {
       const serviceId = await this.verrouillerServiceSansReservation(
         c,
         utilisateurId,
@@ -147,6 +166,8 @@ export class ServicesTaxiService {
       );
       return r.rows[0];
     });
+    await this.etatTaxi.retirer(service.id, service.ligneId);
+    return service;
   }
 
   /**

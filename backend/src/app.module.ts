@@ -4,11 +4,17 @@ import configuration, { validerEnvironnement } from './config/configuration';
 import { AuthModule } from './auth/auth.module';
 import { ChauffeursModule } from './chauffeurs/chauffeurs.module';
 import { DatabaseModule } from './database/database.module';
+import { EtatTaxiModule } from './etat-taxi/etat-taxi.store';
 import { LignesModule } from './lignes/lignes.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { OsrmModule } from './osrm/osrm.service';
+import { ParametresModule } from './parametres/parametres.service';
+import { RechercheModule } from './recherche/recherche.module';
 import { RedisModule } from './redis/redis.module';
 import { ReservationsModule } from './reservations/reservations.module';
 import { SanteController } from './sante/sante.controller';
 import { ServicesTaxiModule } from './services-taxi/services-taxi.module';
+import { TempsReelModule } from './temps-reel/temps-reel.module';
 
 @Module({
   imports: [
@@ -21,11 +27,18 @@ import { ServicesTaxiModule } from './services-taxi/services-taxi.module';
     }),
     DatabaseModule,
     RedisModule,
+    // 4D : modules globaux du temps réel (seuils, état vivant Redis, OSRM).
+    ParametresModule,
+    EtatTaxiModule,
+    OsrmModule,
     AuthModule,
     ChauffeursModule,
     LignesModule,
     ServicesTaxiModule,
     ReservationsModule,
+    NotificationsModule,
+    TempsReelModule,
+    RechercheModule,
   ],
   controllers: [SanteController],
 })

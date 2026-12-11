@@ -1,5 +1,7 @@
 @startuml sequence_reservation
 ' Recherche, demande et acceptation d'une réservation (scénario nominal)
+' 4D (D4d) : les actions passent par l'API REST ; la passerelle WebSocket ne fait que pousser
+' l'état vers les apps (via Redis pub/sub entre les instances, D2d).
 autonumber
 actor Client
 participant "App client" as AC
@@ -15,14 +17,18 @@ participant "App chauffeur" as ACH
 actor Chauffeur
 
 Client -> AC : choisit la destination (Hay Riad)
-AC -> API : POST /recherches {position, destination}
+AC -> API : POST /recherches {position, destination, nbPlaces}
 API -> APP : chercherCandidats()
 APP -> PG : lignes qui desservent le départ et la destination\n(ST_DWithin, ST_LineLocatePoint)
-APP -> R : taxis en service sur ces lignes (position, places)
-APP -> APP : filtrer : places, corridor, sens, destination\nexclure les taxis encore à la station
-APP -> OSRM : ETA taxi -> client
-APP --> API : candidats classés (attente, note)
-API --> AC : liste (places libres, ETA, note, n° du taxi)
+APP -> PG : services ouverts sur ces lignes, hors station,\navec assez de places libres
+APP -> R : positions des taxis (HGETALL taxi:{serviceId})
+APP -> APP : exclure position > 60 s ou taxi qui a dépassé le client\nmarquer nonAJour si position > 20 s
+APP -> OSRM : /table : ETA de tous les candidats vers le client\n(une seule requête)
+alt OSRM ne répond pas en 1 s
+  APP -> APP : repli : distance le long du tracé à 20 km/h
+end
+APP --> API : candidats classés (ETA, puis note)
+API --> AC : liste (places libres, ETA, note, n° du taxi, nonAJour)
 
 Client -> AC : choisit le taxi de Hassan, 2 places
 AC -> API : POST /reservations {service, n = 2, clé d'idempotence}
@@ -31,28 +37,31 @@ RES -> PG : BEGIN ; SELECT service FOR UPDATE
 alt n <= places libres
   RES -> PG : INSERT réservation (DEMANDEE, expire_le = now + 30 s)\nUPDATE places_reservees += 2 ; COMMIT
   RES -> R : programmer l'expiration (ZADD expirations)
-  RES -> WS : nouvelle demande pour le chauffeur
+  RES -> R : PUBLISH ws:diffusion (nouvelle demande)
+  R --> WS : message reçu par chaque instance
   WS -> ACH : demande (2 places, point de prise en charge)
   RES -> FCM : notifier le chauffeur si l'app est en arrière-plan
   ACH -> Chauffeur : alerte sonore + Accepter / Refuser
-  RES --> AC : 201 DEMANDEE
+  API --> AC : 201 DEMANDEE
 else places insuffisantes
   RES -> PG : ROLLBACK
-  RES --> AC : 409 plus assez de places
+  API --> AC : 409 plus assez de places
 end
 
 Chauffeur -> ACH : appuie sur Accepter
-ACH -> WS : accepter(réservation)
-WS -> RES : accepter()
-RES -> PG : BEGIN ; SELECT réservation FOR UPDATE
+ACH -> API : POST /reservations/{id}/accepter
+API -> RES : accepter()
+RES -> PG : BEGIN ; SELECT service, puis réservation FOR UPDATE
 alt état = DEMANDEE et now < expire_le
   RES -> PG : UPDATE état = ACCEPTEE ; INSERT transition ; COMMIT
   RES -> R : retirer l'expiration (ZREM)
-  RES -> WS : réservation acceptée
-  WS -> AC : ACCEPTEE (suivi du taxi)
+  RES -> R : PUBLISH ws:diffusion (ACCEPTEE, abonner le client au taxi)
+  R --> WS : message reçu par chaque instance
+  WS -> AC : ACCEPTEE + dernière position du taxi (suivi)
   RES -> FCM : notifier le client si l'app est en arrière-plan
+  API --> ACH : 200 ACCEPTEE
 else déjà expirée ou annulée
-  RES -> PG : ROLLBACK
-  RES --> ACH : 409 demande expirée
+  RES -> PG : COMMIT (passage en EXPIREE si l'échéance est dépassée)
+  API --> ACH : 409 demande expirée
 end
 @enduml

@@ -4,8 +4,9 @@ import { JwtGarde, RolesGarde } from '../../src/auth/gardes';
 import { JetonsService } from '../../src/auth/jetons.service';
 import { Role } from '../../src/auth/types';
 
-function contexte(req: Record<string, unknown>): ExecutionContext {
+function contexte(req: Record<string, unknown>, type = 'http'): ExecutionContext {
   return {
+    getType: () => type,
     getHandler: () => () => undefined,
     getClass: () => class {},
     switchToHttp: () => ({ getRequest: () => req }),
@@ -55,5 +56,18 @@ describe('JwtGarde', () => {
     const req: Record<string, unknown> = { headers: { authorization: 'Bearer abc' } };
     await expect(g.canActivate(contexte(req))).resolves.toBe(true);
     expect(req.utilisateur).toEqual({ id: 'u1', role: 'CLIENT' });
+  });
+});
+
+describe('gardes HTTP et WebSocket (D3d)', () => {
+  it('laissent passer un message WebSocket, authentifié à la poignée de main', async () => {
+    const jetons = { verifierAcces: jest.fn() } as unknown as JetonsService;
+    await expect(
+      new JwtGarde(reflecteur(false), jetons).canActivate(contexte({}, 'ws')),
+    ).resolves.toBe(true);
+    expect(new RolesGarde(reflecteur(['ADMIN'] as Role[])).canActivate(contexte({}, 'ws'))).toBe(
+      true,
+    );
+    expect(jetons.verifierAcces).not.toHaveBeenCalled();
   });
 });

@@ -7,9 +7,12 @@ import {
 } from '@nestjs/common';
 import Redis from 'ioredis';
 import { PoolClient } from 'pg';
+import { Observable, Subject } from 'rxjs';
 import type { UtilisateurConnecte } from '../auth/types';
 import { codePg, contraintePg, PG_UNICITE } from '../commun/erreurs-pg';
 import { DatabaseService } from '../database/database.module';
+import { EtatTaxi, EtatTaxiStore } from '../etat-taxi/etat-taxi.store';
+import { ParametresService, Seuils } from '../parametres/parametres.service';
 import { REDIS } from '../redis/redis.module';
 import { CreerReservationDto } from './dto/reservation.dto';
 import {
@@ -53,6 +56,14 @@ export interface TransitionHistorique {
   horodatage: string;
 }
 
+/** D5d : publié après chaque COMMIT qui change l'état d'une réservation. */
+export interface EvenementReservation {
+  reservation: Reservation;
+  de: Etat | null;
+  acteur: Acteur;
+  chauffeurUtilisateurId: string;
+}
+
 /** ZSET Redis des échéances (séquence 06) : membre = id de réservation, score = expire_le en ms. */
 export const CLE_EXPIRATIONS = 'expirations';
 
@@ -73,20 +84,27 @@ const ROLE_EVENEMENT: Partial<Record<Evenement, 'CLIENT' | 'CHAUFFEUR'>> = {
   abandonner: 'CHAUFFEUR',
   prendreEnCharge: 'CHAUFFEUR',
   deposer: 'CHAUFFEUR',
+  marquerAbsent: 'CHAUFFEUR',
   annulerClient: 'CLIENT',
 };
 
 /** Résultat interne d'une transition, pour agir après le COMMIT (Redis, erreurs). */
 type Issue =
-  | { type: 'faite'; reservation: Reservation; quittaitDemandee: boolean }
+  | { type: 'faite'; reservation: Reservation; de: Etat; acteur: Acteur }
   | { type: 'rejouee'; reservation: Reservation }
   | { type: 'expiree'; id: string };
 
 @Injectable()
 export class ReservationsService {
+  private readonly sujet = new Subject<EvenementReservation>();
+  /** D5d : flux des transitions, écouté par le temps réel et les notifications. */
+  readonly evenements$: Observable<EvenementReservation> = this.sujet.asObservable();
+
   constructor(
     private readonly db: DatabaseService,
     @Inject(REDIS) private readonly redis: Redis,
+    private readonly etatTaxi: EtatTaxiStore,
+    private readonly parametres: ParametresService,
   ) {}
 
   /**
@@ -102,9 +120,16 @@ export class ReservationsService {
     const existante = await this.parCle(dto.cleIdempotence);
     if (existante) return { reservation: this.rejouer(existante, clientId), rejouee: true };
 
+    // Lus avant la transaction : sous le verrou, une requête hors de la connexion de la
+    // transaction attendrait une connexion libre du pool, alors que les autres connexions
+    // attendent ce même verrou (interblocage vu avec test:concurrence).
+    const [taxi, seuils] = await Promise.all([
+      this.etatTaxi.lire(dto.serviceId),
+      this.parametres.seuils(),
+    ]);
     let creee: { reservation: Reservation; expireMs: number };
     try {
-      creee = await this.db.transaction((c) => this.inserer(c, clientId, dto));
+      creee = await this.db.transaction((c) => this.inserer(c, clientId, dto, taxi, seuils));
     } catch (err) {
       if (codePg(err) === PG_UNICITE) {
         const contrainte = contraintePg(err);
@@ -122,6 +147,7 @@ export class ReservationsService {
     }
     // Après le COMMIT : une échéance perdue ici sera rattrapée par le balayage SQL (D2c).
     await this.redis.zadd(CLE_EXPIRATIONS, creee.expireMs, creee.reservation.id);
+    await this.publier(creee.reservation, null, 'CLIENT');
     return { reservation: creee.reservation, rejouee: false };
   }
 
@@ -137,6 +163,8 @@ export class ReservationsService {
   ): Promise<Reservation> {
     const role = ROLE_EVENEMENT[evenement];
     if (!role || role !== utilisateur.role) throw new NotFoundException('Réservation introuvable');
+    // Hors transaction, pour la même raison que dans creer() (pas de 2e connexion sous verrou).
+    const seuils = await this.parametres.seuils();
     const issue = await this.db.transaction(async (c) => {
       const acces = await c.query<{ client: string; chauffeur: string }>(
         `SELECT r.client_id AS client, ch.utilisateur_id AS chauffeur
@@ -150,21 +178,72 @@ export class ReservationsService {
         acces.rows.length > 0 &&
         (role === 'CLIENT' ? acces.rows[0].client : acces.rows[0].chauffeur) === utilisateur.id;
       if (!proprietaire) throw new NotFoundException('Réservation introuvable');
-      return this.executer(c, reservationId, evenement);
+      return this.executer(c, reservationId, evenement, undefined, (de, serviceId) =>
+        this.verifierGarde(evenement, de, reservationId, serviceId, seuils),
+      );
     });
     return this.conclure(issue);
   }
 
   /**
-   * Événements du système (sans contrôle d'accès). En 4C, seuls la tâche d'expiration et les
-   * tests l'utilisent ; en 4D, la détection d'approche appellera approcher (D3c).
+   * D10d : gardes du diagramme 03 qui dépendent du temps réel, vérifiées sous le verrou, juste
+   * avant la transition (un état déjà atteint, rejoué, ne passe pas par ici). Seul Redis est
+   * lu ici : aucune requête PostgreSQL hors de la transaction pendant qu'on tient le verrou.
+   * - marquerAbsent (RM-07) : attente d'au moins attente_absent_s depuis l'arrivée à moins de
+   *   100 m du point de prise en charge (resa:{id}.attente_debut, séquence 08).
+   * - abandonner : refusé si le taxi roule (vitesse > arret_vitesse_kmh) ; la garde ne
+   *   s'applique pas si la dernière position date de plus de position_retrait_s (précision 3).
    */
-  async appliquerSysteme(reservationId: string, evenement: Evenement): Promise<Reservation> {
-    const issue = await this.db.transaction((c) => this.executer(c, reservationId, evenement));
+  private async verifierGarde(
+    evenement: Evenement,
+    de: Etat,
+    reservationId: string,
+    serviceId: string,
+    s: Seuils,
+  ): Promise<void> {
+    if (evenement === 'marquerAbsent' && de === 'EN_APPROCHE') {
+      const debut = await this.etatTaxi.debutAttente(reservationId);
+      if (debut === null) {
+        throw new ConflictException("Le taxi n'est pas encore au point de prise en charge");
+      }
+      const restantS = Math.ceil((debut + s.attente_absent_s * 1000 - Date.now()) / 1000);
+      if (restantS > 0) {
+        throw new ConflictException(`Client absent possible dans ${restantS} s`);
+      }
+    }
+    if (evenement === 'abandonner' && (de === 'ACCEPTEE' || de === 'EN_APPROCHE')) {
+      const taxi = await this.etatTaxi.lire(serviceId);
+      const recente = taxi && Date.now() - taxi.lastSeen <= s.position_retrait_s * 1000;
+      if (recente && taxi.vitesse > s.arret_vitesse_kmh) {
+        throw new ConflictException("Arrêtez le taxi avant d'abandonner la course");
+      }
+    }
+  }
+
+  /**
+   * Événements du système (sans contrôle d'accès) : tâche d'expiration, détection (D9d),
+   * surveillance (D11d) et tests.
+   */
+  async appliquerSysteme(
+    reservationId: string,
+    evenement: Evenement,
+    acteur?: Acteur,
+  ): Promise<Reservation> {
+    const issue = await this.db.transaction((c) =>
+      this.executer(c, reservationId, evenement, acteur),
+    );
     return this.conclure(issue);
   }
 
-  /** D3c : ACCEPTEE → EN_APPROCHE. Pas de route REST : le déclencheur sera la position (4D). */
+  /**
+   * RM-06 / EF-42 : dépose détectée à moins de depose_distance_m de la destination. Même
+   * transition que l'appui du chauffeur (diagramme 03), mais l'historique note SYSTEME.
+   */
+  deposerAutomatiquement(reservationId: string): Promise<Reservation> {
+    return this.appliquerSysteme(reservationId, 'deposer', 'SYSTEME');
+  }
+
+  /** ACCEPTEE → EN_APPROCHE, déclenché par la position (D9d). Pas de route REST (D3c). */
   passerEnApproche(reservationId: string): Promise<Reservation> {
     return this.appliquerSysteme(reservationId, 'approcher');
   }
@@ -189,6 +268,9 @@ export class ReservationsService {
       return 'expiree' as const;
     });
     if (resultat !== 'pas-encore') await this.redis.zrem(CLE_EXPIRATIONS, reservationId);
+    if (resultat === 'expiree') {
+      await this.publier(await this.lireHorsTransaction(reservationId), 'DEMANDEE', 'SYSTEME');
+    }
     return resultat;
   }
 
@@ -277,6 +359,8 @@ export class ReservationsService {
     c: PoolClient,
     clientId: string,
     dto: CreerReservationDto,
+    taxi: EtatTaxi | null,
+    seuils: Seuils,
   ): Promise<{ reservation: Reservation; expireMs: number }> {
     // D1c : verrou du service d'abord. Toute opération sur les places de ce taxi attend ici.
     const s = await c.query<{
@@ -335,6 +419,17 @@ export class ReservationsService {
       );
     }
 
+    // D8d / EF-39 : le client doit être devant le taxi. Contrôlé seulement si la position du
+    // taxi est connue et à jour (moins de position_retrait_s) ; sinon, règle de la partie 4C.
+    if (
+      taxi &&
+      taxi.ligneId === service.ligne_id &&
+      Date.now() - taxi.lastSeen <= seuils.position_retrait_s * 1000 &&
+      taxi.abscisse >= geo.abs_pec
+    ) {
+      throw new ConflictException('Ce taxi a déjà dépassé votre point de prise en charge');
+    }
+
     // RM-01 + RM-05 : la demande entière tient dans les places libres, sinon refus complet.
     const libres = service.capacite - service.places_occupees - service.places_reservees;
     if (dto.nbPlaces > libres) {
@@ -387,6 +482,8 @@ export class ReservationsService {
     c: PoolClient,
     reservationId: string,
     evenement: Evenement,
+    acteurForce?: Acteur,
+    garde?: (de: Etat, serviceId: string) => Promise<void>,
   ): Promise<Issue> {
     const serviceId = await this.serviceDe(c, reservationId);
     if (!serviceId) throw new NotFoundException('Réservation introuvable');
@@ -414,12 +511,16 @@ export class ReservationsService {
       if (etat === 'EXPIREE') throw new ConflictException('Demande expirée');
       throw new ConflictException(`Action impossible : la réservation est dans l'état ${etat}`);
     }
-    await this.ecrireTransition(c, reservationId, serviceId, etat, evenement);
-    return {
-      type: 'faite',
-      reservation: await this.lire(c, reservationId),
-      quittaitDemandee: etat === 'DEMANDEE',
-    };
+    if (garde) await garde(etat, serviceId);
+    const acteur = await this.ecrireTransition(
+      c,
+      reservationId,
+      serviceId,
+      etat,
+      evenement,
+      acteurForce,
+    );
+    return { type: 'faite', reservation: await this.lire(c, reservationId), de: etat, acteur };
   }
 
   /** Écrit l'état, les compteurs (RM-01, RM-03) et la ligne transition_etat (D10c). */
@@ -429,7 +530,8 @@ export class ReservationsService {
     serviceId: string,
     de: Etat,
     evenement: Evenement,
-  ): Promise<void> {
+    acteurForce?: Acteur,
+  ): Promise<Acteur> {
     const t = transition(de, evenement);
     if (!t) throw new Error(`Transition absente du diagramme : ${de} / ${evenement}`);
     const r = await c.query<{ nb_places: number }>(
@@ -442,8 +544,9 @@ export class ReservationsService {
     await this.modifierPlaces(c, serviceId, t.effet, r.rows[0].nb_places);
     await c.query(
       'INSERT INTO transition_etat (reservation_id, de, vers, acteur) VALUES ($1, $2, $3, $4)',
-      [reservationId, de, t.vers, t.acteur],
+      [reservationId, de, t.vers, acteurForce ?? t.acteur],
     );
+    return acteurForce ?? t.acteur;
   }
 
   /** Le CHECK service_taxi_places_max reste le dernier rempart si ce calcul était faux. */
@@ -466,12 +569,32 @@ export class ReservationsService {
   private async conclure(issue: Issue): Promise<Reservation> {
     if (issue.type === 'expiree') {
       await this.redis.zrem(CLE_EXPIRATIONS, issue.id);
+      await this.publier(await this.lireHorsTransaction(issue.id), 'DEMANDEE', 'SYSTEME');
       throw new ConflictException('Demande expirée');
     }
-    if (issue.type === 'faite' && issue.quittaitDemandee) {
-      await this.redis.zrem(CLE_EXPIRATIONS, issue.reservation.id);
+    if (issue.type === 'faite') {
+      if (issue.de === 'DEMANDEE') await this.redis.zrem(CLE_EXPIRATIONS, issue.reservation.id);
+      await this.publier(issue.reservation, issue.de, issue.acteur);
     }
     return issue.reservation;
+  }
+
+  /** D5d : diffuse la transition. Une erreur d'un abonné ne doit pas casser la requête. */
+  private async publier(reservation: Reservation, de: Etat | null, acteur: Acteur): Promise<void> {
+    const r = await this.db.query<{ uid: string }>(
+      `SELECT ch.utilisateur_id AS uid FROM service_taxi s
+         JOIN chauffeur ch ON ch.id = s.chauffeur_id WHERE s.id = $1`,
+      [reservation.serviceId],
+    );
+    this.sujet.next({ reservation, de, acteur, chauffeurUtilisateurId: r.rows[0].uid });
+  }
+
+  private async lireHorsTransaction(id: string): Promise<Reservation> {
+    const r = await this.db.query<Reservation>(
+      `SELECT ${COLONNES} FROM reservation r WHERE r.id = $1`,
+      [id],
+    );
+    return r.rows[0];
   }
 
   private async serviceDe(c: PoolClient, reservationId: string): Promise<string | null> {

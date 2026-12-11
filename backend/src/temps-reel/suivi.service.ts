@@ -1,0 +1,81 @@
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import Redis from 'ioredis';
+import { concatMap, from, Subscription } from 'rxjs';
+import { cleResa, EtatTaxiStore, versDiffusion } from '../etat-taxi/etat-taxi.store';
+import { NotificationsService } from '../notifications/notifications.service';
+import { REDIS } from '../redis/redis.module';
+import type { Etat } from '../reservations/etats';
+import { EvenementReservation, ReservationsService } from '../reservations/reservations.service';
+import { DiffusionService, salleSuivi, salleUtilisateur } from './diffusion.service';
+
+/** D3d : états où le client reçoit la position du taxi. */
+export const ETATS_SUIVI: Etat[] = ['ACCEPTEE', 'EN_APPROCHE'];
+
+/**
+ * D5d. Écoute les transitions publiées par ReservationsService après chaque COMMIT et :
+ * - prévient client et chauffeur par WebSocket (« demande » pour une nouvelle demande,
+ *   « reservation » pour tout changement d'état) ;
+ * - abonne le client à la position du taxi en ACCEPTEE / EN_APPROCHE, et l'en retire ensuite ;
+ * - efface resa:{id} quand la réservation quitte EN_APPROCHE ;
+ * - envoie les notifications push (D12d).
+ * concatMap traite les événements un par un, dans l'ordre : « acceptée » ne peut pas
+ * arriver au client après « en approche ».
+ */
+@Injectable()
+export class SuiviService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(SuiviService.name);
+  private abonnement: Subscription | null = null;
+
+  constructor(
+    private readonly reservations: ReservationsService,
+    private readonly diffusion: DiffusionService,
+    private readonly etatTaxi: EtatTaxiStore,
+    private readonly notifications: NotificationsService,
+    @Inject(REDIS) private readonly redis: Redis,
+  ) {}
+
+  onModuleInit(): void {
+    this.abonnement = this.reservations.evenements$
+      .pipe(concatMap((e) => from(this.traiterSansErreur(e))))
+      .subscribe();
+  }
+
+  onModuleDestroy(): void {
+    this.abonnement?.unsubscribe();
+  }
+
+  /** Une erreur ici ne doit ni arrêter le flux ni remonter dans la requête qui a publié. */
+  private async traiterSansErreur(e: EvenementReservation): Promise<void> {
+    try {
+      await this.traiter(e);
+    } catch (err) {
+      this.logger.error(`Suivi de ${e.reservation.id} en échec : ${(err as Error).message}`);
+    }
+  }
+
+  async traiter(e: EvenementReservation): Promise<void> {
+    const r = e.reservation;
+    const client = salleUtilisateur(r.clientId);
+    const suivi = salleSuivi(r.serviceId);
+
+    await this.diffusion.emettre(client, 'reservation', r);
+    await this.diffusion.emettre(
+      salleUtilisateur(e.chauffeurUtilisateurId),
+      e.de === null ? 'demande' : 'reservation',
+      r,
+    );
+
+    const suiviAvant = e.de !== null && ETATS_SUIVI.includes(e.de);
+    const suiviApres = ETATS_SUIVI.includes(r.etat);
+    if (suiviApres && !suiviAvant) {
+      await this.diffusion.rejoindre(client, suivi);
+      // Sans attendre la prochaine position (jusqu'à 5 s), le client voit le taxi tout de suite.
+      const taxi = await this.etatTaxi.lire(r.serviceId);
+      if (taxi) await this.diffusion.emettre(client, 'taxi:position', versDiffusion(taxi));
+    }
+    if (suiviAvant && !suiviApres) await this.diffusion.quitter(client, suivi);
+    if (e.de === 'EN_APPROCHE') await this.redis.del(cleResa(r.id));
+
+    await this.notifications.surTransition(e);
+  }
+}

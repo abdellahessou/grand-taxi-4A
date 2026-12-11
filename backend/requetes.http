@@ -1,4 +1,4 @@
-### Parcours 4B (étapes 1 à 19) et 4C (20 à 37) avec l'extension VS Code « REST Client » (humao.rest-client).
+### Parcours 4B (étapes 1 à 19), 4C (20 à 37) et 4D-1 (38 et 39) avec l'extension VS Code « REST Client » (humao.rest-client).
 ### Prérequis : docker compose up -d, npm run migrer, npm run importer:geojson,
 ### npm run creer:admin -- ADMIN (avec ADMIN_TELEPHONE et ADMIN_MOT_DE_PASSE du .env).
 ### Lancer les requêtes dans l'ordre : chacune réutilise la réponse des précédentes.
@@ -269,3 +269,23 @@ Authorization: Bearer {{client.response.body.jetons.acces}}
 ### 37. Fin du service : acceptée, plus aucune réservation active
 POST {{api}}/services/courant/fin
 Authorization: Bearer {{chauffeur2.response.body.jetons.acces}}
+
+### 38. D12d : jeton FCM du téléphone du client (201 ; même id si on relance)
+POST {{api}}/appareils
+Authorization: Bearer {{client.response.body.jetons.acces}}
+Content-Type: application/json
+
+{ "jetonFcm": "jeton-fcm-de-demo-client", "plateforme": "android" }
+
+### 39. D8d : recherche de taxis de l'arrêt 2 à l'arrêt 4 de la première ligne (200)
+### « lignes » contient la ligne ; « candidats » est vide tant qu'aucun taxi n'envoie de position
+### par WebSocket (le service de l'étape 37 est fermé ; le simulateur de 4D-2 en enverra).
+POST {{api}}/recherches
+Authorization: Bearer {{client.response.body.jetons.acces}}
+Content-Type: application/json
+
+{
+  "position": { "lon": {{ligne0.response.body.$.arrets[1].position.coordinates[0]}}, "lat": {{ligne0.response.body.$.arrets[1].position.coordinates[1]}} },
+  "destination": { "lon": {{ligne0.response.body.$.arrets[3].position.coordinates[0]}}, "lat": {{ligne0.response.body.$.arrets[3].position.coordinates[1]}} },
+  "nbPlaces": 2
+}

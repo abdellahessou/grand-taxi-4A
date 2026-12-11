@@ -1,0 +1,117 @@
+import { Injectable } from '@nestjs/common';
+import { DatabaseService } from '../database/database.module';
+import { EtatTaxiStore } from '../etat-taxi/etat-taxi.store';
+import { OsrmService } from '../osrm/osrm.service';
+import { ParametresService } from '../parametres/parametres.service';
+import { Candidat, classer, etaParTrace, exclusion } from './classement';
+import { RechercheDto } from './dto/recherche.dto';
+
+export interface LigneTrouvee {
+  id: string;
+  nom: string;
+  abscisseClientM: number;
+  abscisseDestinationM: number;
+}
+
+export interface ResultatRecherche {
+  lignes: LigneTrouvee[];
+  candidats: Candidat[];
+}
+
+@Injectable()
+export class RechercheService {
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly etatTaxi: EtatTaxiStore,
+    private readonly osrm: OsrmService,
+    private readonly parametres: ParametresService,
+  ) {}
+
+  /**
+   * EF-03 / EF-04, appariement V1 sur une même ligne (D8d). Un taxi est candidat si :
+   * 1. sa ligne passe à moins de corridor_m du client et de la destination, dans ce sens
+   *    (abscisse du client < abscisse de la destination) ;
+   * 2. son service est ouvert, il a quitté la station (RM-11, hypothèse) et il a au moins
+   *    nbPlaces places libres (RM-01, RM-05) ;
+   * 3. sa position a moins de 60 s et il n'a pas encore dépassé le client (EF-39).
+   * Les places affichées viennent de PostgreSQL, pas de Redis : la réservation les revérifie
+   * de toute façon sous verrou (4C).
+   */
+  async rechercher(dto: RechercheDto): Promise<ResultatRecherche> {
+    const seuils = await this.parametres.seuils();
+    const l = await this.db.query<LigneTrouvee>(
+      `WITH p AS (
+         SELECT ST_SetSRID(ST_MakePoint($1, $2), 4326) AS cli,
+                ST_SetSRID(ST_MakePoint($3, $4), 4326) AS dst
+       ), l AS (
+         SELECT l.id, l.nom,
+                round(ST_LineLocatePoint(l.trace, p.cli) * l.longueur_m)::int AS "abscisseClientM",
+                round(ST_LineLocatePoint(l.trace, p.dst) * l.longueur_m)::int AS "abscisseDestinationM"
+           FROM ligne l, p
+          WHERE l.active
+            AND ST_DWithin(l.trace::geography, p.cli::geography, $5)
+            AND ST_DWithin(l.trace::geography, p.dst::geography, $5)
+       )
+       SELECT * FROM l WHERE "abscisseClientM" < "abscisseDestinationM" ORDER BY nom`,
+      [
+        dto.position.lon,
+        dto.position.lat,
+        dto.destination.lon,
+        dto.destination.lat,
+        seuils.corridor_m,
+      ],
+    );
+    const lignes = l.rows;
+    if (lignes.length === 0) return { lignes, candidats: [] };
+    const parLigne = new Map(lignes.map((x) => [x.id, x]));
+
+    const s = await this.db.query<{
+      id: string;
+      ligne_id: string;
+      libres: number;
+      numero_taxi: string;
+      note: string | null;
+    }>(
+      `SELECT s.id, s.ligne_id, s.capacite - s.places_occupees - s.places_reservees AS libres,
+              v.numero_taxi, ch.note_moyenne AS note
+         FROM service_taxi s
+         JOIN vehicule v ON v.id = s.vehicule_id
+         JOIN chauffeur ch ON ch.id = s.chauffeur_id
+        WHERE s.fin IS NULL AND NOT s.a_la_station AND s.ligne_id = ANY($1::uuid[])
+          AND s.capacite - s.places_occupees - s.places_reservees >= $2`,
+      [lignes.map((x) => x.id), dto.nbPlaces],
+    );
+    const etats = await this.etatTaxi.lirePlusieurs(s.rows.map((x) => x.id));
+    const maintenant = Date.now();
+    const retenus = s.rows.flatMap((svc) => {
+      const ligne = parLigne.get(svc.ligne_id)!;
+      const etat = etats.get(svc.id);
+      if (exclusion(etat, svc.ligne_id, ligne.abscisseClientM, maintenant, seuils)) return [];
+      return [{ svc, ligne, etat: etat! }];
+    });
+
+    // Précision 2 : une seule requête /table pour tous les candidats ; repli par candidat.
+    const durees = await this.osrm.durees(
+      retenus.map((x) => ({ lon: x.etat.lon, lat: x.etat.lat })),
+      dto.position,
+    );
+    const candidats: Candidat[] = retenus.map(({ svc, ligne, etat }, i) => {
+      const osrm = durees?.[i] ?? null;
+      const ageMs = maintenant - etat.lastSeen;
+      return {
+        serviceId: svc.id,
+        ligneId: ligne.id,
+        ligneNom: ligne.nom,
+        numeroTaxi: svc.numero_taxi,
+        placesLibres: svc.libres,
+        noteChauffeur: svc.note === null ? null : Number(svc.note),
+        etaS: osrm !== null ? Math.round(osrm) : etaParTrace(etat.abscisse, ligne.abscisseClientM),
+        etaSource: osrm !== null ? 'osrm' : 'trace',
+        nonAJour: ageMs > seuils.position_non_a_jour_s * 1000,
+        ageS: Math.floor(ageMs / 1000),
+        position: { lat: etat.lat, lon: etat.lon },
+      };
+    });
+    return { lignes, candidats: classer(candidats) };
+  }
+}

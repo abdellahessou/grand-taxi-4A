@@ -2,7 +2,7 @@
  * Machine à états de la réservation : traduction exacte du diagramme 03 de l'étape 3
  * (docs/uml/03_etats_reservation.puml). Le service refuse toute transition absente
  * de cette table. Les gardes qui dépendent des positions (distance, ETA, taxi à l'arrêt,
- * attente de 2 min à moins de 100 m) seront vérifiées en 4D, avant l'appel à la table.
+ * attente de 2 min à moins de 100 m) sont vérifiées par le service (gardes D10d) et la détection (D9d), avant l'appel à la table.
  */
 
 export type Etat =
@@ -89,7 +89,7 @@ const TABLE: Partial<Record<Etat, Partial<Record<Evenement, Transition>>>> = {
     annulerClient: { vers: 'ANNULEE', acteur: 'CLIENT', motif: 'CLIENT', effet: LIBERE },
   },
   ACCEPTEE: {
-    // RM-06 : passage automatique à moins de 500 m ou 2 min (déclenché en 4D).
+    // RM-06 : passage automatique à moins de 500 m ou 2 min (détection D9d).
     approcher: { vers: 'EN_APPROCHE', acteur: 'SYSTEME', effet: AUCUN },
     // RM-08 : annulation libre jusqu'à À bord.
     annulerClient: { vers: 'ANNULEE', acteur: 'CLIENT', motif: 'CLIENT', effet: LIBERE },
