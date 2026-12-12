@@ -1,0 +1,35 @@
+{
+  "@@locale": "fr",
+  "titreClient": "Grand Taxi · Client",
+  "titreChauffeur": "Grand Taxi · Chauffeur",
+  "connexionTitre": "Connexion",
+  "connexionSousTitre": "Grand Taxi · Rabat",
+  "champTelephone": "Téléphone",
+  "champMotDePasse": "Mot de passe",
+  "boutonConnexion": "Se connecter",
+  "boutonDeconnexion": "Se déconnecter",
+  "telephoneRequis": "Saisissez votre numéro de téléphone",
+  "motDePasseRequis": "Saisissez votre mot de passe",
+  "mauvaiseApp": "Ce compte est un compte {role}. Utilisez l'app {app}.",
+  "@mauvaiseApp": {
+    "placeholders": {
+      "role": { "type": "String" },
+      "app": { "type": "String" }
+    }
+  },
+  "appClient": "client",
+  "appChauffeur": "chauffeur",
+  "tempsReelConnecte": "Temps réel connecté",
+  "tempsReelConnexion": "Connexion au temps réel…",
+  "tempsReelReconnexion": "Reconnexion…",
+  "tempsReelHorsLigne": "Temps réel hors ligne",
+  "lignesChargement": "Chargement des lignes…",
+  "lignesErreur": "Impossible de charger les lignes : {detail}",
+  "@lignesErreur": {
+    "placeholders": { "detail": { "type": "String" } }
+  },
+  "reessayer": "Réessayer",
+  "legendeLignes": "Lignes",
+  "attributionOsm": "OpenStreetMap contributors",
+  "sessionExpiree": "Votre session a expiré. Reconnectez-vous."
+}

@@ -64,6 +64,8 @@ services:
       # 4D : contrôle des positions (obligatoire) et ETA par OSRM (facultatif, repli sur le tracé).
       RABAT_BBOX: ${RABAT_BBOX}
       OSRM_URL: http://osrm:5000
+      # 5A (D5) : vide par défaut, donc CORS désactivé. Voir .env.example.
+      CORS_ORIGINES: ${CORS_ORIGINES:-}
     ports:
       - "${PORT:-3000}:${PORT:-3000}"
     depends_on:
