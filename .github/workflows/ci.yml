@@ -62,3 +62,30 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build de l'image du backend
         run: docker build -t grand-taxi-backend:${{ github.sha }} backend
+
+  # 5A : apps Flutter (client et chauffeur). Analyse stricte, tests, puis build web des deux
+  # points d'entrée pour vérifier qu'ils compilent (le build Android demande le SDK et le NDK :
+  # trop lent pour chaque push, il est vérifié sur le poste).
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Format (sauf les fichiers générés par gen-l10n)
+        run: dart format --output=none --set-exit-if-changed $(git ls-files 'lib/*.dart' 'test/*.dart' | grep -v '/l10n/app_localizations')
+      - name: Analyse
+        run: flutter analyze --fatal-infos
+      - name: Tests
+        run: flutter test
+      - name: Build web (client et chauffeur)
+        run: |
+          flutter build web -t lib/main_client.dart -o build/web-client
+          flutter build web -t lib/main_chauffeur.dart -o build/web-chauffeur

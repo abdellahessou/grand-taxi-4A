@@ -1,0 +1,26 @@
+# Règles de flutter_lints, plus quelques règles strictes : la CI échoue au moindre
+# avertissement (flutter analyze --fatal-infos).
+include: package:flutter_lints/flutter.yaml
+
+# Lignes de 100 caractères : dart format les applique sans option (même règle en CI).
+formatter:
+  page_width: 100
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - web/**
+    - lib/l10n/app_localizations*.dart
+  language:
+    strict-casts: true
+    strict-raw-types: true
+
+linter:
+  rules:
+    - always_declare_return_types
+    - avoid_dynamic_calls
+    - prefer_final_locals
+    - prefer_single_quotes
+    - require_trailing_commas
+    - unawaited_futures

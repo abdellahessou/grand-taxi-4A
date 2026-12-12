@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release : HTTPS seulement. La version debug (src/debug/res/xml) autorise en plus l'API
+     de développement en HTTP clair sur le poste (10.0.2.2 depuis l'émulateur). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>
