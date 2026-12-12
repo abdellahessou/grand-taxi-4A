@@ -1,0 +1,7 @@
+# Interface en français (ENF de l'étape 2). Une seule langue pour la V1 : les textes sont
+# tout de même dans un fichier ARB, pour qu'une traduction en arabe soit une extension simple.
+arb-dir: lib/l10n
+template-arb-file: app_fr.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false

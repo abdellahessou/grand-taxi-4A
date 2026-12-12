@@ -29,10 +29,10 @@ type SocketAuthentifie = Socket<
  * actions restent en REST, avec leurs gardes, leur idempotence et leurs codes HTTP. Seule la
  * position du chauffeur monte par le WebSocket : une requête HTTP toutes les 5 s par taxi
  * coûterait un en-tête et une vérification de jeton à chaque fois.
- * Même port que l'API REST ; CORS ouvert car l'authentification passe par le jeton, pas par
- * un cookie.
+ * Même port que l'API REST. CORS (5A, D5) : réglé par CORS_ORIGINES dans AdaptateurSocketIo
+ * (config/cors.ts), désactivé quand la variable est vide.
  */
-@WebSocketGateway({ cors: { origin: '*' } })
+@WebSocketGateway()
 export class TempsReelGateway implements OnGatewayInit, OnGatewayConnection {
   private readonly logger = new Logger(TempsReelGateway.name);
 
