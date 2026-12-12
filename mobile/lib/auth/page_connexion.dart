@@ -1,0 +1,128 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../app/dependances.dart';
+import '../config/saveur.dart';
+import '../l10n/app_localizations.dart';
+import '../reseau/erreurs.dart';
+import 'session.dart';
+
+/// Écran de connexion, commun aux deux apps. Le chauffeur se connecte avant de prendre
+/// le volant : la saisie de texte n'existe pas une fois le service démarré (ENF-09, 5C).
+class PageConnexion extends ConsumerStatefulWidget {
+  const PageConnexion({super.key});
+
+  @override
+  ConsumerState<PageConnexion> createState() => _PageConnexionState();
+}
+
+class _PageConnexionState extends ConsumerState<PageConnexion> {
+  final _formulaire = GlobalKey<FormState>();
+  final _telephone = TextEditingController();
+  final _motDePasse = TextEditingController();
+  bool _enCours = false;
+  String? _erreur;
+
+  @override
+  void dispose() {
+    _telephone.dispose();
+    _motDePasse.dispose();
+    super.dispose();
+  }
+
+  Future<void> _envoyer() async {
+    if (!_formulaire.currentState!.validate()) return;
+    final t = AppLocalizations.of(context);
+    setState(() {
+      _enCours = true;
+      _erreur = null;
+    });
+    try {
+      await ref.read(sessionProvider.notifier).connecter(_telephone.text, _motDePasse.text);
+    } on MauvaiseApp catch (e) {
+      final app = e.role == 'CHAUFFEUR' ? t.appChauffeur : t.appClient;
+      setState(() => _erreur = t.mauvaiseApp(e.role, app));
+    } on ErreurApi catch (e) {
+      setState(() => _erreur = e.message);
+    } on FormatException catch (e) {
+      setState(() => _erreur = e.message);
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final expiree = ref.watch(sessionProvider.select((s) => s is SessionDeconnectee && s.expiree));
+    final titre = ref.watch(saveurProvider) == Saveur.chauffeur ? t.titreChauffeur : t.titreClient;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Form(
+                key: _formulaire,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(titre.toUpperCase(), style: Theme.of(context).textTheme.labelLarge),
+                    const SizedBox(height: 8),
+                    Text(t.connexionTitre, style: Theme.of(context).textTheme.headlineLarge),
+                    const SizedBox(height: 24),
+                    if (expiree && _erreur == null) ...[
+                      Text(
+                        t.sessionExpiree,
+                        style: TextStyle(color: Theme.of(context).colorScheme.error),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    TextFormField(
+                      key: const Key('champ-telephone'),
+                      controller: _telephone,
+                      keyboardType: TextInputType.phone,
+                      autofillHints: const [AutofillHints.telephoneNumber],
+                      decoration: InputDecoration(labelText: t.champTelephone),
+                      validator: (v) => (v ?? '').trim().isEmpty ? t.telephoneRequis : null,
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      key: const Key('champ-mot-de-passe'),
+                      controller: _motDePasse,
+                      obscureText: true,
+                      autofillHints: const [AutofillHints.password],
+                      decoration: InputDecoration(labelText: t.champMotDePasse),
+                      validator: (v) => (v ?? '').isEmpty ? t.motDePasseRequis : null,
+                      onFieldSubmitted: (_) => _envoyer(),
+                    ),
+                    if (_erreur != null) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        _erreur!,
+                        key: const Key('erreur-connexion'),
+                        style: TextStyle(color: Theme.of(context).colorScheme.error),
+                      ),
+                    ],
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      key: const Key('bouton-connexion'),
+                      onPressed: _enCours ? null : _envoyer,
+                      child: _enCours
+                          ? const SizedBox.square(
+                              dimension: 24,
+                              child: CircularProgressIndicator(strokeWidth: 3),
+                            )
+                          : Text(t.boutonConnexion),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

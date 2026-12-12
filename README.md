@@ -337,6 +337,16 @@ la démo, `+212699911xxx` pour l'historique) et ceux de la mesure `+21269992xxxx
 SQL dans la base de développement, comme ceux du test de charge. Les mesures de la partie 4D sont
 dans [`docs/rapport/resultats-4d.md`](docs/rapport/resultats-4d.md).
 
+## Apps mobiles (partie 5A)
+
+Lancement, comptes de démo et tests : [mobile/README.md](mobile/README.md). Côté API, deux
+ajouts :
+
+- `npm run creer:comptes-demo` (dans `backend/`) crée ou met à jour un CLIENT et un CHAUFFEUR
+  validé avec véhicule et agrément ; téléphones et mots de passe lus dans `.env` (`DEMO_*`).
+- `CORS_ORIGINES` : origines exactes autorisées pour REST et socket.io. Vide par défaut, donc
+  CORS désactivé ; en développement `http://localhost:5580` pour Flutter sur Chrome.
+
 ## Vérifications
 
 ```powershell
