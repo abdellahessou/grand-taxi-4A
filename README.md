@@ -19,6 +19,98 @@ Plateforme de réservation de places dans les grands taxis intra-ville de Rabat 
 
 Toutes les commandes ci-dessous se tapent dans PowerShell.
 
+## Environnement mobile
+
+Pour développer les apps Flutter (`mobile/`) sans Android Studio : VS Code, un émulateur Android et Chrome. Tout s'installe en ligne de commande dans `C:\Android`, sans droits administrateur sauf l'hyperviseur.
+
+| Composant | Version | Emplacement |
+|---|---|---|
+| Flutter | 3.50.3 stable (Dart 3.14.3) | `C:\src\flutter` |
+| JDK | Temurin 17.0.21.1+2 (ZIP) | `C:\Android\jdk-17` |
+| Android command-line tools | **19.0** | `C:\Android\cmdline-tools\latest` |
+| platform-tools, plateforme, build-tools | 37.0.3, `android-36`, 37.0.0 | `C:\Android` |
+| Émulateur, image système | 37.3.10, `android-36;google_apis;x86_64` | `C:\Android` |
+| Appareil virtuel | `pixel` (profil pixel_7, 2 Go de RAM) | `%USERPROFILE%\.android\avd` |
+
+La plateforme `android-36` correspond au `compileSdk` par défaut de Flutter 3.50 (`packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt`). L'image `google_apis` contient les services Google Play, nécessaires à Firebase Cloud Messaging.
+
+**Pourquoi les command-line tools 19.0 et pas la 24.0 (« latest »).** Depuis la version 23.0, `sdkmanager.bat` délègue au nouveau binaire `android.exe`. Au premier lancement, ce binaire décompresse une bibliothèque que le contrôle intelligent des applications de Windows 11 bloque (`LoadLibraryExW failed`, os error 4551). Les versions 23.0 et 24.0 ne contiennent plus que `android.exe`. La 22.0 contient les deux. La 19.0 ne contient que le sdkmanager Java, qui tourne avec le JDK installé et que Windows laisse passer. On garde donc la 19.0 plutôt que de désactiver cette protection.
+
+**Vérification des téléchargements.** Chaque ZIP est contrôlé avant d'être décompressé :
+- JDK : SHA-256 publié par Adoptium (fichier `.sha256.txt` de la release et API `api.adoptium.net`), `eafba0944f777abdc74d5aad16049c9b5a1275b6ce99e2939ba9f7f3e6f08c87`.
+- Command-line tools : Google ne publie pas de SHA-256. On compare le SHA-1 et la taille avec le manifeste officiel `https://dl.google.com/android/repository/repository2-3.xml`, celui que `sdkmanager` utilise lui-même : `54a582f3bf73e04253602f2d1c80bd5868aac115`, 143 040 480 octets (SHA-256 calculé : `98b565cb657b012dae6794cefc0f66ae1efb4690c699b78a614b4a6a3505b003`).
+- Les paquets installés ensuite par `sdkmanager` sont vérifiés par `sdkmanager` lui-même avec le même manifeste.
+
+### 1. Hyperviseur (administrateur, une seule fois)
+
+Dans un PowerShell administrateur : `Get-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform`. Si l'état est `Disabled`, ouvrir `optionalfeatures.exe`, cocher « Plateforme de l'hyperviseur Windows », puis redémarrer. Docker Desktop (WSL 2) occupe déjà l'hyperviseur, donc l'émulateur ne peut accélérer qu'avec WHPX.
+
+### 2. Flutter et JDK
+
+```powershell
+flutter upgrade
+
+# JDK 17 Temurin en ZIP (sans droits administrateur)
+$d = "$env:TEMP\android-dl"; New-Item -ItemType Directory -Force $d, C:\Android | Out-Null
+$u = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_windows_hotspot_17.0.21.1_2.zip"
+curl.exe -sSL -o "$d\jdk.zip" $u
+curl.exe -sSL "$u.sha256.txt"                                   # empreinte publiée
+(Get-FileHash "$d\jdk.zip" -Algorithm SHA256).Hash.ToLower()    # doit être identique
+Expand-Archive "$d\jdk.zip" -DestinationPath "$d\jdk"
+Move-Item "$d\jdk\jdk-17.0.21.1+2" C:\Android\jdk-17
+```
+
+### 3. Android SDK
+
+```powershell
+curl.exe -sSL -o "$d\cmdline.zip" https://dl.google.com/android/repository/commandlinetools-win-13114758_latest.zip
+(Get-FileHash "$d\cmdline.zip" -Algorithm SHA1).Hash.ToLower()  # 54a582f3bf73e04253602f2d1c80bd5868aac115
+Expand-Archive "$d\cmdline.zip" -DestinationPath "$d\cmdline"
+New-Item -ItemType Directory -Force C:\Android\cmdline-tools | Out-Null
+Move-Item "$d\cmdline\cmdline-tools" C:\Android\cmdline-tools\latest
+
+# Variables d'environnement de l'utilisateur (rouvrir le terminal et VS Code ensuite)
+[Environment]::SetEnvironmentVariable('JAVA_HOME', 'C:\Android\jdk-17', 'User')
+[Environment]::SetEnvironmentVariable('ANDROID_HOME', 'C:\Android', 'User')
+$p = [Environment]::GetEnvironmentVariable('Path', 'User')
+[Environment]::SetEnvironmentVariable('Path', "$p;C:\Android\cmdline-tools\latest\bin;C:\Android\platform-tools;C:\Android\emulator", 'User')
+$env:JAVA_HOME = 'C:\Android\jdk-17'; $env:ANDROID_HOME = 'C:\Android'
+
+# Licences : sdkmanager lit les réponses sur l'entrée standard, d'où le fichier
+Set-Content "$d\yes.txt" ((1..30 | % { 'y' }) -join "`r`n") -Encoding ascii
+Start-Process sdkmanager.bat -ArgumentList '--sdk_root=C:\Android', '--licenses' -RedirectStandardInput "$d\yes.txt" -NoNewWindow -Wait
+
+cmd /c "sdkmanager.bat --sdk_root=C:\Android platform-tools platforms;android-36 build-tools;37.0.0 emulator system-images;android-36;google_apis;x86_64 < NUL"
+
+flutter config --android-sdk C:\Android --jdk-dir C:\Android\jdk-17
+```
+
+### 4. Émulateur « pixel »
+
+```powershell
+cmd /c "echo no| avdmanager.bat create avd -n pixel -d pixel_7 -k system-images;android-36;google_apis;x86_64"
+```
+
+Dans `%USERPROFILE%\.android\avd\pixel.avd\config.ini`, régler `hw.ramSize=2048`, `disk.dataPartition.size=6G`, `hw.gpu.enabled=yes`, `hw.keyboard=yes` et supprimer la ligne `disk.dataPartition.path=<temp>` écrite par avdmanager 19.0. Si l'émulateur est trop lent, passer `hw.ramSize` à 3072.
+
+### 5. VS Code
+
+```powershell
+code --install-extension Dart-Code.dart-code
+code --install-extension Dart-Code.flutter
+```
+
+### 6. Vérification
+
+```powershell
+emulator -accel-check        # « WHPX(...) is installed and usable. »
+flutter doctor               # aucune croix, « All Android licenses accepted. »
+flutter emulators --launch pixel
+flutter devices              # emulator-5554 (Android 16, API 36) et Chrome
+```
+
+Le premier démarrage à froid de l'émulateur prend environ 2 min 30. Le premier `flutter run` sur Android télécharge tout seul Gradle 9.5.0, le NDK 28.2.13676358 (r28c) et les build-tools 36.0.0 que demande le plugin Android de Gradle : environ 9 min la première fois, ensuite quelques secondes. Place occupée après l'installation : `C:\Android` 8,3 Go (NDK compris), `%USERPROFILE%\.gradle` 3,4 Go, AVD 2,6 Go.
+
 ## De git clone à une base remplie
 
 ```powershell
