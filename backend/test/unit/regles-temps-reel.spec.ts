@@ -1,6 +1,7 @@
 import type { Bbox } from '../../src/lignes/geojson';
 import {
   actionsDetection,
+  fenetreTaxi,
   actionsSurveillance,
   aQuitteLaStation,
   AVANCE_MAX_MS,
@@ -85,6 +86,9 @@ describe('aQuitteLaStation (D7d)', () => {
   });
 });
 
+/** Taxi déjà arrivé aux deux points le long de la ligne : seules les distances décident. */
+const ARRIVE = { taxi: 5000, pec: 1000, depose: 5000 };
+
 describe('besoinEtaApproche et actionsDetection (D9d)', () => {
   it('ne demande l’ETA qu’entre 500 m et 1 km, en ACCEPTEE', () => {
     expect(besoinEtaApproche('ACCEPTEE', 500, SEUILS)).toBe(false);
@@ -95,7 +99,7 @@ describe('besoinEtaApproche et actionsDetection (D9d)', () => {
   });
 
   it('approche à moins de 500 m', () => {
-    expect(actionsDetection('ACCEPTEE', 500, 4000, null, SEUILS)).toEqual({
+    expect(actionsDetection('ACCEPTEE', 500, 4000, null, SEUILS, ARRIVE)).toEqual({
       approcher: true,
       debuterAttente: false,
       deposer: false,
@@ -103,29 +107,74 @@ describe('besoinEtaApproche et actionsDetection (D9d)', () => {
   });
 
   it('approche quand l’ETA est sous 120 s, même à plus de 500 m', () => {
-    expect(actionsDetection('ACCEPTEE', 800, 4000, 120, SEUILS).approcher).toBe(true);
-    expect(actionsDetection('ACCEPTEE', 800, 4000, 121, SEUILS).approcher).toBe(false);
-    expect(actionsDetection('ACCEPTEE', 800, 4000, null, SEUILS).approcher).toBe(false);
+    expect(actionsDetection('ACCEPTEE', 800, 4000, 120, SEUILS, ARRIVE).approcher).toBe(true);
+    expect(actionsDetection('ACCEPTEE', 800, 4000, 121, SEUILS, ARRIVE).approcher).toBe(false);
+    expect(actionsDetection('ACCEPTEE', 800, 4000, null, SEUILS, ARRIVE).approcher).toBe(false);
   });
 
   it('commence l’attente à moins de 100 m, y compris dans la même position que l’approche', () => {
-    expect(actionsDetection('ACCEPTEE', 80, 4000, null, SEUILS)).toEqual({
+    expect(actionsDetection('ACCEPTEE', 80, 4000, null, SEUILS, ARRIVE)).toEqual({
       approcher: true,
       debuterAttente: true,
       deposer: false,
     });
-    expect(actionsDetection('EN_APPROCHE', 100, 4000, null, SEUILS).debuterAttente).toBe(true);
-    expect(actionsDetection('EN_APPROCHE', 101, 4000, null, SEUILS).debuterAttente).toBe(false);
+    expect(actionsDetection('EN_APPROCHE', 100, 4000, null, SEUILS, ARRIVE).debuterAttente).toBe(
+      true,
+    );
+    expect(actionsDetection('EN_APPROCHE', 101, 4000, null, SEUILS, ARRIVE).debuterAttente).toBe(
+      false,
+    );
   });
 
   it('dépose seulement en A_BORD, à moins de 100 m de la destination', () => {
-    expect(actionsDetection('A_BORD', 3000, 100, null, SEUILS)).toEqual({
+    expect(actionsDetection('A_BORD', 3000, 100, null, SEUILS, ARRIVE)).toEqual({
       approcher: false,
       debuterAttente: false,
       deposer: true,
     });
-    expect(actionsDetection('A_BORD', 3000, 101, null, SEUILS).deposer).toBe(false);
-    expect(actionsDetection('EN_APPROCHE', 3000, 50, null, SEUILS).deposer).toBe(false);
+    expect(actionsDetection('A_BORD', 3000, 101, null, SEUILS, ARRIVE).deposer).toBe(false);
+    expect(actionsDetection('EN_APPROCHE', 3000, 50, null, SEUILS, ARRIVE).deposer).toBe(false);
+  });
+
+  // 5B-bis : avenue empruntée deux fois, le point est sur l'autre chaussée, 300 m plus loin.
+  it('ne dépose pas un taxi encore en amont de la dépose, même à moins de 100 m', () => {
+    const avant = { taxi: 4600, pec: 1000, depose: 5000 };
+    expect(actionsDetection('A_BORD', 3000, 40, null, SEUILS, avant).deposer).toBe(false);
+    expect(
+      actionsDetection('A_BORD', 3000, 40, null, SEUILS, { ...avant, taxi: 4900 }).deposer,
+    ).toBe(true);
+  });
+
+  it('ne commence pas l’attente avant d’être arrivé au point le long de la ligne', () => {
+    const avant = { taxi: 600, pec: 1000, depose: 5000 };
+    const a = actionsDetection('EN_APPROCHE', 40, 4000, null, SEUILS, avant);
+    expect(a.debuterAttente).toBe(false);
+    expect(
+      actionsDetection('EN_APPROCHE', 40, 4000, null, SEUILS, { ...avant, taxi: 900 })
+        .debuterAttente,
+    ).toBe(true);
+  });
+
+  it('l’approche reste sur la seule distance', () => {
+    const avant = { taxi: 0, pec: 1000, depose: 5000 };
+    expect(actionsDetection('ACCEPTEE', 400, 4000, null, SEUILS, avant).approcher).toBe(true);
+  });
+});
+
+describe('fenetreTaxi (5B-bis, D1 a)', () => {
+  const prec = { ligneId: 'l', abscisse: 1000, vitesse: 36, horodatage: 0 };
+
+  it('fenêtre autour de la dernière abscisse et abscisse attendue', () => {
+    expect(fenetreTaxi(prec, 'l', 5000, SEUILS)).toEqual({ min: 900, max: 1300, attendue: 1050 });
+    expect(fenetreTaxi(prec, 'l', 20000, SEUILS)).toEqual({ min: 900, max: 1600, attendue: 1200 });
+  });
+
+  it('tracé entier sans position précédente, sur une autre ligne ou après 60 s', () => {
+    const entier = { min: null, max: null, attendue: null };
+    expect(fenetreTaxi(null, 'l', 5000, SEUILS)).toEqual(entier);
+    expect(fenetreTaxi(prec, 'autre', 5000, SEUILS)).toEqual(entier);
+    expect(fenetreTaxi(prec, 'l', 60000, SEUILS)).not.toEqual(entier);
+    expect(fenetreTaxi(prec, 'l', 60001, SEUILS)).toEqual(entier);
   });
 });
 

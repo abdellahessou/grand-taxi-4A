@@ -24,7 +24,8 @@
     "charge:preparer": "tsx --env-file-if-exists=../.env scripts/preparer-charge.ts",
     "charge:k6": "docker run --rm -v ./charge:/scripts --add-host=host.docker.internal:host-gateway grafana/k6:2.4.0 run /scripts/reservation.js",
     "simulateur": "tsx --env-file-if-exists=../.env simulateur/index.ts",
-    "mesure:temps-reel": "tsx --env-file-if-exists=../.env simulateur/mesure-temps-reel.ts"
+    "mesure:temps-reel": "tsx --env-file-if-exists=../.env simulateur/mesure-temps-reel.ts",
+    "mesure:projection": "tsx --env-file-if-exists=../.env scripts/mesurer-projection.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",

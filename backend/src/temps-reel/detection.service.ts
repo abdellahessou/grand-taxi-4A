@@ -30,9 +30,15 @@ export class DetectionService {
    * - ACCEPTEE → EN_APPROCHE (EF-40, séquence 08) ;
    * - le début de l'attente (RM-07), qui ouvre le délai avant « client absent » ;
    * - A_BORD → TERMINEE par le système (RM-06 / EF-42).
+   * L'attente et la dépose vérifient aussi l'abscisse du taxi (5B-bis, regles.ts).
    * Les transitions passent par ReservationsService : même verrou, même table d'états que REST.
    */
-  async surPosition(serviceId: string, p: Position, seuils: Seuils): Promise<void> {
+  async surPosition(
+    serviceId: string,
+    p: Position,
+    abscisseTaxi: number,
+    seuils: Seuils,
+  ): Promise<void> {
     const r = await this.db.query<{
       id: string;
       etat: EtatSuivi;
@@ -43,12 +49,14 @@ export class DetectionService {
       dist_pec: number;
       dist_dep: number;
       tolerance_depose_m: number | null;
+      abscisse_pec_m: number;
+      abscisse_depose_m: number;
     }>(
       `SELECT r.id, r.etat, r.client_id, ch.utilisateur_id AS chauffeur_uid,
               ST_X(r.point_prise_en_charge) AS lon_pec, ST_Y(r.point_prise_en_charge) AS lat_pec,
               ST_Distance(r.point_prise_en_charge::geography, pos::geography) AS dist_pec,
               ST_Distance(r.point_depose::geography, pos::geography) AS dist_dep,
-              r.tolerance_depose_m
+              r.tolerance_depose_m, r.abscisse_pec_m, r.abscisse_depose_m
          FROM reservation r
          JOIN service_taxi s ON s.id = r.service_id
          JOIN chauffeur ch ON ch.id = s.chauffeur_id,
@@ -66,7 +74,11 @@ export class DetectionService {
       const s = resa.tolerance_depose_m
         ? { ...seuils, depose_distance_m: resa.tolerance_depose_m }
         : seuils;
-      const a = actionsDetection(resa.etat, resa.dist_pec, resa.dist_dep, etaS, s);
+      const a = actionsDetection(resa.etat, resa.dist_pec, resa.dist_dep, etaS, s, {
+        taxi: abscisseTaxi,
+        pec: resa.abscisse_pec_m,
+        depose: resa.abscisse_depose_m,
+      });
       if (a.approcher) await this.tenter(() => this.reservations.passerEnApproche(resa.id));
       if (a.debuterAttente) {
         await this.debuterAttente(resa.id, resa.client_id, resa.chauffeur_uid, seuils);
