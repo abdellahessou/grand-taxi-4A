@@ -15,7 +15,14 @@ import type { Bbox } from '../lignes/geojson';
 import { ParametresService } from '../parametres/parametres.service';
 import { REDIS } from '../redis/redis.module';
 import { DetectionService } from './detection.service';
-import { aQuitteLaStation, raisonIgnorer, validerPosition } from './regles';
+import {
+  aQuitteLaStation,
+  fenetreTaxi,
+  FenetreTaxi,
+  raisonIgnorer,
+  SORTIE_FENETRE_M,
+  validerPosition,
+} from './regles';
 
 /** Accusé de réception renvoyé à l'app chauffeur pour chaque message « position ». */
 export type AccusePosition =
@@ -56,27 +63,26 @@ export class PositionsService {
       ligne_id: string;
       a_la_station: boolean;
       libres: number;
-      abscisse: number;
     }>(
       `SELECT s.id, s.ligne_id, s.a_la_station,
-              s.capacite - s.places_occupees - s.places_reservees AS libres,
-              round(ST_LineLocatePoint(l.trace, ST_SetSRID(ST_MakePoint($2, $3), 4326))
-                    * l.longueur_m)::int AS abscisse
+              s.capacite - s.places_occupees - s.places_reservees AS libres
          FROM service_taxi s
          JOIN chauffeur ch ON ch.id = s.chauffeur_id
-         JOIN ligne l ON l.id = s.ligne_id
         WHERE ch.utilisateur_id = $1 AND s.fin IS NULL`,
-      [u.id, p.lon, p.lat],
+      [u.id],
     );
     if (s.rows.length === 0) return { ok: false, raison: 'Aucun service ouvert' };
     const service = s.rows[0];
 
     // D6d : une position plus vieille que la dernière (réseau qui rejoue un tampon) ou arrivée
     // moins d'une seconde après la précédente est ignorée, sans erreur pour l'app.
-    const [horodatage, lastSeen] = await this.redis.hmget(
+    const [horodatage, lastSeen, abscisse, vitesse, ligneId] = await this.redis.hmget(
       cleTaxi(service.id),
       'horodatage',
       'last_seen',
+      'abscisse',
+      'vitesse',
+      'ligne_id',
     );
     const precedente =
       horodatage !== null && lastSeen !== null
@@ -85,6 +91,36 @@ export class PositionsService {
     const ignorer = raisonIgnorer(p, precedente, maintenant);
     if (ignorer) return { ok: true, ignoree: true, raison: ignorer };
 
+    // 5B-bis : abscisse sur la ligne, dans une fenêtre autour de la position précédente
+    // (D1 a), pour qu'une avenue empruntée deux fois ne fasse pas sauter le taxi de 300 m.
+    const seuils = await this.parametres.seuils();
+    const fenetre = fenetreTaxi(
+      precedente && abscisse !== null && ligneId !== null
+        ? {
+            ligneId,
+            abscisse: Number(abscisse),
+            vitesse: Number(vitesse ?? 0),
+            horodatage: precedente.horodatage,
+          }
+        : null,
+      service.ligne_id,
+      p.horodatage,
+      seuils,
+    );
+    const projeter = async (f: FenetreTaxi) =>
+      (
+        await this.db.query<{ abscisse: number; distance: number }>(
+          `SELECT round(abscisse_m)::int AS abscisse, distance_m AS distance
+             FROM projeter_sur_ligne($1, ST_SetSRID(ST_MakePoint($2, $3), 4326), $4, $5, $6)`,
+          [service.ligne_id, p.lon, p.lat, f.min, f.max, f.attendue],
+        )
+      ).rows[0];
+    let proj = await projeter(fenetre);
+    if (fenetre.min !== null && proj.distance > SORTIE_FENETRE_M) {
+      proj = await projeter({ min: null, max: null, attendue: fenetre.attendue });
+    }
+    const abscisseTaxi = proj.abscisse;
+
     const diffusee: PositionDiffusee = {
       serviceId: service.id,
       lat: p.lat,
@@ -92,7 +128,7 @@ export class PositionsService {
       vitesse: p.vitesse,
       horodatage: p.horodatage,
       recuLe: maintenant,
-      abscisse: service.abscisse,
+      abscisse: abscisseTaxi,
       etatPosition: 'ok',
     };
     // Une seule transaction Redis : le hash, l'index géographique, l'index de surveillance et
@@ -105,7 +141,7 @@ export class PositionsService {
         vitesse: p.vitesse,
         horodatage: p.horodatage,
         last_seen: maintenant,
-        abscisse: service.abscisse,
+        abscisse: abscisseTaxi,
         ligne_id: service.ligne_id,
         places_libres: service.libres,
         etat_position: 'ok',
@@ -120,9 +156,8 @@ export class PositionsService {
     // D7d / RM-11 (hypothèse de l'étude de terrain) : le taxi quitte la station de départ quand
     // il s'en éloigne de plus de station_rayon_m le long de la ligne. Il devient alors visible
     // dans la recherche. Le passage inverse n'a lieu qu'au démarrage et au changement de ligne.
-    const seuils = await this.parametres.seuils();
     let aLaStation = service.a_la_station;
-    if (aLaStation && aQuitteLaStation(service.abscisse, seuils)) {
+    if (aLaStation && aQuitteLaStation(abscisseTaxi, seuils)) {
       await this.db.query(
         'UPDATE service_taxi SET a_la_station = false WHERE id = $1 AND a_la_station',
         [service.id],
@@ -132,10 +167,10 @@ export class PositionsService {
 
     // D9d : une erreur de détection ne doit pas faire perdre la position, déjà enregistrée.
     try {
-      await this.detection.surPosition(service.id, p, seuils);
+      await this.detection.surPosition(service.id, p, abscisseTaxi, seuils);
     } catch (err) {
       this.logger.error(`Détection en échec pour ${service.id} : ${(err as Error).message}`);
     }
-    return { ok: true, abscisse: service.abscisse, aLaStation };
+    return { ok: true, abscisse: abscisseTaxi, aLaStation };
   }
 }
