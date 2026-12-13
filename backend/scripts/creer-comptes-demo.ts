@@ -5,9 +5,9 @@ import { normaliserTelephone } from '../src/commun/telephone';
 /*
  * 5A. Comptes de démonstration pour les apps Flutter :
  *   npm run creer:comptes-demo
- * - un CLIENT ;
+ * - deux CLIENT (le second sert au test de la dernière place disputée, 5B) ;
  * - un CHAUFFEUR déjà VALIDE, relié à un véhicule VALIDE dont l'agrément est VALIDE (Rabat).
- * Téléphones et mots de passe lus dans le .env (DEMO_CLIENT_*, DEMO_CHAUFFEUR_*).
+ * Téléphones et mots de passe lus dans le .env (DEMO_CLIENT_*, DEMO_CLIENT2_*, DEMO_CHAUFFEUR_*).
  * Relançable : chaque ligne est retrouvée par sa clé unique (téléphone, utilisateur, numéro
  * d'agrément, immatriculation) puis mise à jour, jamais dupliquée. Un nouveau mot de passe
  * dans le .env remplace l'ancien. Le script ne touche à aucun compte ADMIN ou SUPPORT.
@@ -29,11 +29,10 @@ export interface CompteDemo {
   motDePasse: string;
 }
 
-function lireCompte(
-  env: NodeJS.ProcessEnv,
-  role: 'CLIENT' | 'CHAUFFEUR',
-  defaut: string,
-): CompteDemo {
+/** Préfixe des variables du .env : DEMO_CLIENT_*, DEMO_CLIENT2_*, DEMO_CHAUFFEUR_*. */
+type CleDemo = 'CLIENT' | 'CLIENT2' | 'CHAUFFEUR';
+
+function lireCompte(env: NodeJS.ProcessEnv, role: CleDemo, defaut: string): CompteDemo {
   const brut = env[`DEMO_${role}_TELEPHONE`] ?? defaut;
   const telephone = normaliserTelephone(brut);
   if (!telephone) throw new Error(`DEMO_${role}_TELEPHONE invalide : ${brut}`);
@@ -50,17 +49,24 @@ function lireCompte(
   return { telephone, motDePasse };
 }
 
-/** Lit et contrôle les deux comptes ; erreur explicite plutôt qu'un compte à moitié créé. */
-export function lireComptesDemo(env: NodeJS.ProcessEnv): {
+export interface ComptesDemo {
   client: CompteDemo;
+  client2: CompteDemo;
   chauffeur: CompteDemo;
-} {
+}
+
+/** Lit et contrôle les trois comptes ; erreur explicite plutôt qu'un compte à moitié créé. */
+export function lireComptesDemo(env: NodeJS.ProcessEnv): ComptesDemo {
   const client = lireCompte(env, 'CLIENT', '0610000001');
+  const client2 = lireCompte(env, 'CLIENT2', '0610000003');
   const chauffeur = lireCompte(env, 'CHAUFFEUR', '0610000002');
-  if (client.telephone === chauffeur.telephone) {
-    throw new Error('DEMO_CLIENT_TELEPHONE et DEMO_CHAUFFEUR_TELEPHONE doivent être différents');
+  const telephones = new Set([client.telephone, client2.telephone, chauffeur.telephone]);
+  if (telephones.size !== 3) {
+    throw new Error(
+      'DEMO_CLIENT_TELEPHONE, DEMO_CLIENT2_TELEPHONE et DEMO_CHAUFFEUR_TELEPHONE doivent être différents',
+    );
   }
-  return { client, chauffeur };
+  return { client, client2, chauffeur };
 }
 
 /**
@@ -71,6 +77,7 @@ async function utilisateur(
   c: PoolClient,
   compte: CompteDemo,
   role: 'CLIENT' | 'CHAUFFEUR',
+  cle: CleDemo = role,
 ): Promise<{ id: string; cree: boolean }> {
   const existant = await c.query<{ role: string }>(
     'SELECT role FROM utilisateur WHERE telephone = $1',
@@ -79,7 +86,7 @@ async function utilisateur(
   if (existant.rows.length > 0 && existant.rows[0].role !== role) {
     throw new Error(
       `Le téléphone ${compte.telephone} appartient déjà à un compte ${existant.rows[0].role} : ` +
-        `choisir un autre DEMO_${role}_TELEPHONE`,
+        `choisir un autre DEMO_${cle}_TELEPHONE`,
     );
   }
   const hash = await hacherMotDePasse(compte.motDePasse);
@@ -95,14 +102,12 @@ async function utilisateur(
 
 export interface ResultatDemo {
   client: { telephone: string; cree: boolean };
+  client2: { telephone: string; cree: boolean };
   chauffeur: { telephone: string; cree: boolean };
 }
 
 /** Tout dans une transaction : en cas d'erreur, la base reste comme avant. */
-export async function creerComptesDemo(
-  pool: Pool,
-  comptes: { client: CompteDemo; chauffeur: CompteDemo },
-): Promise<ResultatDemo> {
+export async function creerComptesDemo(pool: Pool, comptes: ComptesDemo): Promise<ResultatDemo> {
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
@@ -115,6 +120,7 @@ export async function creerComptesDemo(
     }
 
     const client = await utilisateur(c, comptes.client, 'CLIENT');
+    const client2 = await utilisateur(c, comptes.client2, 'CLIENT', 'CLIENT2');
     const u = await utilisateur(c, comptes.chauffeur, 'CHAUFFEUR');
 
     const ch = await c.query<{ id: string }>(
@@ -163,6 +169,7 @@ export async function creerComptesDemo(
     await c.query('COMMIT');
     return {
       client: { telephone: comptes.client.telephone, cree: client.cree },
+      client2: { telephone: comptes.client2.telephone, cree: client2.cree },
       chauffeur: { telephone: comptes.chauffeur.telephone, cree: u.cree },
     };
   } catch (err) {
@@ -182,11 +189,15 @@ async function main(): Promise<void> {
     const r = await creerComptesDemo(pool, comptes);
     const etat = (cree: boolean) => (cree ? 'créé' : 'mis à jour');
     console.log(`CLIENT    ${r.client.telephone} : ${etat(r.client.cree)}`);
+    console.log(`CLIENT 2  ${r.client2.telephone} : ${etat(r.client2.cree)}`);
     console.log(
       `CHAUFFEUR ${r.chauffeur.telephone} : ${etat(r.chauffeur.cree)}, VALIDE, ` +
         `véhicule ${IMMATRICULATION_DEMO} et agrément ${AGREMENT_DEMO} VALIDES`,
     );
-    console.log('Mots de passe : DEMO_CLIENT_MOT_DE_PASSE et DEMO_CHAUFFEUR_MOT_DE_PASSE du .env');
+    console.log(
+      'Mots de passe : DEMO_CLIENT_MOT_DE_PASSE, DEMO_CLIENT2_MOT_DE_PASSE et ' +
+        'DEMO_CHAUFFEUR_MOT_DE_PASSE du .env',
+    );
   } finally {
     await pool.end();
   }

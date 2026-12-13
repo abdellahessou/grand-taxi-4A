@@ -13,8 +13,12 @@
   "mauvaiseApp": "Ce compte est un compte {role}. Utilisez l'app {app}.",
   "@mauvaiseApp": {
     "placeholders": {
-      "role": { "type": "String" },
-      "app": { "type": "String" }
+      "role": {
+        "type": "String"
+      },
+      "app": {
+        "type": "String"
+      }
     }
   },
   "appClient": "client",
@@ -26,10 +30,321 @@
   "lignesChargement": "Chargement des lignes…",
   "lignesErreur": "Impossible de charger les lignes : {detail}",
   "@lignesErreur": {
-    "placeholders": { "detail": { "type": "String" } }
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
   },
   "reessayer": "Réessayer",
   "legendeLignes": "Lignes",
   "attributionOsm": "OpenStreetMap contributors",
-  "sessionExpiree": "Votre session a expiré. Reconnectez-vous."
+  "sessionExpiree": "Votre session a expiré. Reconnectez-vous.",
+  "rechercheSurTitre": "Grand Taxi · Rabat",
+  "rechercheTitre": "Où allez-vous ?",
+  "champDepart": "Départ (position GPS)",
+  "champDestination": "Destination",
+  "destinationIndice": "Un arrêt, ou appui long sur la carte",
+  "departLocalisation": "Localisation en cours…",
+  "departPosition": "Position GPS",
+  "departPres": "Près de {arret}",
+  "@departPres": {
+    "placeholders": {
+      "arret": {
+        "type": "String"
+      }
+    }
+  },
+  "positionServiceCoupe": "La localisation est désactivée. Activez-la pour trouver les taxis proches.",
+  "positionPermissionRefusee": "L'app a besoin de votre position pendant la recherche.",
+  "positionPermissionDefinitive": "Position refusée : autorisez-la dans les réglages du téléphone.",
+  "positionDelai": "Position introuvable pour l'instant. Réessayez à l'extérieur.",
+  "pointSurLigne": "Point sur {ligne}",
+  "@pointSurLigne": {
+    "placeholders": {
+      "ligne": {
+        "type": "String"
+      }
+    }
+  },
+  "appuiTropLoin": "Aucune ligne ne passe près de ce point.",
+  "boutonVoirTaxis": "Voir les taxis sur mon trajet",
+  "boutonHistorique": "Historique",
+  "taxisTitre": "Taxis vers {destination}",
+  "@taxisTitre": {
+    "placeholders": {
+      "destination": {
+        "type": "String"
+      }
+    }
+  },
+  "taxisSousTitre": "Depuis {depart} · classés par temps d'attente",
+  "@taxisSousTitre": {
+    "placeholders": {
+      "depart": {
+        "type": "String"
+      }
+    }
+  },
+  "taxiNumero": "Taxi n° {numero}",
+  "@taxiNumero": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      }
+    }
+  },
+  "minutes": "min",
+  "noteChauffeur": "note {note}",
+  "@noteChauffeur": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "sansNote": "pas encore noté",
+  "places": "{n, plural, =1{1 place} other{{n} places}}",
+  "@places": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ligneCroisee": "Ligne croisée",
+  "nonAJour": "Position non à jour depuis {s} s",
+  "@nonAJour": {
+    "placeholders": {
+      "s": {
+        "type": "int"
+      }
+    }
+  },
+  "aucuneLigne": "Aucune ligne ne relie votre position à cette destination.",
+  "aucunTaxi": "Aucun taxi en route sur ce trajet pour l'instant.",
+  "actualiser": "Actualiser",
+  "tarifIndicatif": "Tarif indicatif : {tarif} DH par place, payé en espèces à bord.",
+  "@tarifIndicatif": {
+    "placeholders": {
+      "tarif": {
+        "type": "String"
+      }
+    }
+  },
+  "tarifNuit": "La nuit : {tarif} DH par place.",
+  "@tarifNuit": {
+    "placeholders": {
+      "tarif": {
+        "type": "String"
+      }
+    }
+  },
+  "taxisStation": "Les taxis encore à la station ne sont pas affichés.",
+  "placesTitre": "Réserver dans le taxi n° {numero}",
+  "@placesTitre": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      }
+    }
+  },
+  "placesLigne": "Ligne {ligne} · arrive dans {min} min",
+  "@placesLigne": {
+    "placeholders": {
+      "ligne": {
+        "type": "String"
+      },
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "placesPriseEnCharge": "Prise en charge : {lieu}",
+  "@placesPriseEnCharge": {
+    "placeholders": {
+      "lieu": {
+        "type": "String"
+      }
+    }
+  },
+  "placesDepose": "Dépose : {lieu}",
+  "@placesDepose": {
+    "placeholders": {
+      "lieu": {
+        "type": "String"
+      }
+    }
+  },
+  "placesNombre": "Nombre de places ({n} libres)",
+  "@placesNombre": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "placesToutOuRien": "Les {n} places sont réservées ensemble : le chauffeur accepte la demande entière ou la refuse.",
+  "@placesToutOuRien": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "placesInfo": "Votre demande bloque les places le temps que le chauffeur réponde. Paiement en espèces à bord.",
+  "boutonDemander": "{n, plural, =1{Demander 1 place} other{Demander {n} places}}",
+  "@boutonDemander": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "attenteTitre": "Demande envoyée",
+  "attenteTexte": "Le chauffeur du taxi n° {numero} a reçu votre demande de {n, plural, =1{1 place} other{{n} places}}. Elles sont bloquées pour vous pendant qu'il répond.",
+  "@attenteTexte": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "attenteExpiration": "Sans réponse, la demande expire et vous revenez à la liste des taxis.",
+  "attenteSecondes": "{s} s",
+  "@attenteSecondes": {
+    "placeholders": {
+      "s": {
+        "type": "int"
+      }
+    }
+  },
+  "boutonAnnulerDemande": "Annuler la demande",
+  "boutonAnnulerReservation": "Annuler la réservation",
+  "annulerConfirmer": "Annuler la réservation ?",
+  "annulerOui": "Oui, annuler",
+  "annulerNon": "Non",
+  "etatDemandee": "Demandée",
+  "etatAcceptee": "Acceptée",
+  "etatEnApproche": "En approche",
+  "etatABord": "À bord",
+  "etatTerminee": "Terminée",
+  "etatRefusee": "Refusée",
+  "etatAnnulee": "Annulée",
+  "etatExpiree": "Expirée",
+  "etatNonPresentee": "Client absent",
+  "suiviArriveDans": "Le taxi n° {numero} arrive dans ~{min} min",
+  "@suiviArriveDans": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      },
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "suiviArrive": "Le taxi n° {numero} arrive",
+  "@suiviArrive": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      }
+    }
+  },
+  "suiviAuPoint": "Le taxi n° {numero} est arrivé",
+  "@suiviAuPoint": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      }
+    }
+  },
+  "suiviABord": "À bord du taxi n° {numero}",
+  "@suiviABord": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      }
+    }
+  },
+  "suiviDetail": "{ligne} · {places} réservée(s)",
+  "@suiviDetail": {
+    "placeholders": {
+      "ligne": {
+        "type": "String"
+      },
+      "places": {
+        "type": "String"
+      }
+    }
+  },
+  "suiviConsigneApproche": "Restez près du point de prise en charge : le chauffeur ne peut pas attendre longtemps.",
+  "suiviConsigneABord": "Demandez au chauffeur de s'arrêter quand un point vous convient, puis appuyez sur « Je descends ici ».",
+  "suiviPositionIndisponible": "Position du taxi momentanément indisponible.",
+  "boutonDescendre": "Je descends ici",
+  "descenteEnregistree": "Arrêt demandé : la course se termine dès que le taxi s'arrête.",
+  "descenteRappelChauffeur": "Le chauffeur peut aussi confirmer la dépose de son côté.",
+  "finTitre": "Vous êtes arrivé",
+  "finDetail": "{places} · {ligne} · payé en espèces",
+  "@finDetail": {
+    "placeholders": {
+      "places": {
+        "type": "String"
+      },
+      "ligne": {
+        "type": "String"
+      }
+    }
+  },
+  "finNoter": "Notez le chauffeur",
+  "finEtoile": "{n} étoile(s) sur 5",
+  "@finEtoile": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "boutonEnvoyerNote": "Envoyer la note",
+  "finNoteEnvoyee": "Votre note : {n}/5. Merci.",
+  "@finNoteEnvoyee": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "boutonSignaler": "Signaler un problème avec ce chauffeur",
+  "signalerTitre": "Quel est le problème ?",
+  "signalementEnvoye": "Signalement envoyé au support.",
+  "motifConduiteDangereuse": "Conduite dangereuse",
+  "motifComportement": "Comportement",
+  "motifTarifNonRespecte": "Tarif non respecté",
+  "motifAbsentAuRendezVous": "Absent au rendez-vous",
+  "motifAutre": "Autre",
+  "boutonRetourAccueil": "Retour à l'accueil",
+  "finReservationRefusee": "Le chauffeur a refusé la demande. Choisissez un autre taxi.",
+  "finReservationExpiree": "Sans réponse, la demande a expiré. Choisissez un autre taxi.",
+  "finReservationAnnuleeClient": "Réservation annulée.",
+  "finReservationAnnuleeAutre": "Réservation annulée par le chauffeur ou le système.",
+  "finReservationNonPresentee": "Le chauffeur vous a marqué absent au point de prise en charge.",
+  "historiqueTitre": "Historique",
+  "historiqueVide": "Aucun trajet pour l'instant.",
+  "historiqueTransitions": "Étapes",
+  "boutonNoter": "Noter le chauffeur",
+  "acteurClient": "vous",
+  "acteurChauffeur": "chauffeur",
+  "acteurSysteme": "système",
+  "placesUnite": "{n, plural, =1{place} other{places}}",
+  "@placesUnite": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

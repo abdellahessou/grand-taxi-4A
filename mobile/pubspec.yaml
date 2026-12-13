@@ -27,6 +27,9 @@ dependencies:
   flutter_map: 8.4.0
   latlong2: 0.10.1
   flutter_secure_storage: 11.2.0
+  # 5B : position du client (ENF-12) et clé d'idempotence des réservations.
+  geolocator: 14.2.0
+  uuid: 4.7.0
   intl: any
 
 dev_dependencies:

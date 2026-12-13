@@ -13,6 +13,8 @@ Installation du poste : section « Environnement mobile » du README racine.
 | Carte | flutter_map 8 + tuiles OpenStreetMap publiques, attribution affichée |
 | Jetons | flutter_secure_storage (Keystore Android) |
 | Textes | français, `lib/l10n/app_fr.arb` (`flutter gen-l10n`) |
+| Position (5B) | geolocator 14.2.0, permission « pendant l'utilisation » seulement |
+| Idempotence (5B) | uuid 4.7.0 : une clé par demande de réservation |
 
 ## Lancer
 
@@ -24,6 +26,7 @@ Identifiants :
 | App | Téléphone | Mot de passe |
 | --- | --- | --- |
 | Client | `0610000001` | `DEMO_CLIENT_MOT_DE_PASSE` dans `.env` |
+| Client 2 (test de la dernière place) | `0610000003` | `DEMO_CLIENT2_MOT_DE_PASSE` dans `.env` |
 | Chauffeur (validé, véhicule `DEMO-0001-A`, agrément `AG-DEMO-0001`) | `0610000002` | `DEMO_CHAUFFEUR_MOT_DE_PASSE` dans `.env` |
 
 Émulateur (`flutter emulators --launch pixel`, puis attendre `flutter devices`) :
@@ -56,11 +59,70 @@ Ne pas prendre 5554 ou 5555 : l'émulateur Android les occupe.
 ## Ce qu'on doit voir
 
 1. Écran « Connexion » en français ; mauvais mot de passe : « Téléphone ou mot de passe incorrect ».
-2. Après connexion : la carte de Rabat, les 4 lignes en couleur avec leurs arrêts (appui long
-   sur un arrêt : son nom), la légende, « © OpenStreetMap contributors » en bas à droite.
-3. Voyant vert « Temps réel connecté » sous le titre.
+2. Après connexion (chauffeur) : la carte de Rabat, les 4 lignes en couleur avec leurs arrêts,
+   la légende, « © OpenStreetMap contributors » en bas à droite. Côté client : l'écran de
+   recherche (ci-dessous), avec la même carte.
+3. Voyant vert « Temps réel connecté » dans la barre du haut.
 4. Un compte CLIENT dans l'app chauffeur (ou l'inverse) est refusé avec un message clair.
 5. App fermée puis rouverte : pas de nouvelle connexion demandée.
+
+## App client (partie 5B)
+
+Six écrans, d'après les maquettes `docs/maquettes/Client_1` à `Client_6` :
+
+| Écran | Contenu |
+| --- | --- |
+| Recherche | Départ = position GPS, nommée d'après l'arrêt le plus proche (« Près de Rond-point Souissi »). Destination : un arrêt (suggestions à la frappe) ou n'importe quel point de la carte par appui long. |
+| Taxis | Candidats classés par l'API : attente en minutes, note, places libres. Un taxi dont la position date de plus de 20 s est grisé (« Position non à jour depuis N s ») et ne peut pas être choisi. Tarif de la ligne, et de nuit s'il existe (EF-13). |
+| Places | 1 à 6, dans la limite des places libres du taxi. Une demande refusée par l'API (409, place prise entre-temps) affiche le message et relit la liste. |
+| Attente | Compte à rebours jusqu'à l'expiration. À zéro, l'app attend l'événement EXPIREE du serveur, qui fait foi. « Annuler la demande ». |
+| Suivi | Taxi en direct sur la ligne, frise des 5 états, « arrive dans ~N min ». À bord : « Je descends ici ». |
+| Fin | Note de 1 à 5 étoiles, « Signaler un problème » (liste fermée de motifs). |
+
+L'historique (icône en haut à droite de la recherche) liste les 50 dernières réservations ;
+le détail montre les étapes et permet de noter une course qui ne l'a pas été.
+
+**Choix de la destination.** L'appui long est ramené sur un tracé : parmi les lignes qui
+passent à moins de `corridor_m` (300 m) du départ et où le point se trouve après le départ,
+la plus proche de l'appui ; sinon le tracé le plus proche, toutes lignes confondues ; au-delà
+de `corridor_m` de tout tracé, l'appui est refusé (« Aucune ligne ne passe près de ce
+point »). `corridor_m` vient de `GET /parametres/publics`. La destination n'est donc pas
+limitée aux arrêts : le chauffeur dépose où le client le demande (encadrant).
+
+**« Je descends ici » (A5, RM-17).** À bord, le client demande au chauffeur de s'arrêter puis
+appuie sur le bouton : l'API prend la dernière position du taxi, la projette sur le tracé
+après le point de prise en charge et en fait le nouveau point de dépose. La course passe à
+Terminée quand le taxi est à moins de la **tolérance** de ce point : `depose_distance_m`
+(100 m) plus la distance parcourue en 10 s à la dernière vitesse connue, gardée par
+réservation (`tolerance_depose_m`). Si la position du taxi date de plus de 20 s, l'API répond
+409 : l'app propose « Réessayer » et rappelle que le chauffeur peut confirmer la dépose avec
+son bouton DÉPOSÉ (EF-21, partie 5C), qui reste le repli.
+
+**Vie privée (ENF-12).** Le GPS est lu une fois à l'ouverture de la recherche, puis en
+continu seulement sur l'écran de suivi (réservation active) ; le flux s'arrête quand l'écran
+se ferme. Pas de localisation en arrière-plan (`ACCESS_FINE_LOCATION` et
+`ACCESS_COARSE_LOCATION`, pas `ACCESS_BACKGROUND_LOCATION`). L'API ne reçoit la position du
+client que dans la recherche et la réservation.
+
+**Coupures.** L'app relit `GET /reservations/courante` au démarrage et à chaque reconnexion
+du temps réel : une transition émise pendant une coupure n'est pas perdue, et l'app rouvre
+le bon écran. Une demande rejouée après une coupure réseau garde sa clé d'idempotence :
+l'API renvoie la même réservation au lieu d'en créer une deuxième.
+
+### Démo sur l'émulateur
+
+1. Pile Docker et simulateur de flotte démarrés (README racine), comptes de démo créés.
+2. Placer le GPS de l'émulateur près d'un arrêt (depuis la racine du dépôt) :
+
+   ```powershell
+   .\scripts\emulateur\position-client.ps1 souissi
+   ```
+
+   Autres points : `ibn-sina`, `avenue-de-france`, `station-agdal`, ou
+   `-Latitude 33.99 -Longitude -6.853`.
+3. Lancer l'app client (commande « Émulateur » plus haut), se connecter en `0610000001`.
+   Accepter la permission de localisation « Pendant l'utilisation de l'appli ».
+4. Destination « Hay Riad », puis « Voir les taxis sur mon trajet ».
 
 ## Test d'expiration du jeton (reconnexion du temps réel)
 
@@ -92,6 +154,8 @@ lib/
   reseau/     dio, intercepteur de jetons, gestionnaire (rafraîchissement unique), erreurs
   temps_reel/ client socket.io (reconnexion), voyant
   carte/      dépôt des lignes, carte OSM
+  client/     app client (5B) : écrans, réservation courante, géométrie locale, dépôt REST
+  position/   GPS du client (geolocator, ENF-12)
   modeles/    modèles JSON écrits à la main
   config/     saveur (client/chauffeur), thèmes, API_URL
 ```
@@ -106,7 +170,11 @@ flutter test
 Les tests n'ont besoin ni de réseau ni d'émulateur : l'API et le socket sont simulés
 (`test/support/doublures.dart`). Ils couvrent le rafraîchissement unique pour trois 401
 simultanés, la session perdue, la panne réseau, la reconnexion après `jeton:expire`, l'abandon
-après trois refus et le parcours connexion → carte → déconnexion. La CI (job `mobile`) lance
+après trois refus et le parcours connexion → carte → déconnexion. Pour l'app client (5B) :
+projection sur un tracé et choix de la destination, estimation de l'arrivée, compte à
+rebours sur l'heure du serveur, liste des taxis (grisé, « Ligne croisée »), 409 sur les
+places, clé d'idempotence rejouée, parcours complet jusqu'à la note, refus, expiration,
+annulation, relecture après reconnexion et historique (`test/client/`). La CI (job `mobile`) lance
 les mêmes commandes avec Flutter 3.50.3, plus un build web des deux points d'entrée.
 
 ## Tuiles OpenStreetMap

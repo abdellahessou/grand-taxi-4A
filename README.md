@@ -347,6 +347,32 @@ ajouts :
 - `CORS_ORIGINES` : origines exactes autorisées pour REST et socket.io. Vide par défaut, donc
   CORS désactivé ; en développement `http://localhost:5580` pour Flutter sur Chrome.
 
+## App client (partie 5B)
+
+Écrans et démo : [mobile/README.md](mobile/README.md#app-client-partie-5b). Côté API :
+
+| Route | Rôle | Réf. |
+|---|---|---|
+| `POST /reservations/:id/evaluation` `{ note: 1..5 }` (201, une note par course TERMINEE) | CLIENT | A1, EF-11 |
+| `POST /reservations/:id/signalement` `{ motif }` (201, une fois par course acceptée) | CLIENT | A2, EF-12 |
+| `PATCH /reservations/:id/point-depose` (« Je descends ici », À bord seulement) | CLIENT | A5, RM-17 |
+| `GET /parametres/publics` : `corridor_m`, `position_mouvement_s`, `position_arret_s` | tout utilisateur connecté | A6 |
+
+- Les réponses de réservation portent aussi `numeroTaxi`, `ligneNom`, `noteChauffeur` et
+  `noteDonnee` (A3).
+- La moyenne du chauffeur est recalculée par une seule fonction (`recalculerNoteMoyenne`,
+  `apres-course.service.ts`), sur les évaluations non masquées ; le support la réutilisera
+  quand il masquera une évaluation (5D).
+- Motifs de signalement : `CONDUITE_DANGEREUSE`, `COMPORTEMENT`, `TARIF_NON_RESPECTE`,
+  `ABSENT_AU_RENDEZ_VOUS`, `AUTRE`.
+- `point-depose` : nouveau point = dernière position du taxi projetée sur le tracé après la
+  prise en charge (`ST_LineSubstring`) ; 409 si cette position date de plus de
+  `position_non_a_jour_s` (20 s). La dépose automatique existante termine ensuite la course
+  avec une tolérance propre à la réservation (100 m + 10 s à la dernière vitesse, migration 011).
+- `/parametres/publics` renvoie une liste blanche de clés, jamais toute la table.
+- `creer:comptes-demo` crée aussi un deuxième client (`DEMO_CLIENT2_*`, `0610000003` par
+  défaut) pour le test de la dernière place disputée.
+
 ## Vérifications
 
 ```powershell
@@ -386,7 +412,9 @@ second service ouvert et une seconde réservation active. Ceux de l'API (`api-4b
 complet de la réservation, idempotence, expiration, compteur +1/−1 et concurrence.
 `temps-reel-4d.int-spec.ts` ouvre de vrais clients socket.io : positions, suivi par le client,
 approche, attente et client absent, dépose automatique, gardes, surveillance, recherche, deux
-instances de l'API, changement de ligne et notifications. Les données créées sont supprimées à la
+instances de l'API, changement de ligne et notifications. `app-client-5b.int-spec.ts` couvre la note
+et le recalcul de la moyenne, le signalement, « Je descends ici » (droits, état, position non à
+jour, point projeté, fin de course automatique) et la liste blanche de `/parametres/publics`. Les données créées sont supprimées à la
 fin, refresh tokens et clés Redis compris.
 
 `npm run test:concurrence` applique ENF-01 tel qu'il est écrit dans le cahier des charges : 100 essais

@@ -1,4 +1,4 @@
-import { Global, Injectable, Module } from '@nestjs/common';
+import { Controller, Get, Global, Injectable, Module } from '@nestjs/common';
 import { DatabaseService } from '../database/database.module';
 
 /** Seuils de la table parametre utilisés par le temps réel (migrations 004, 007 et 008). */
@@ -48,6 +48,35 @@ export class ParametresService {
   }
 }
 
+/**
+ * A6 (5B) : seuils dont les apps ont besoin. Liste blanche : seules ces clés sortent, jamais la
+ * table entière (délais d'expiration, seuils de détection et de surveillance restent internes).
+ * - corridor_m : l'app client refuse un appui long trop loin de toute ligne (D1 b) ;
+ * - position_mouvement_s, position_arret_s : cadence d'envoi de l'app chauffeur (ENF-04, 5C).
+ */
+export const CLES_PUBLIQUES = ['corridor_m', 'position_mouvement_s', 'position_arret_s'] as const;
+
+export type ParametresPublics = Record<(typeof CLES_PUBLIQUES)[number], number>;
+
+@Controller('parametres')
+export class ParametresController {
+  constructor(private readonly db: DatabaseService) {}
+
+  /** Tout utilisateur connecté (pas de @Public, pas de @Roles). */
+  @Get('publics')
+  async publics(): Promise<ParametresPublics> {
+    const r = await this.db.query<{ cle: string; valeur: string }>(
+      'SELECT cle, valeur FROM parametre WHERE cle = ANY($1)',
+      [CLES_PUBLIQUES],
+    );
+    return Object.fromEntries(r.rows.map((x) => [x.cle, Number(x.valeur)])) as ParametresPublics;
+  }
+}
+
 @Global()
-@Module({ providers: [ParametresService], exports: [ParametresService] })
+@Module({
+  controllers: [ParametresController],
+  providers: [ParametresService],
+  exports: [ParametresService],
+})
 export class ParametresModule {}
