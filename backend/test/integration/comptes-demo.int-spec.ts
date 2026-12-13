@@ -24,6 +24,7 @@ const tel = () => `06${String(randomInt(0, 1e8)).padStart(8, '0')}`;
 const international = (t: string) => `+212${t.slice(1)}`;
 const CLIENT = tel();
 const CHAUFFEUR = tel();
+const CLIENT2 = tel();
 const ADMIN = tel();
 
 let pool: Pool;
@@ -41,6 +42,8 @@ function lancer(env: Record<string, string>): string {
 const envDemo = (mdpClient: string, mdpChauffeur: string) => ({
   DEMO_CLIENT_TELEPHONE: CLIENT,
   DEMO_CLIENT_MOT_DE_PASSE: mdpClient,
+  DEMO_CLIENT2_TELEPHONE: CLIENT2,
+  DEMO_CLIENT2_MOT_DE_PASSE: `${mdpClient}-bis`,
   DEMO_CHAUFFEUR_TELEPHONE: CHAUFFEUR,
   DEMO_CHAUFFEUR_MOT_DE_PASSE: mdpChauffeur,
 });
@@ -75,7 +78,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const tels = [CLIENT, CHAUFFEUR, ADMIN].map(international);
+  const tels = [CLIENT, CLIENT2, CHAUFFEUR, ADMIN].map(international);
   const u = await pool.query<{ id: string }>(
     'SELECT id FROM utilisateur WHERE telephone = ANY($1)',
     [tels],
@@ -104,9 +107,10 @@ afterAll(async () => {
 });
 
 describe('npm run creer:comptes-demo (5A)', () => {
-  it('crée un CLIENT et un CHAUFFEUR validé, avec véhicule et agrément validés', async () => {
+  it('crée deux CLIENT et un CHAUFFEUR validé, avec véhicule et agrément validés', async () => {
     const sortie = lancer(envDemo('client-demo-1', 'chauffeur-demo-1'));
     expect(sortie).toMatch(/CLIENT .* créé/);
+    expect(sortie).toMatch(/CLIENT 2 .* créé/);
     expect(sortie).toMatch(/CHAUFFEUR .* créé, VALIDE/);
     expect(sortie).not.toMatch(/client-demo-1|chauffeur-demo-1/);
 
@@ -123,6 +127,9 @@ describe('npm run creer:comptes-demo (5A)', () => {
     const c = await connexion(CLIENT, 'client-demo-1');
     expect(c.status).toBe(200);
     expect(c.body.utilisateur.role).toBe('CLIENT');
+    const c2 = await connexion(CLIENT2, 'client-demo-1-bis');
+    expect(c2.status).toBe(200);
+    expect(c2.body.utilisateur.role).toBe('CLIENT');
     const ch = await connexion(CHAUFFEUR, 'chauffeur-demo-1');
     expect(ch.status).toBe(200);
     expect(ch.body.utilisateur.role).toBe('CHAUFFEUR');
@@ -133,10 +140,11 @@ describe('npm run creer:comptes-demo (5A)', () => {
     const sortie = lancer(envDemo('client-demo-2', 'chauffeur-demo-2'));
     expect(sortie).toMatch(/CLIENT .* mis à jour/);
 
-    const tels = [international(CLIENT), international(CHAUFFEUR)];
+    expect(sortie).toMatch(/CLIENT 2 .* mis à jour/);
+    const tels = [CLIENT, CLIENT2, CHAUFFEUR].map(international);
     expect(
       await compter('SELECT count(*) AS n FROM utilisateur WHERE telephone = ANY($1)', [tels]),
-    ).toBe(2);
+    ).toBe(3);
     expect(
       await compter(
         'SELECT count(*) AS n FROM chauffeur c JOIN utilisateur u ON u.id = c.utilisateur_id WHERE u.telephone = $1',

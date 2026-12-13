@@ -47,6 +47,12 @@ export interface Reservation {
   demandeeLe: string;
   expireLe: string;
   termineeLe: string | null;
+  /** A3 (5B) : de quoi afficher les écrans attente, suivi, fin et historique après un redémarrage. */
+  numeroTaxi: string;
+  ligneNom: string;
+  noteChauffeur: number | null;
+  /** Note donnée par le client (EF-11), null tant qu'il n'a pas noté. */
+  noteDonnee: number | null;
 }
 
 export interface TransitionHistorique {
@@ -75,7 +81,14 @@ const COLONNES = `r.id, r.service_id AS "serviceId", r.client_id AS "clientId",
   json_build_object('lon', ST_X(r.point_depose), 'lat', ST_Y(r.point_depose)) AS "depose",
   r.abscisse_pec_m AS "abscissePecM", r.abscisse_depose_m AS "abscisseDeposeM",
   r.trajet_croise AS "trajetCroise", r.demandee_le AS "demandeeLe", r.expire_le AS "expireLe",
-  r.terminee_le AS "termineeLe"`;
+  r.terminee_le AS "termineeLe",
+  (SELECT v.numero_taxi FROM service_taxi s JOIN vehicule v ON v.id = s.vehicule_id
+    WHERE s.id = r.service_id) AS "numeroTaxi",
+  (SELECT l.nom FROM service_taxi s JOIN ligne l ON l.id = s.ligne_id
+    WHERE s.id = r.service_id) AS "ligneNom",
+  (SELECT ch.note_moyenne::float FROM service_taxi s JOIN chauffeur ch ON ch.id = s.chauffeur_id
+    WHERE s.id = r.service_id) AS "noteChauffeur",
+  (SELECT e.note FROM evaluation e WHERE e.reservation_id = r.id) AS "noteDonnee"`;
 
 /** Route REST → événement de la machine à états, avec le rôle qui a le droit de le déclencher. */
 const ROLE_EVENEMENT: Partial<Record<Evenement, 'CLIENT' | 'CHAUFFEUR'>> = {
@@ -282,6 +295,62 @@ export class ReservationsService {
       [limite],
     );
     return r.rows.map((x) => x.id);
+  }
+
+  /**
+   * A5 / RM-17 « Je descends ici » : pendant À bord, le client demande l'arrêt. Le nouveau
+   * point de dépose est la dernière position du taxi, projetée sur la partie du tracé située
+   * après la prise en charge (ST_LineSubstring : un tracé qui repasse près de lui-même ne
+   * renvoie pas le point sur un passage antérieur). L'état ne change pas ici : la détection
+   * (D9d) passe la réservation à TERMINEE à la position suivante, avec une tolérance de
+   * depose_distance_m + 10 s à la dernière vitesse (la position a jusqu'à 5 s, 15 s à
+   * l'arrêt). Si le taxi s'arrête plus loin, le chauffeur confirme la dépose (EF-21).
+   */
+  async changerPointDepose(reservationId: string, clientId: string): Promise<Reservation> {
+    const seuils = await this.parametres.seuils();
+    return this.db.transaction(async (c) => {
+      const serviceId = await this.serviceDe(c, reservationId);
+      if (!serviceId) throw new NotFoundException('Réservation introuvable');
+      // Même ordre de verrous que les transitions : le service, puis la réservation.
+      await c.query('SELECT id FROM service_taxi WHERE id = $1 FOR UPDATE', [serviceId]);
+      const r = await c.query<{ etat: Etat; client_id: string }>(
+        'SELECT etat, client_id FROM reservation WHERE id = $1 FOR UPDATE',
+        [reservationId],
+      );
+      if (r.rows[0].client_id !== clientId) throw new NotFoundException('Réservation introuvable');
+      if (r.rows[0].etat !== 'A_BORD') {
+        throw new ConflictException('Vous pourrez choisir votre arrêt une fois à bord');
+      }
+      const taxi = await this.etatTaxi.lire(serviceId);
+      if (!taxi || Date.now() - taxi.lastSeen > seuils.position_non_a_jour_s * 1000) {
+        throw new ConflictException('Position du taxi non à jour, réessayez');
+      }
+      const toleranceM = Math.round(seuils.depose_distance_m + (taxi.vitesse / 3.6) * 10);
+      await c.query(
+        `WITH l AS (
+           SELECT s.ligne_id, ln.trace, ln.longueur_m, r.abscisse_pec_m
+             FROM reservation r
+             JOIN service_taxi s ON s.id = r.service_id
+             JOIN ligne ln ON ln.id = s.ligne_id
+            WHERE r.id = $1),
+         sous AS (
+           SELECT abscisse_pec_m, longueur_m,
+                  ST_LineSubstring(trace, abscisse_pec_m::float / longueur_m, 1) AS g
+             FROM l),
+         p AS (
+           SELECT abscisse_pec_m, longueur_m, g,
+                  ST_LineLocatePoint(g, ST_SetSRID(ST_MakePoint($2, $3), 4326)) AS f
+             FROM sous)
+         UPDATE reservation
+            SET point_depose = (SELECT ST_LineInterpolatePoint(g, f) FROM p),
+                abscisse_depose_m = (SELECT round(abscisse_pec_m + f * (longueur_m - abscisse_pec_m))::int
+                                       FROM p),
+                tolerance_depose_m = $4
+          WHERE id = $1`,
+        [reservationId, taxi.lon, taxi.lat, toleranceM],
+      );
+      return this.lire(c, reservationId);
+    });
   }
 
   async courante(clientId: string): Promise<Reservation> {

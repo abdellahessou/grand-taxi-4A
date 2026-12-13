@@ -1,0 +1,208 @@
+import 'package:latlong2/latlong.dart';
+
+import 'json.dart';
+
+/// États du diagramme 03 (etats.ts côté API).
+enum EtatReservation {
+  demandee('DEMANDEE'),
+  acceptee('ACCEPTEE'),
+  enApproche('EN_APPROCHE'),
+  aBord('A_BORD'),
+  terminee('TERMINEE'),
+  refusee('REFUSEE'),
+  annulee('ANNULEE'),
+  expiree('EXPIREE'),
+  nonPresentee('NON_PRESENTE');
+
+  const EtatReservation(this.api);
+
+  final String api;
+
+  static EtatReservation depuis(String valeur) => EtatReservation.values.firstWhere(
+    (e) => e.api == valeur,
+    orElse: () => throw FormatException('État de réservation inconnu : $valeur'),
+  );
+
+  /// La réservation engage encore des places (ETATS_ACTIFS côté API).
+  bool get active => this == demandee || this == acceptee || this == enApproche || this == aBord;
+
+  /// Le client peut encore annuler (RM-08 : jusqu'à À bord, exclu).
+  bool get annulable => this == demandee || this == acceptee || this == enApproche;
+
+  /// Le taxi est suivi sur la carte (ETATS_SUIVI côté API, plus À bord pour l'affichage).
+  bool get suivie => this == acceptee || this == enApproche || this == aBord;
+}
+
+class TransitionReservation {
+  const TransitionReservation({
+    required this.de,
+    required this.vers,
+    required this.acteur,
+    required this.horodatage,
+  });
+
+  factory TransitionReservation.fromJson(Json json) => TransitionReservation(
+    de: json['de'] == null ? null : EtatReservation.depuis(lireChamp<String>(json, 'de')),
+    vers: EtatReservation.depuis(lireChamp<String>(json, 'vers')),
+    acteur: lireChamp<String>(json, 'acteur'),
+    horodatage: DateTime.parse(lireChamp<String>(json, 'horodatage')),
+  );
+
+  final EtatReservation? de;
+  final EtatReservation vers;
+  final String acteur;
+  final DateTime horodatage;
+}
+
+/// Réservation telle que la renvoie l'API (Reservation dans reservations.service.ts, avec
+/// les champs A3).
+class Reservation {
+  const Reservation({
+    required this.id,
+    required this.serviceId,
+    required this.nbPlaces,
+    required this.etat,
+    required this.motifAnnulation,
+    required this.priseEnCharge,
+    required this.depose,
+    required this.abscissePecM,
+    required this.abscisseDeposeM,
+    required this.demandeeLe,
+    required this.expireLe,
+    required this.termineeLe,
+    required this.numeroTaxi,
+    required this.ligneNom,
+    required this.noteChauffeur,
+    required this.noteDonnee,
+    this.transitions = const [],
+  });
+
+  factory Reservation.fromJson(Json json) {
+    LatLng point(String cle) {
+      final p = lireObjet(json[cle], cle);
+      return LatLng(lireDouble(p, 'lat'), lireDouble(p, 'lon'));
+    }
+
+    final transitions = json['transitions'];
+    return Reservation(
+      id: lireChamp<String>(json, 'id'),
+      serviceId: lireChamp<String>(json, 'serviceId'),
+      nbPlaces: lireChamp<num>(json, 'nbPlaces').toInt(),
+      etat: EtatReservation.depuis(lireChamp<String>(json, 'etat')),
+      motifAnnulation: json['motifAnnulation'] as String?,
+      priseEnCharge: point('priseEnCharge'),
+      depose: point('depose'),
+      abscissePecM: lireChamp<num>(json, 'abscissePecM').round(),
+      abscisseDeposeM: lireChamp<num>(json, 'abscisseDeposeM').round(),
+      demandeeLe: DateTime.parse(lireChamp<String>(json, 'demandeeLe')),
+      expireLe: DateTime.parse(lireChamp<String>(json, 'expireLe')),
+      termineeLe: json['termineeLe'] == null
+          ? null
+          : DateTime.parse(lireChamp<String>(json, 'termineeLe')),
+      numeroTaxi: lireChamp<String>(json, 'numeroTaxi'),
+      ligneNom: lireChamp<String>(json, 'ligneNom'),
+      noteChauffeur: lireDoubleOuNul(json, 'noteChauffeur'),
+      noteDonnee: (json['noteDonnee'] as num?)?.toInt(),
+      transitions: transitions == null
+          ? const []
+          : lireListe(
+              transitions,
+              'transitions',
+            ).map((t) => TransitionReservation.fromJson(lireObjet(t))).toList(),
+    );
+  }
+
+  final String id;
+  final String serviceId;
+  final int nbPlaces;
+  final EtatReservation etat;
+
+  /// CLIENT, CHAUFFEUR ou SYSTEME quand l'état est ANNULEE.
+  final String? motifAnnulation;
+  final LatLng priseEnCharge;
+  final LatLng depose;
+  final int abscissePecM;
+  final int abscisseDeposeM;
+  final DateTime demandeeLe;
+  final DateTime expireLe;
+  final DateTime? termineeLe;
+  final String numeroTaxi;
+  final String ligneNom;
+  final double? noteChauffeur;
+  final int? noteDonnee;
+  final List<TransitionReservation> transitions;
+
+  /// D2 (a) : durée totale de la demande, calculée avec deux heures du serveur.
+  Duration get dureeDemande => expireLe.difference(demandeeLe);
+
+  Reservation copierAvec({int? noteDonnee}) => Reservation(
+    id: id,
+    serviceId: serviceId,
+    nbPlaces: nbPlaces,
+    etat: etat,
+    motifAnnulation: motifAnnulation,
+    priseEnCharge: priseEnCharge,
+    depose: depose,
+    abscissePecM: abscissePecM,
+    abscisseDeposeM: abscisseDeposeM,
+    demandeeLe: demandeeLe,
+    expireLe: expireLe,
+    termineeLe: termineeLe,
+    numeroTaxi: numeroTaxi,
+    ligneNom: ligneNom,
+    noteChauffeur: noteChauffeur,
+    noteDonnee: noteDonnee ?? this.noteDonnee,
+    transitions: transitions,
+  );
+}
+
+/// « taxi:position » (PositionDiffusee côté API).
+class PositionTaxi {
+  const PositionTaxi({
+    required this.serviceId,
+    required this.position,
+    required this.vitesseKmh,
+    required this.abscisseM,
+    required this.recuLe,
+  });
+
+  factory PositionTaxi.fromJson(Json json) => PositionTaxi(
+    serviceId: lireChamp<String>(json, 'serviceId'),
+    position: LatLng(lireDouble(json, 'lat'), lireDouble(json, 'lon')),
+    vitesseKmh: lireDouble(json, 'vitesse'),
+    abscisseM: lireChamp<num>(json, 'abscisse').round(),
+    recuLe: DateTime.fromMillisecondsSinceEpoch(lireChamp<num>(json, 'recuLe').toInt()),
+  );
+
+  final String serviceId;
+  final LatLng position;
+  final double vitesseKmh;
+  final int abscisseM;
+  final DateTime recuLe;
+}
+
+/// A6 : GET /parametres/publics.
+class ParametresPublics {
+  const ParametresPublics({
+    required this.corridorM,
+    required this.positionMouvementS,
+    required this.positionArretS,
+  });
+
+  factory ParametresPublics.fromJson(Json json) => ParametresPublics(
+    corridorM: lireChamp<num>(json, 'corridor_m').toDouble(),
+    positionMouvementS: lireChamp<num>(json, 'position_mouvement_s').toInt(),
+    positionArretS: lireChamp<num>(json, 'position_arret_s').toInt(),
+  );
+
+  /// Valeurs de la migration 007 (et 010), si A6 est injoignable.
+  static const parDefaut = ParametresPublics(
+    corridorM: 300,
+    positionMouvementS: 5,
+    positionArretS: 15,
+  );
+
+  final double corridorM;
+  final int positionMouvementS;
+  final int positionArretS;
+}

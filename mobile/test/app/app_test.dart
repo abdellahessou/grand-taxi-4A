@@ -7,6 +7,7 @@ import 'package:grand_taxi/auth/stockage_jetons.dart';
 import 'package:grand_taxi/config/saveur.dart';
 import 'package:grand_taxi/config/themes.dart';
 import 'package:grand_taxi/modeles/utilisateur.dart';
+import 'package:grand_taxi/position/service_position.dart';
 import 'package:grand_taxi/reseau/client_api.dart';
 import 'package:grand_taxi/reseau/gestionnaire_jetons.dart';
 import 'package:grand_taxi/temps_reel/temps_reel_providers.dart';
@@ -29,6 +30,9 @@ void main() {
     '/auth/deconnexion' => const ReponseSimulee(204),
     '/lignes' => const ReponseSimulee(200, [detailApi]),
     '/lignes/l-1' => const ReponseSimulee(200, detailApi),
+    '/reservations/courante' => const ReponseSimulee(404, {
+      'message': 'Aucune réservation en cours',
+    }),
     _ => const ReponseSimulee(404),
   };
 
@@ -51,6 +55,7 @@ void main() {
         dioProvider.overrideWithValue(creerDio('http://api.test', jetons)..httpClientAdapter = api),
         fabriquePriseSocketProvider.overrideWithValue(fabrique.call),
         tuilesActiveesProvider.overrideWithValue(false),
+        servicePositionProvider.overrideWithValue(PositionSimulee()),
       ],
       retry: (_, _) => null,
     );
@@ -89,7 +94,8 @@ void main() {
     await demarrer(tester, Saveur.client);
     await seConnecter(tester, 'bon-mot-de-passe');
     await tester.pumpAndSettle();
-    expect(find.text('Grand Taxi · Client'), findsOneWidget);
+    // 5B : l'app client s'ouvre sur l'écran de recherche, avec la carte des lignes.
+    expect(find.text('Où allez-vous ?'), findsOneWidget);
     expect(find.text('Agdal → Hay Riad'), findsOneWidget);
     expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
     expect(find.text('Temps réel connecté'), findsOneWidget);
