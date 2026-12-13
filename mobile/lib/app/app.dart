@@ -6,16 +6,45 @@ import 'package:go_router/go_router.dart';
 
 import '../auth/page_connexion.dart';
 import '../auth/session.dart';
+import '../client/page_attente.dart';
+import '../client/page_fin.dart';
+import '../client/page_historique.dart';
+import '../client/page_places.dart';
+import '../client/page_recherche.dart';
+import '../client/page_suivi.dart';
+import '../client/page_taxis.dart';
+import '../client/parcours_recherche.dart';
+import '../client/reservation_courante.dart';
+import '../config/saveur.dart';
 import '../config/themes.dart';
 import '../l10n/app_localizations.dart';
+import '../modeles/reservation.dart';
 import 'dependances.dart';
 import 'page_accueil.dart';
+import '../client/widgets.dart';
+
+/// Écrans imposés par l'état de la réservation du client (5B). Hors réservation active, ces
+/// écrans ne sont pas accessibles.
+const _ecransReservation = {'/attente', '/suivi', '/fin'};
+
+String? _ecranImpose(EtatReservationCourante e) {
+  final r = e.reservation;
+  if (r == null) return null;
+  if (r.etat == EtatReservation.demandee) return '/attente';
+  if (r.etat.suivie) return '/suivi';
+  if (r.etat == EtatReservation.terminee) return '/fin';
+  return null;
+}
 
 /// Routes : /connexion tant qu'il n'y a pas de session, / ensuite. La redirection suit
 /// l'état de la session : une perte de session ramène à /connexion où que l'on soit.
+/// App client : la réservation courante choisit aussi l'écran (attente, suivi, fin), ce qui
+/// ramène au bon écran après un redémarrage de l'app ou une reconnexion.
 final routeurProvider = Provider<GoRouter>((ref) {
-  final rafraichir = ValueNotifier<EtatSession>(ref.read(sessionProvider));
+  final rafraichir = ValueNotifier<Object?>(ref.read(sessionProvider));
   ref.listen(sessionProvider, (_, s) => rafraichir.value = s);
+  final client = ref.watch(saveurProvider) == Saveur.client;
+  if (client) ref.listen(reservationCouranteProvider, (_, e) => rafraichir.value = e);
   final tuiles = ref.watch(tuilesActiveesProvider);
   final routeur = GoRouter(
     initialLocation: '/',
@@ -26,14 +55,43 @@ final routeurProvider = Provider<GoRouter>((ref) {
       return switch (session) {
         SessionChargement() => etat.matchedLocation == '/chargement' ? null : '/chargement',
         SessionDeconnectee() => versConnexion ? null : '/connexion',
+        SessionConnectee() when client => _redirectionClient(ref, etat.matchedLocation),
         SessionConnectee() => versConnexion || etat.matchedLocation == '/chargement' ? '/' : null,
       };
     },
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (_, _) => PageAccueil(tuiles: tuiles),
-      ),
+      if (client)
+        GoRoute(
+          path: '/',
+          builder: (_, _) => PageRecherche(tuiles: tuiles),
+          routes: [
+            GoRoute(path: 'taxis', builder: (_, _) => const PageTaxis()),
+            GoRoute(path: 'places', builder: (_, _) => const PagePlaces()),
+            GoRoute(
+              path: 'historique',
+              builder: (_, _) => const PageHistorique(),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  builder: (_, e) => PageDetailReservation(id: e.pathParameters['id']!),
+                ),
+              ],
+            ),
+          ],
+        )
+      else
+        GoRoute(
+          path: '/',
+          builder: (_, _) => PageAccueil(tuiles: tuiles),
+        ),
+      if (client) ...[
+        GoRoute(path: '/attente', builder: (_, _) => const PageAttente()),
+        GoRoute(
+          path: '/suivi',
+          builder: (_, _) => PageSuivi(tuiles: tuiles),
+        ),
+        GoRoute(path: '/fin', builder: (_, _) => const PageFin()),
+      ],
       GoRoute(path: '/connexion', builder: (_, _) => const PageConnexion()),
       GoRoute(
         path: '/chargement',
@@ -48,8 +106,37 @@ final routeurProvider = Provider<GoRouter>((ref) {
   return routeur;
 });
 
+String? _redirectionClient(Ref ref, String lieu) {
+  final e = ref.read(reservationCouranteProvider);
+  if (!e.chargee) return lieu == '/chargement' ? null : '/chargement';
+  final impose = _ecranImpose(e);
+  if (impose != null) return lieu == impose ? null : impose;
+  if (_ecransReservation.contains(lieu) || lieu == '/connexion' || lieu == '/chargement') {
+    // Refusée ou expirée : retour à la liste des taxis, actualisée (EF-06).
+    final finale = e.finale?.etat;
+    final versListe =
+        (finale == EtatReservation.refusee || finale == EtatReservation.expiree) &&
+        ref.read(parcoursRechercheProvider).pretARechercher;
+    return versListe ? '/taxis' : '/';
+  }
+  return null;
+}
+
 /// Faux dans les tests de widgets : la carte ne télécharge pas de tuiles.
 final tuilesActiveesProvider = Provider<bool>((ref) => true);
+
+/// Messages hors écran (fin d'une réservation pendant qu'on était ailleurs).
+final messagerGlobal = GlobalKey<ScaffoldMessengerState>();
+
+/// EF-06 : message affiché une fois quand une réservation sort par Refusée, Annulée,
+/// Expirée ou client absent.
+String messageFinale(AppLocalizations t, Reservation r) => switch (r.etat) {
+  EtatReservation.refusee => t.finReservationRefusee,
+  EtatReservation.expiree => t.finReservationExpiree,
+  EtatReservation.nonPresentee => t.finReservationNonPresentee,
+  _ when r.motifAnnulation == 'CLIENT' => t.finReservationAnnuleeClient,
+  _ => t.finReservationAnnuleeAutre,
+};
 
 class GrandTaxiApp extends ConsumerWidget {
   const GrandTaxiApp({super.key});
@@ -57,7 +144,24 @@ class GrandTaxiApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final saveur = ref.watch(saveurProvider);
+    if (saveur == Saveur.client) {
+      ref.listen(reservationCouranteProvider, (avant, apres) {
+        final f = apres.finale;
+        if (f == null || f.id == avant?.finale?.id) return;
+        final contexte = messagerGlobal.currentContext;
+        if (contexte != null) {
+          messagerGlobal.currentState?.remplacer(
+            SnackBar(content: Text(messageFinale(AppLocalizations.of(contexte), f))),
+          );
+        }
+        // La liste des taxis a changé pendant l'attente : on la relit.
+        if (f.etat == EtatReservation.refusee || f.etat == EtatReservation.expiree) {
+          ref.read(parcoursRechercheProvider.notifier).rechercher();
+        }
+      });
+    }
     return MaterialApp.router(
+      scaffoldMessengerKey: messagerGlobal,
       onGenerateTitle: (context) => saveur.themeSombre
           ? AppLocalizations.of(context).titreChauffeur
           : AppLocalizations.of(context).titreClient,

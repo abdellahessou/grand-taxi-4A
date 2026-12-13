@@ -1,0 +1,164 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../carte/carte_lignes.dart';
+import '../config/themes.dart';
+import '../l10n/app_localizations.dart';
+import '../modeles/reservation.dart';
+import '../position/service_position.dart';
+import '../reseau/erreurs.dart';
+import 'geometrie.dart';
+import 'page_attente.dart';
+import 'reservation_courante.dart';
+import 'widgets.dart';
+
+/// Écran 5 (maquette Client_5_Suivi) : Acceptée, En approche, À bord.
+/// Le taxi est diffusé au client tant qu'il vient le chercher (salle de suivi, ACCEPTEE et
+/// EN_APPROCHE) ; à bord, la carte montre la position du client lui-même (ENF-12 : flux GPS
+/// coupé dès que l'écran se ferme).
+class PageSuivi extends ConsumerWidget {
+  const PageSuivi({super.key, this.tuiles = true});
+
+  final bool tuiles;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final e = ref.watch(reservationCouranteProvider);
+    final r = e.reservation;
+    if (r == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final client = ref.watch(positionClientProvider).value;
+    final taxi = r.etat == EtatReservation.aBord ? null : e.taxi;
+
+    return Scaffold(
+      body: Column(
+        children: [
+          Expanded(
+            child: CarteLignes(
+              tuiles: tuiles,
+              legende: false,
+              ligneSeule: r.ligneNom,
+              centre: r.priseEnCharge,
+              zoom: 14.5,
+              marqueurs: [
+                marqueurPoint(r.priseEnCharge, Couleurs.bleu, taille: 20),
+                marqueurDestination(r.depose),
+                if (client != null)
+                  marqueurPoint(
+                    client,
+                    Colors.white,
+                    taille: 16,
+                    key: const Key('marqueur-client'),
+                  ),
+                if (taxi != null) marqueurTaxi(taxi.position, r.numeroTaxi),
+              ],
+            ),
+          ),
+          _Panneau(etat: e),
+        ],
+      ),
+    );
+  }
+}
+
+class _Panneau extends ConsumerWidget {
+  const _Panneau({required this.etat});
+
+  final EtatReservationCourante etat;
+
+  String _titre(AppLocalizations t, Reservation r) {
+    if (r.etat == EtatReservation.aBord) return t.suiviABord(r.numeroTaxi);
+    if (etat.taxiAuPoint) return t.suiviAuPoint(r.numeroTaxi);
+    final taxi = etat.taxi;
+    if (taxi == null) return t.suiviArrive(r.numeroTaxi);
+    final d = estimerArrivee(
+      abscisseTaxiM: taxi.abscisseM,
+      abscissePecM: r.abscissePecM,
+      vitesseKmh: taxi.vitesseKmh,
+    );
+    if (d == null) return t.suiviAuPoint(r.numeroTaxi);
+    return t.suiviArriveDans(r.numeroTaxi, (d.inSeconds / 60).ceil().clamp(1, 999));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = AppLocalizations.of(context);
+    final r = etat.reservation!;
+    final aBord = r.etat == EtatReservation.aBord;
+    return Material(
+      elevation: 8,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _titre(t, r),
+                key: const Key('titre-suivi'),
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              Text(t.suiviDetail(r.ligneNom, t.places(r.nbPlaces))),
+              const SizedBox(height: 12),
+              FriseEtats(r.etat),
+              const SizedBox(height: 12),
+              if (etat.positionTaxiIndisponible && !aBord)
+                Text(
+                  t.suiviPositionIndisponible,
+                  style: const TextStyle(color: Couleurs.voyantAttente),
+                ),
+              Text(
+                aBord ? t.suiviConsigneABord : t.suiviConsigneApproche,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              if (aBord)
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    key: const Key('bouton-descendre'),
+                    onPressed: () => descendreIci(context, ref),
+                    child: Text(t.boutonDescendre),
+                  ),
+                )
+              else if (r.etat.annulable)
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    key: const Key('bouton-annuler'),
+                    onPressed: () => annulerAvecConfirmation(context, ref),
+                    child: Text(t.boutonAnnulerReservation),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A5 / RM-17. Le chauffeur s'arrête à la demande du client ; ce bouton déplace le point de
+/// dépose sur la position du taxi et la détection termine la course. En cas d'échec
+/// (409 position du taxi non à jour, réseau), on propose « Réessayer » et on rappelle le
+/// repli : le chauffeur peut confirmer la dépose avec son bouton DÉPOSÉ (EF-21, 5C).
+Future<void> descendreIci(BuildContext context, WidgetRef ref) async {
+  final t = AppLocalizations.of(context);
+  final messager = ScaffoldMessenger.of(context);
+  try {
+    await ref.read(reservationCouranteProvider.notifier).descendreIci();
+    messager.remplacer(SnackBar(content: Text(t.descenteEnregistree)));
+  } catch (e) {
+    if (!context.mounted) return;
+    messager.remplacer(
+      SnackBar(
+        key: const Key('erreur-descente'),
+        duration: const Duration(seconds: 10),
+        content: Text('${ErreurApi.depuis(e).message}\n${t.descenteRappelChauffeur}'),
+        action: SnackBarAction(label: t.reessayer, onPressed: () => descendreIci(context, ref)),
+      ),
+    );
+  }
+}

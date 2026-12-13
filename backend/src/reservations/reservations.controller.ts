@@ -1,13 +1,60 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Res,
+} from '@nestjs/common';
 import { Roles, UtilisateurCourant } from '../auth/decorateurs';
 import type { UtilisateurConnecte } from '../auth/types';
+import { ApresCourseService } from './apres-course.service';
+import { EvaluationDto, SignalementDto } from './dto/apres-course.dto';
 import { CreerReservationDto } from './dto/reservation.dto';
 import { Evenement } from './etats';
 import { ReservationsService } from './reservations.service';
 
 @Controller()
 export class ReservationsController {
-  constructor(private readonly reservations: ReservationsService) {}
+  constructor(
+    private readonly reservations: ReservationsService,
+    private readonly apresCourse: ApresCourseService,
+  ) {}
+
+  /** A1 / EF-11 : note du chauffeur, une fois, après une course TERMINEE. */
+  @Post('reservations/:id/evaluation')
+  @Roles('CLIENT')
+  evaluer(
+    @UtilisateurCourant() u: UtilisateurConnecte,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: EvaluationDto,
+  ) {
+    return this.apresCourse.evaluer(id, u.id, dto.note);
+  }
+
+  /** A2 / EF-12 : signalement du chauffeur, une fois par réservation acceptée. */
+  @Post('reservations/:id/signalement')
+  @Roles('CLIENT')
+  signaler(
+    @UtilisateurCourant() u: UtilisateurConnecte,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SignalementDto,
+  ) {
+    return this.apresCourse.signaler(id, u.id, dto.motif);
+  }
+
+  /** A5 / RM-17 : « Je descends ici », pendant À bord. */
+  @Patch('reservations/:id/point-depose')
+  @Roles('CLIENT')
+  changerPointDepose(
+    @UtilisateurCourant() u: UtilisateurConnecte,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.reservations.changerPointDepose(id, u.id);
+  }
 
   /** EF-05. 201 à la création ; 200 si la même clé d'idempotence est rejouée (D5c). */
   @Post('reservations')

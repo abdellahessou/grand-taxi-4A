@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- API REST, socket.io et tuiles OpenStreetMap (aussi en release, pas seulement en debug). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- ENF-12 : position « pendant l'utilisation » seulement, jamais en arrière-plan
+         (pas d'ACCESS_BACKGROUND_LOCATION). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application
         android:label="${nomApp}"
         android:networkSecurityConfig="@xml/network_security_config"

@@ -3,14 +3,19 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:grand_taxi/position/service_position.dart';
 import 'package:grand_taxi/temps_reel/client_temps_reel.dart';
+import 'package:latlong2/latlong.dart';
 
 /// Réponse simulée de l'API.
 class ReponseSimulee {
-  const ReponseSimulee(this.statut, [this.corps]);
+  const ReponseSimulee(this.statut, [this.corps, this.entetes = const {}]);
 
   final int statut;
   final Object? corps;
+
+  /// En-têtes en plus du Content-Type (ex. Date, pour le compte à rebours).
+  final Map<String, String> entetes;
 }
 
 typedef Serveur = FutureOr<ReponseSimulee> Function(RequestOptions requete);
@@ -43,6 +48,7 @@ class ApiSimulee implements HttpClientAdapter {
       r.statut,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
+        for (final e in r.entetes.entries) e.key: [e.value],
       },
     );
   }
@@ -141,5 +147,31 @@ class FabriqueSimulee {
 Future<void> laisserPasser([int tours = 10]) async {
   for (var i = 0; i < tours; i++) {
     await Future<void>.delayed(Duration.zero);
+  }
+}
+
+/// GPS simulé : position fixe (ou erreur), flux piloté par le test.
+class PositionSimulee implements ServicePosition {
+  PositionSimulee([this.position = const LatLng(33.9716, -6.8498)]);
+
+  LatLng position;
+  PositionIndisponible? erreur;
+  int lectures = 0;
+  int abonnes = 0;
+  final _flux = StreamController<LatLng>.broadcast();
+
+  void bouger(LatLng p) => _flux.add(p);
+
+  @override
+  Future<LatLng> positionActuelle() async {
+    lectures++;
+    if (erreur != null) throw erreur!;
+    return position;
+  }
+
+  @override
+  Stream<LatLng> suivre() {
+    abonnes++;
+    return _flux.stream;
   }
 }
