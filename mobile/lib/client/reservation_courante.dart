@@ -1,0 +1,243 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../app/dependances.dart';
+import '../auth/session.dart';
+import '../config/saveur.dart';
+import '../modeles/candidat.dart';
+import '../modeles/json.dart';
+import '../modeles/reservation.dart';
+import '../temps_reel/client_temps_reel.dart';
+import '../temps_reel/temps_reel_providers.dart';
+import 'client_depot.dart';
+
+/// État de la réservation du client, source de vérité de tous les écrans après la recherche.
+@immutable
+class EtatReservationCourante {
+  const EtatReservationCourante({
+    this.reservation,
+    this.echeance,
+    this.taxi,
+    this.taxiAuPoint = false,
+    this.positionTaxiIndisponible = false,
+    this.finale,
+    this.chargee = false,
+  });
+
+  /// Réservation active (DEMANDEE à A_BORD), ou TERMINEE tant que l'écran de fin est ouvert.
+  final Reservation? reservation;
+
+  /// D2 : fin du compte à rebours d'une demande, en heure locale du téléphone.
+  final DateTime? echeance;
+  final PositionTaxi? taxi;
+
+  /// « taxi:au-point » reçu : le taxi est à moins de 100 m du point (séquence 08).
+  final bool taxiAuPoint;
+
+  /// « taxi:non-a-jour » ou « taxi:position-indisponible » reçu depuis la dernière position.
+  final bool positionTaxiIndisponible;
+
+  /// Dernière réservation sortie par Refusée, Annulée, Expirée ou client absent : l'app
+  /// affiche son message une fois (EF-06) et choisit l'écran de retour.
+  final Reservation? finale;
+
+  /// Vrai après la première lecture de GET /reservations/courante.
+  final bool chargee;
+}
+
+/// Une réservation à la fois (index reservation_une_active_par_client côté API).
+/// Alimentée par les réponses REST et par les événements socket ; relit
+/// GET /reservations/courante au démarrage et après chaque reconnexion du temps réel, pour
+/// rattraper les événements perdus pendant une coupure (perte de réseau, app en veille).
+class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
+  ClientDepot get _depot => ref.read(clientDepotProvider);
+
+  /// Horloge du compte à rebours, remplacée dans les tests.
+  static DateTime Function() maintenant = DateTime.now;
+
+  @override
+  EtatReservationCourante build() {
+    final client = ref.watch(saveurProvider) == Saveur.client;
+    final connecte = ref.watch(sessionProvider.select((s) => s is SessionConnectee));
+    if (!client || !connecte) return const EtatReservationCourante(chargee: true);
+
+    final tempsReel = ref.watch(tempsReelProvider);
+    if (tempsReel != null) _ecouter(tempsReel);
+    Future.microtask(recharger);
+    return const EtatReservationCourante();
+  }
+
+  void _ecouter(ClientTempsReel tempsReel) {
+    final abonnements = <StreamSubscription<Object?>>[
+      tempsReel.evenement('reservation').listen((d) => _surEvenement(d, _surReservation)),
+      tempsReel.evenement('taxi:position').listen((d) => _surEvenement(d, _surPosition)),
+      tempsReel.evenement('taxi:au-point').listen((d) => _surEvenement(d, _surAuPoint)),
+      tempsReel.evenement('taxi:non-a-jour').listen((d) => _surEvenement(d, _surIndisponible)),
+      tempsReel
+          .evenement('taxi:position-indisponible')
+          .listen((d) => _surEvenement(d, _surIndisponible)),
+    ];
+    var etatPrecedent = tempsReel.etat.value;
+    void surEtat() {
+      final e = tempsReel.etat.value;
+      // Reconnexion : des transitions ont pu être émises pendant la coupure.
+      if (e == EtatTempsReel.connecte && etatPrecedent != EtatTempsReel.connecte) {
+        unawaited(recharger());
+      }
+      etatPrecedent = e;
+    }
+
+    tempsReel.etat.addListener(surEtat);
+    ref.onDispose(() {
+      for (final a in abonnements) {
+        a.cancel();
+      }
+      tempsReel.etat.removeListener(surEtat);
+    });
+  }
+
+  void _surEvenement(Object? donnees, void Function(Json) traiter) {
+    if (!ref.mounted) return;
+    try {
+      traiter(lireObjet(donnees, 'événement'));
+    } on FormatException catch (e) {
+      debugPrint('[réservation] événement ignoré : $e');
+    }
+  }
+
+  void _surReservation(Json json) {
+    final r = Reservation.fromJson(json);
+    final actuelle = state.reservation;
+    // Une réservation d'un autre écran (autre appareil) n'écrase pas celle affichée.
+    if (actuelle != null && actuelle.id != r.id) return;
+    appliquer(r);
+  }
+
+  void _surPosition(Json json) {
+    final p = PositionTaxi.fromJson(json);
+    if (p.serviceId != state.reservation?.serviceId) return;
+    state = _copie(taxi: p, positionTaxiIndisponible: false);
+  }
+
+  void _surAuPoint(Json json) {
+    if (json['reservationId'] != state.reservation?.id) return;
+    state = _copie(taxiAuPoint: true);
+  }
+
+  void _surIndisponible(Json json) {
+    if (json['serviceId'] != state.reservation?.serviceId) return;
+    state = _copie(positionTaxiIndisponible: true);
+  }
+
+  /// Relit la réservation active. Si celle qu'on suivait a disparu (terminée pendant une
+  /// coupure), son détail donne l'état final.
+  Future<void> recharger() async {
+    final avant = state.reservation;
+    try {
+      final r = await _depot.courante();
+      if (!ref.mounted) return;
+      if (r.valeur != null) {
+        appliquer(r.valeur!, heureServeur: r.heureServeur);
+      } else if (avant != null && avant.etat.active) {
+        appliquer(await _depot.detail(avant.id));
+      }
+    } catch (e) {
+      // Hors réseau : on garde l'état connu ; la prochaine reconnexion relira.
+      debugPrint('[réservation] relecture impossible : $e');
+    }
+    if (ref.mounted && !state.chargee) state = _copie(chargee: true);
+  }
+
+  /// Nouvelle version de la réservation (réponse REST ou événement).
+  void appliquer(Reservation r, {DateTime? heureServeur}) {
+    if (!ref.mounted) return;
+    if (r.etat.active || r.etat == EtatReservation.terminee) {
+      final memeResa = state.reservation?.id == r.id;
+      state = EtatReservationCourante(
+        reservation: r,
+        echeance: r.etat == EtatReservation.demandee
+            ? (memeResa && state.echeance != null ? state.echeance : _echeance(r, heureServeur))
+            : null,
+        taxi: memeResa ? state.taxi : null,
+        taxiAuPoint: memeResa && state.taxiAuPoint,
+        positionTaxiIndisponible: memeResa && state.positionTaxiIndisponible,
+        chargee: true,
+      );
+    } else {
+      state = EtatReservationCourante(finale: r, chargee: true);
+    }
+  }
+
+  /// D2 (a). Avec l'heure du serveur (en-tête Date) : reste = expireLe − heure du serveur,
+  /// insensible au décalage de l'horloge du téléphone. Sans elle (navigateur, où l'en-tête
+  /// n'est pas lisible) : la durée de la demande, lancée à la réception.
+  DateTime _echeance(Reservation r, DateTime? heureServeur) {
+    final reste = heureServeur != null ? r.expireLe.difference(heureServeur) : r.dureeDemande;
+    final borne = reste.isNegative
+        ? Duration.zero
+        : (reste > r.dureeDemande ? r.dureeDemande : reste);
+    return maintenant().add(borne);
+  }
+
+  EtatReservationCourante _copie({
+    PositionTaxi? taxi,
+    bool? taxiAuPoint,
+    bool? positionTaxiIndisponible,
+    bool? chargee,
+  }) => EtatReservationCourante(
+    reservation: state.reservation,
+    echeance: state.echeance,
+    taxi: taxi ?? state.taxi,
+    taxiAuPoint: taxiAuPoint ?? state.taxiAuPoint,
+    positionTaxiIndisponible: positionTaxiIndisponible ?? state.positionTaxiIndisponible,
+    finale: state.finale,
+    chargee: chargee ?? state.chargee,
+  );
+
+  /// EF-05. Erreurs (409 places prises, réseau…) remontées à l'écran en ErreurApi.
+  Future<void> reserver({
+    required Candidat candidat,
+    required int nbPlaces,
+    required LatLng priseEnCharge,
+    required LatLng depose,
+    required String cle,
+  }) async {
+    final r = await _depot.reserver(
+      serviceId: candidat.serviceId,
+      nbPlaces: nbPlaces,
+      priseEnCharge: priseEnCharge,
+      depose: depose,
+      cle: cle,
+    );
+    appliquer(r.valeur, heureServeur: r.heureServeur);
+  }
+
+  /// EF-08 / RM-08.
+  Future<void> annuler() async {
+    final r = state.reservation;
+    if (r == null) return;
+    appliquer(await _depot.annuler(r.id));
+  }
+
+  /// A5 / RM-17. L'état reste À bord : la détection termine la course.
+  Future<void> descendreIci() async {
+    final r = state.reservation;
+    if (r == null) return;
+    appliquer(await _depot.descendreIci(r.id));
+  }
+
+  /// Écran de fin quitté : la réservation TERMINEE n'est plus « courante ».
+  void terminer() {
+    if (state.reservation?.etat == EtatReservation.terminee) {
+      state = const EtatReservationCourante(chargee: true);
+    }
+  }
+}
+
+final reservationCouranteProvider =
+    NotifierProvider<ReservationCouranteNotifier, EtatReservationCourante>(
+      ReservationCouranteNotifier.new,
+    );

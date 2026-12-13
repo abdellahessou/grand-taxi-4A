@@ -146,6 +146,16 @@ export class Fixtures {
    */
   async nettoyer(redis: Redis): Promise<void> {
     const services = this.taxis.map((t) => t.serviceId);
+    // 5B : évaluations et signalements (A1, A2) référencent la réservation.
+    const filtre = `SELECT id FROM reservation WHERE service_id = ANY($1) OR client_id = ANY($2)`;
+    await this.pool.query(`DELETE FROM evaluation WHERE reservation_id IN (${filtre})`, [
+      services,
+      this.utilisateurs,
+    ]);
+    await this.pool.query(`DELETE FROM signalement WHERE reservation_id IN (${filtre})`, [
+      services,
+      this.utilisateurs,
+    ]);
     const res = await this.pool.query<{ id: string }>(
       `DELETE FROM reservation WHERE service_id = ANY($1) OR client_id = ANY($2) RETURNING id`,
       [services, this.utilisateurs],

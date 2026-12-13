@@ -42,11 +42,13 @@ export class DetectionService {
       lat_pec: number;
       dist_pec: number;
       dist_dep: number;
+      tolerance_depose_m: number | null;
     }>(
       `SELECT r.id, r.etat, r.client_id, ch.utilisateur_id AS chauffeur_uid,
               ST_X(r.point_prise_en_charge) AS lon_pec, ST_Y(r.point_prise_en_charge) AS lat_pec,
               ST_Distance(r.point_prise_en_charge::geography, pos::geography) AS dist_pec,
-              ST_Distance(r.point_depose::geography, pos::geography) AS dist_dep
+              ST_Distance(r.point_depose::geography, pos::geography) AS dist_dep,
+              r.tolerance_depose_m
          FROM reservation r
          JOIN service_taxi s ON s.id = r.service_id
          JOIN chauffeur ch ON ch.id = s.chauffeur_id,
@@ -60,7 +62,11 @@ export class DetectionService {
         const d = await this.osrm.durees([p], { lon: resa.lon_pec, lat: resa.lat_pec });
         etaS = d?.[0] ?? null;
       }
-      const a = actionsDetection(resa.etat, resa.dist_pec, resa.dist_dep, etaS, seuils);
+      // A5 / RM-17 : après « Je descends ici », tolérance propre à la réservation.
+      const s = resa.tolerance_depose_m
+        ? { ...seuils, depose_distance_m: resa.tolerance_depose_m }
+        : seuils;
+      const a = actionsDetection(resa.etat, resa.dist_pec, resa.dist_dep, etaS, s);
       if (a.approcher) await this.tenter(() => this.reservations.passerEnApproche(resa.id));
       if (a.debuterAttente) {
         await this.debuterAttente(resa.id, resa.client_id, resa.chauffeur_uid, seuils);

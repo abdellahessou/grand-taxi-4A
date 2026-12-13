@@ -10,6 +10,7 @@ class LigneResume {
     required this.sens,
     required this.longueurM,
     required this.tarifDh,
+    this.tarifNuitDh,
   });
 
   factory LigneResume.fromJson(Json json) => LigneResume(
@@ -18,6 +19,7 @@ class LigneResume {
     sens: lireChamp<String>(json, 'sens'),
     longueurM: lireChamp<num>(json, 'longueurM').round(),
     tarifDh: lireDouble(json, 'tarifDh'),
+    tarifNuitDh: lireDoubleOuNul(json, 'tarifNuitDh'),
   );
 
   final String id;
@@ -29,6 +31,9 @@ class LigneResume {
   final String sens;
   final int longueurM;
   final double tarifDh;
+
+  /// EF-13 : majoration de nuit, null si la ligne n'en a pas.
+  final double? tarifNuitDh;
 }
 
 class Arret {
