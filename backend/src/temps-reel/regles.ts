@@ -69,6 +69,61 @@ export function aQuitteLaStation(
 ): boolean {
   return abscisse > seuils.station_rayon_m;
 }
+/** 5B-bis, D1 (a) : recul toléré (bruit GPS, manœuvre) derrière la dernière abscisse. */
+export const RECUL_MAX_M = 100;
+/** 5B-bis, D1 (a) : avance minimale de la fenêtre, et vitesse maximale crédible (108 km/h). */
+export const AVANCE_MIN_M = 300;
+export const VITESSE_MAX_M_S = 30;
+
+/**
+ * 5B-bis : au-delà de cette distance entre la position et sa projection dans la fenêtre, le
+ * taxi n'est pas dans la fenêtre (simulateur accéléré au-delà de ×10, position rejouée après
+ * une coupure courte, tests qui « téléportent » le taxi) : on reprend le tracé entier, en
+ * gardant l'abscisse attendue pour départager deux passages. 100 m couvre l'erreur GPS
+ * (15 m) et l'écart entre deux chaussées (40 m).
+ */
+export const SORTIE_FENETRE_M = 100;
+
+/** Dernière position connue du taxi, lue dans Redis avant la projection. */
+export interface PositionPrecedente {
+  ligneId: string;
+  abscisse: number;
+  /** km/h. */
+  vitesse: number;
+  /** Horodatage de la mesure (ms). */
+  horodatage: number;
+}
+
+/** Arguments de projeter_sur_ligne pour une position du taxi (NULL : tracé entier). */
+export interface FenetreTaxi {
+  min: number | null;
+  max: number | null;
+  attendue: number | null;
+}
+
+/**
+ * 5B-bis, D1 (a). Fenêtre de projection du taxi autour de sa dernière abscisse :
+ * [dernière − 100 m, dernière + max(300 m, 30 m/s × Δt)], et abscisse attendue
+ * = dernière + dernière vitesse × Δt, qui départage deux passages indiscernables.
+ * Sans position précédente sur cette ligne, ou après plus de position_retrait_s sans
+ * position, tracé entier comme au démarrage du service.
+ */
+export function fenetreTaxi(
+  precedente: PositionPrecedente | null,
+  ligneId: string,
+  horodatage: number,
+  seuils: Pick<Seuils, 'position_retrait_s'>,
+): FenetreTaxi {
+  if (!precedente || precedente.ligneId !== ligneId)
+    return { min: null, max: null, attendue: null };
+  const dtS = (horodatage - precedente.horodatage) / 1000;
+  if (dtS < 0 || dtS > seuils.position_retrait_s) return { min: null, max: null, attendue: null };
+  return {
+    min: precedente.abscisse - RECUL_MAX_M,
+    max: precedente.abscisse + Math.max(AVANCE_MIN_M, VITESSE_MAX_M_S * dtS),
+    attendue: precedente.abscisse + (precedente.vitesse / 3.6) * dtS,
+  };
+}
 
 export type EtatSuivi = 'ACCEPTEE' | 'EN_APPROCHE' | 'A_BORD';
 
@@ -91,11 +146,23 @@ export interface ActionsDetection {
   deposer: boolean;
 }
 
+/** Abscisses le long de la ligne : celle du taxi et celles de la réservation (5B-bis). */
+export interface AbscissesDetection {
+  taxi: number;
+  pec: number;
+  depose: number;
+}
+
 /**
  * D9d / RM-06 / séquence 08, pour une réservation et une position :
  * - ACCEPTEE → EN_APPROCHE à moins de approche_distance_m, ou ETA ≤ approche_eta_s ;
  * - début de l'attente à moins de attente_distance_m (y compris juste après l'approche) ;
  * - A_BORD → TERMINEE à moins de depose_distance_m de la dépose.
+ * 5B-bis : l'arrivée au point et la dépose demandent aussi que le taxi soit arrivé à ce point
+ * le long de la ligne (abscisse du taxi ≥ abscisse du point − même seuil). Sur une avenue
+ * empruntée deux fois, le taxi passe à moins de 100 m d'un point situé sur l'autre chaussée
+ * bien avant d'y arriver : sans cette condition, TERMINEE partirait avec le client à bord.
+ * L'approche n'a pas cette condition : un déclenchement un peu tôt n'a pas de conséquence.
  */
 export function actionsDetection(
   etat: EtatSuivi,
@@ -106,6 +173,7 @@ export function actionsDetection(
     Seuils,
     'approche_distance_m' | 'approche_eta_s' | 'attente_distance_m' | 'depose_distance_m'
   >,
+  abscisses: AbscissesDetection,
 ): ActionsDetection {
   const approcher =
     etat === 'ACCEPTEE' &&
@@ -114,8 +182,14 @@ export function actionsDetection(
   const enApproche = etat === 'EN_APPROCHE' || approcher;
   return {
     approcher,
-    debuterAttente: enApproche && distancePecM <= seuils.attente_distance_m,
-    deposer: etat === 'A_BORD' && distanceDeposeM <= seuils.depose_distance_m,
+    debuterAttente:
+      enApproche &&
+      distancePecM <= seuils.attente_distance_m &&
+      abscisses.taxi >= abscisses.pec - seuils.attente_distance_m,
+    deposer:
+      etat === 'A_BORD' &&
+      distanceDeposeM <= seuils.depose_distance_m &&
+      abscisses.taxi >= abscisses.depose - seuils.depose_distance_m,
   };
 }
 

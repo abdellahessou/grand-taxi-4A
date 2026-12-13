@@ -264,7 +264,12 @@ Fonctionnement :
   (ENF-04), donc toujours avant le seuil « non à jour » de 20 s (ENF-05).
 - Une position est refusée hors de `RABAT_BBOX` ou datée de plus de 5 s dans le futur. Une position
   plus ancienne que la dernière, ou arrivée moins d'1 s après elle, est ignorée sans erreur.
-- PostGIS calcule l'abscisse du taxi sur sa ligne. L'état vivant est dans Redis : `taxi:{serviceId}`
+- PostGIS calcule l'abscisse du taxi sur sa ligne avec `projeter_sur_ligne` (migration 012, partie
+  5B-bis) : recherche dans une fenêtre autour de la position précédente et départage par l'abscisse
+  attendue, pour les tracés qui repassent près d'eux-mêmes. Les arrêts, la recherche, la réservation
+  et « Je descends ici » utilisent la même fonction. Mesure : `npm run mesure:projection` (lecture
+  seule, ~1 min), résultats dans [`docs/rapport/resultats-5bbis.md`](docs/rapport/resultats-5bbis.md).
+  L'état vivant est dans Redis : `taxi:{serviceId}`
   (hash), `taxis:ligne:{id}` (GEO), `taxis:vus` (ZSET trié par dernière réception, pour la
   surveillance), `resa:{id}` (début de l'attente). Le canal `taxi:{serviceId}:position` et le canal
   `ws:diffusion` relient les instances de l'API (pub/sub Redis, sans adaptateur).

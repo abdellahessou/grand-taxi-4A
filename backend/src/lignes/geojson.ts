@@ -148,18 +148,20 @@ export async function enregistrerLigne(
     ligneId = r.rows[0].id;
   }
 
-  for (const a of l.arrets) {
-    // abscisse_m = position de l'arrêt le long du tracé, en mètres depuis le départ.
-    // ST_LineLocatePoint donne une fraction (0 à 1) du tracé, multipliée par sa longueur.
-    await client.query(
+  // abscisse_m = position de l'arrêt le long du tracé, en mètres depuis le départ. 5B-bis :
+  // projeter_sur_ligne cherche chaque arrêt après le précédent (un tracé qui emprunte deux fois
+  // la même avenue ne place pas un arrêt sur le mauvais passage), au premier passage.
+  let precedente = 0;
+  for (const a of [...l.arrets].sort((x, y) => x.ordre - y.ordre)) {
+    const r = await client.query<{ abscisse_m: number }>(
       `INSERT INTO arret (ligne_id, nom, position, ordre, abscisse_m)
-       SELECT $1, $2, p.geom, $5,
-              round(ST_LineLocatePoint(l.trace, p.geom) * l.longueur_m)
-         FROM ligne l,
-              LATERAL (SELECT ST_SetSRID(ST_MakePoint($3, $4), 4326) AS geom) p
-        WHERE l.id = $1`,
-      [ligneId, a.nom, a.lon, a.lat, a.ordre],
+       SELECT $1, $2, g.geom, $5, round(pr.abscisse_m)
+         FROM (SELECT ST_SetSRID(ST_MakePoint($3, $4), 4326) AS geom) g,
+              projeter_sur_ligne($1, g.geom, $6) pr
+       RETURNING abscisse_m`,
+      [ligneId, a.nom, a.lon, a.lat, a.ordre, precedente],
     );
+    precedente = r.rows[0].abscisse_m;
   }
   return { id: ligneId, cree: existante.rows.length === 0 };
 }
