@@ -44,15 +44,24 @@ export class RechercheService {
          SELECT ST_SetSRID(ST_MakePoint($1, $2), 4326) AS cli,
                 ST_SetSRID(ST_MakePoint($3, $4), 4326) AS dst
        ), l AS (
+         -- 5B-bis : le client au premier passage du tracé (D2 a), la destination cherchée
+         -- seulement après lui, pour qu'un tracé qui repasse par la même avenue ne mette pas
+         -- la destination « avant » le client.
          SELECT l.id, l.nom,
-                round(ST_LineLocatePoint(l.trace, p.cli) * l.longueur_m)::int AS "abscisseClientM",
-                round(ST_LineLocatePoint(l.trace, p.dst) * l.longueur_m)::int AS "abscisseDestinationM"
-           FROM ligne l, p
+                round(c.abscisse_m)::int AS "abscisseClientM",
+                round(d.abscisse_m)::int AS "abscisseDestinationM",
+                d.distance_m AS dist_dst
+           FROM ligne l
+           CROSS JOIN p
+           CROSS JOIN LATERAL projeter_sur_ligne(l.id, p.cli) c
+           CROSS JOIN LATERAL projeter_sur_ligne(l.id, p.dst, c.abscisse_m) d
           WHERE l.active
             AND ST_DWithin(l.trace::geography, p.cli::geography, $5)
             AND ST_DWithin(l.trace::geography, p.dst::geography, $5)
        )
-       SELECT * FROM l WHERE "abscisseClientM" < "abscisseDestinationM" ORDER BY nom`,
+       SELECT id, nom, "abscisseClientM", "abscisseDestinationM" FROM l
+        WHERE "abscisseClientM" < "abscisseDestinationM" AND dist_dst <= $5
+        ORDER BY nom`,
       [
         dto.position.lon,
         dto.position.lat,

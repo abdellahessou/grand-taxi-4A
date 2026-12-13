@@ -300,8 +300,8 @@ export class ReservationsService {
   /**
    * A5 / RM-17 « Je descends ici » : pendant À bord, le client demande l'arrêt. Le nouveau
    * point de dépose est la dernière position du taxi, projetée sur la partie du tracé située
-   * après la prise en charge (ST_LineSubstring : un tracé qui repasse près de lui-même ne
-   * renvoie pas le point sur un passage antérieur). L'état ne change pas ici : la détection
+   * après la prise en charge (projeter_sur_ligne, 5B-bis : un tracé qui repasse près de
+   * lui-même ne renvoie pas le point sur un passage antérieur). L'état ne change pas ici : la détection
    * (D9d) passe la réservation à TERMINEE à la position suivante, avec une tolérance de
    * depose_distance_m + 10 s à la dernière vitesse (la position a jusqu'à 5 s, 15 s à
    * l'arrêt). Si le taxi s'arrête plus loin, le chauffeur confirme la dépose (EF-21).
@@ -326,28 +326,23 @@ export class ReservationsService {
         throw new ConflictException('Position du taxi non à jour, réessayez');
       }
       const toleranceM = Math.round(seuils.depose_distance_m + (taxi.vitesse / 3.6) * 10);
+      // 5B-bis : même fonction de projection, après la prise en charge ; l'abscisse du taxi
+      // (fenêtre D1, déjà calculée à la réception de sa position) départage deux passages.
       await c.query(
-        `WITH l AS (
-           SELECT s.ligne_id, ln.trace, ln.longueur_m, r.abscisse_pec_m
-             FROM reservation r
-             JOIN service_taxi s ON s.id = r.service_id
-             JOIN ligne ln ON ln.id = s.ligne_id
+        `WITH r AS (
+           SELECT r.id, s.ligne_id, r.abscisse_pec_m
+             FROM reservation r JOIN service_taxi s ON s.id = r.service_id
             WHERE r.id = $1),
-         sous AS (
-           SELECT abscisse_pec_m, longueur_m,
-                  ST_LineSubstring(trace, abscisse_pec_m::float / longueur_m, 1) AS g
-             FROM l),
          p AS (
-           SELECT abscisse_pec_m, longueur_m, g,
-                  ST_LineLocatePoint(g, ST_SetSRID(ST_MakePoint($2, $3), 4326)) AS f
-             FROM sous)
+           SELECT pr.* FROM r,
+                  projeter_sur_ligne(r.ligne_id, ST_SetSRID(ST_MakePoint($2, $3), 4326),
+                                     r.abscisse_pec_m, NULL, $5) pr)
          UPDATE reservation
-            SET point_depose = (SELECT ST_LineInterpolatePoint(g, f) FROM p),
-                abscisse_depose_m = (SELECT round(abscisse_pec_m + f * (longueur_m - abscisse_pec_m))::int
-                                       FROM p),
+            SET point_depose = (SELECT point FROM p),
+                abscisse_depose_m = (SELECT round(abscisse_m)::int FROM p),
                 tolerance_depose_m = $4
           WHERE id = $1`,
-        [reservationId, taxi.lon, taxi.lat, toleranceM],
+        [reservationId, taxi.lon, taxi.lat, toleranceM, taxi.abscisse],
       );
       return this.lire(c, reservationId);
     });
@@ -457,12 +452,17 @@ export class ReservationsService {
          SELECT ST_SetSRID(ST_MakePoint($2, $3), 4326) AS pec,
                 ST_SetSRID(ST_MakePoint($4, $5), 4326) AS dep
        )
-       SELECT round(ST_LineLocatePoint(l.trace, p.pec) * l.longueur_m)::int AS abs_pec,
-              round(ST_LineLocatePoint(l.trace, p.dep) * l.longueur_m)::int AS abs_dep,
-              ST_Distance(l.trace::geography, p.pec::geography) AS dist_pec,
-              ST_Distance(l.trace::geography, p.dep::geography) AS dist_dep,
+       -- 5B-bis : prise en charge au premier passage du tracé, comme dans la recherche (la
+       -- comparer ensuite à l'abscisse du taxi garde le contrôle EF-39) ; dépose cherchée
+       -- seulement après la prise en charge.
+       SELECT round(c.abscisse_m)::int AS abs_pec,
+              round(d.abscisse_m)::int AS abs_dep,
+              c.distance_m AS dist_pec,
+              d.distance_m AS dist_dep,
               (SELECT valeur::int FROM parametre WHERE cle = 'corridor_m') AS corridor
-         FROM ligne l, p WHERE l.id = $1`,
+         FROM p
+         CROSS JOIN LATERAL projeter_sur_ligne($1, p.pec) c
+         CROSS JOIN LATERAL projeter_sur_ligne($1, p.dep, c.abscisse_m) d`,
       [
         service.ligne_id,
         dto.priseEnCharge.lon,
