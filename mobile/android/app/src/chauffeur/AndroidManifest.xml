@@ -1,0 +1,24 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- 5C, D2 a : flavor chauffeur seulement. La position part pendant le service même
+         quand l'app passe en arrière-plan, grâce au service de premier plan de geolocator,
+         avec une notification « En service » visible. Toujours aucune demande de
+         localisation en arrière-plan (pas d'ACCESS_BACKGROUND_LOCATION) : le service est
+         démarré pendant que l'app est au premier plan, ce que permet la permission
+         « pendant l'utilisation ». -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <!-- Android 14+ : type de service de premier plan « location ». -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <!-- Android 13+ : la notification du service, demandée au démarrage du service. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Garde le processeur éveillé pendant l'envoi des positions, écran éteint. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <application>
+        <service
+            android:name="com.baseflow.geolocator.GeolocatorLocationService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="location"
+            tools:replace="android:foregroundServiceType"/>
+    </application>
+</manifest>

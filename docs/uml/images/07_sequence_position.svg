@@ -56,7 +56,7 @@
 <text x="427.0" y="710.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">position à jour</text>
 <polyline points="417.0,720.0 1116.1,720.0" fill="none" stroke="#23262D" stroke-width="1.2" marker-end="url(#arrow)"/>
 <text x="58.0" y="110.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D">loop</text>
-<text x="101.2" y="110.0" font-size="12" font-weight="400" font-style="italic" text-anchor="start" fill="#23262D">[toutes les 5 s en mouvement, 30 s à l'arrêt]</text>
+<text x="101.2" y="110.0" font-size="12" font-weight="400" font-style="italic" text-anchor="start" fill="#23262D">[toutes les 5 s en mouvement, 15 s à l'arrêt]</text>
 <rect x="535.4" y="330.0" width="203.0" height="24.0" rx="4" fill="#EEF0F4" stroke="#23262D" stroke-width="1.2"/>
 <text x="636.9" y="346.0" font-size="12" font-weight="600" text-anchor="middle" fill="#23262D">perte de réseau côté chauffeur</text>
 <rect x="577.0" y="574.0" width="119.7" height="24.0" rx="4" fill="#EEF0F4" stroke="#23262D" stroke-width="1.2"/>

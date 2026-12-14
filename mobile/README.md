@@ -15,6 +15,8 @@ Installation du poste : section « Environnement mobile » du README racine.
 | Textes | français, `lib/l10n/app_fr.arb` (`flutter gen-l10n`) |
 | Position (5B) | geolocator 14.2.0, permission « pendant l'utilisation » seulement |
 | Idempotence (5B) | uuid 4.7.0 : une clé par demande de réservation |
+| Sons (5C) | audioplayers 6.8.1, quatre WAV générés par `tool/generer_sons.dart` |
+| File hors ligne (5C) | shared_preferences 2.5.6 : DÉPOSÉ confirmés sans réseau |
 
 ## Lancer
 
@@ -124,6 +126,54 @@ l'API renvoie la même réservation au lieu d'en créer une deuxième.
    Accepter la permission de localisation « Pendant l'utilisation de l'appli ».
 4. Destination « Hay Riad », puis « Voir les taxis sur mon trajet ».
 
+## App chauffeur (partie 5C)
+
+Quatre écrans, toujours imposés par l'état du service (comme chez le client) : démarrage du
+service (ligne, places libres au départ), en route (places libres en grand, MONTÉ / DESCENDU),
+demande (son, compte à rebours, ACCEPTER / REFUSER) et prise en charge (client à N m, carte,
+À BORD, ABSENT). La dépose (maquette 5) n'est pas un écran à part : c'est une carte de
+l'écran en route, avec DÉPOSÉ, pour le prochain client à bord.
+
+**Conduite (ENF-09).** Boutons d'au moins 72 dp, un appui par action, aucune saisie. Fin de
+service, terminus et abandon d'une course demandent un appui long ; le terminus n'apparaît qu'à
+moins de `terminus_distance_m` de la fin du tracé, l'abandon seulement à l'arrêt (vitesse sous
+`arret_vitesse_kmh`, garde de l'API en plus). Un son distinct par événement : nouvelle
+demande, demande annulée ou expirée, client au point, ABSENT possible. Écran gardé allumé
+pendant le service seulement (D4 a) : `FLAG_KEEP_SCREEN_ON` posé au démarrage du service,
+retiré à la fin du service et à la déconnexion. Géré seulement sur Android (canal
+`grandtaxi/appareil` de `MainActivity.kt`) ; ailleurs, l'écran suit le réglage du téléphone.
+
+**Position (ENF-04).** Envoyée par le WebSocket (`position`, avec accusé) toutes les
+`position_mouvement_s` secondes en mouvement et `position_arret_s` à l'arrêt, valeurs lues
+dans `GET /parametres/publics`. Pendant le service, geolocator tourne dans un service de
+premier plan (`foregroundServiceType="location"`) avec la notification « En service » : la
+position part encore si le chauffeur passe sur une autre app. Permissions du flavor chauffeur
+(`android/app/src/chauffeur/AndroidManifest.xml`) : `FOREGROUND_SERVICE`,
+`FOREGROUND_SERVICE_LOCATION` (Android 14+), `POST_NOTIFICATIONS` (demandée au démarrage du
+service sur Android 13+), `WAKE_LOCK`. Toujours pas d'`ACCESS_BACKGROUND_LOCATION`.
+
+**Coupures.** MONTÉ et DESCENDU sont grisés hors ligne (un ±1 rejoué deux fois fausserait le
+compteur). DÉPOSÉ est gardé dans une file (`shared_preferences`) et rejoué à la reconnexion ;
+une réponse 200 (y compris « déjà TERMINEE ») ou un refus 4xx la retire, une panne réseau ou
+un 5xx la garde. Le service et les réservations sont relus à chaque reconnexion.
+
+### Démo chauffeur sur l'émulateur
+
+1. Pile Docker démarrée, comptes de démo créés (`DEMO_CHAUFFEUR_*` dans `.env`).
+2. Lancer l'app chauffeur (commande « Émulateur » plus haut), se connecter avec le compte
+   chauffeur. Accepter la localisation « Pendant l'utilisation de l'appli » et les
+   notifications.
+3. Choisir « Agdal → Hay Riad », régler les places, Démarrer.
+4. Faire rouler le taxi le long de la ligne (depuis la racine du dépôt) :
+
+   ```powershell
+   .\scripts\emulateur\trajet-chauffeur.ps1 -Ligne 'Agdal → Hay Riad'
+   ```
+
+   `-DepuisM 6000` part près du terminus ; `-ArretA 2000 -PauseS 40` marque un arrêt.
+5. Depuis l'app client (deuxième émulateur ou Chrome), réserver dans ce taxi : la demande
+   sonne côté chauffeur.
+
 ## Test d'expiration du jeton (reconnexion du temps réel)
 
 Le jeton d'accès dure 15 min. Pour tester sans attendre, relancer l'API avec un jeton d'une
@@ -149,12 +199,14 @@ Remettre la durée normale : `docker compose up -d backend`.
 ```
 lib/
   main_client.dart, main_chauffeur.dart   points d'entrée (un par flavor)
-  app/        lancement, routeur (go_router), dépendances Riverpod, accueil
+  app/        lancement, routeur (go_router, écrans imposés), dépendances Riverpod
   auth/       session, stockage des jetons, écran de connexion
   reseau/     dio, intercepteur de jetons, gestionnaire (rafraîchissement unique), erreurs
   temps_reel/ client socket.io (reconnexion), voyant
   carte/      dépôt des lignes, carte OSM
   client/     app client (5B) : écrans, réservation courante, géométrie locale, dépôt REST
+  chauffeur/  app chauffeur (5C) : écrans, état du service, émetteur de position, file DÉPOSÉ,
+              sons, canal Android (notifications, écran allumé)
   position/   GPS du client (geolocator, ENF-12)
   modeles/    modèles JSON écrits à la main
   config/     saveur (client/chauffeur), thèmes, API_URL
@@ -174,7 +226,11 @@ après trois refus et le parcours connexion → carte → déconnexion. Pour l'a
 projection sur un tracé et choix de la destination, estimation de l'arrivée, compte à
 rebours sur l'heure du serveur, liste des taxis (grisé, « Ligne croisée »), 409 sur les
 places, clé d'idempotence rejouée, parcours complet jusqu'à la note, refus, expiration,
-annulation, relecture après reconnexion et historique (`test/client/`). La CI (job `mobile`) lance
+annulation, relecture après reconnexion et historique (`test/client/`). Pour l'app chauffeur
+(5C, `test/chauffeur/`) : cadences de l'émetteur (en mouvement, à l'arrêt, hors ligne), file
+DÉPOSÉ (hors ligne, redémarrage, 5xx, 409, double rejeu), démarrage et fin de service,
+demande jusqu'à la dépose, annulation par le client, bouton d'abandon à l'arrêt seulement,
+terminus puis ligne du sens inverse. La CI (job `mobile`) lance
 les mêmes commandes avec Flutter 3.50.3, plus un build web des deux points d'entrée.
 
 ## Tuiles OpenStreetMap

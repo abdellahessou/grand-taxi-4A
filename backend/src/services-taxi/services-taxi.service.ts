@@ -11,6 +11,14 @@ import { DatabaseService } from '../database/database.module';
 import { EtatTaxiStore } from '../etat-taxi/etat-taxi.store';
 import { DemarrerServiceDto } from './dto/service.dto';
 
+/** D1 a (5C) : véhicule du chauffeur, pour choisir celui du service. */
+export interface VehiculeChauffeur {
+  id: string;
+  immatriculation: string;
+  numeroTaxi: string;
+  capacite: number;
+}
+
 export interface ServiceTaxi {
   id: string;
   vehiculeId: string;
@@ -24,7 +32,7 @@ export interface ServiceTaxi {
   fin: string | null;
 }
 
-const COLONNES = `id, vehicule_id AS "vehiculeId", ligne_id AS "ligneId", capacite,
+export const COLONNES_SERVICE = `id, vehicule_id AS "vehiculeId", ligne_id AS "ligneId", capacite,
   places_occupees AS "placesOccupees", places_reservees AS "placesReservees",
   capacite - places_occupees - places_reservees AS "placesLibres",
   a_la_station AS "aLaStation", debut, fin`;
@@ -86,7 +94,7 @@ export class ServicesTaxiService {
       try {
         const r = await c.query<ServiceTaxi>(
           `INSERT INTO service_taxi (chauffeur_id, vehicule_id, ligne_id, capacite, places_occupees)
-           VALUES ($1, $2, $3, $4, $5) RETURNING ${COLONNES}`,
+           VALUES ($1, $2, $3, $4, $5) RETURNING ${COLONNES_SERVICE}`,
           [
             chauffeurId,
             dto.vehiculeId,
@@ -109,9 +117,28 @@ export class ServicesTaxiService {
     });
   }
 
+  /**
+   * D1 a (5C) : véhicules reliés au chauffeur et utilisables pour démarrer un service (véhicule
+   * et agrément VALIDE, agrément non expiré). L'app choisit seule quand il n'y en a qu'un.
+   */
+  async vehicules(utilisateurId: string): Promise<VehiculeChauffeur[]> {
+    const r = await this.db.query<VehiculeChauffeur>(
+      `SELECT v.id, v.immatriculation, v.numero_taxi AS "numeroTaxi", v.capacite
+         FROM chauffeur ch
+         JOIN chauffeur_vehicule cv ON cv.chauffeur_id = ch.id
+         JOIN vehicule v ON v.id = cv.vehicule_id
+         JOIN agrement a ON a.id = v.agrement_id
+        WHERE ch.utilisateur_id = $1 AND v.statut = 'VALIDE' AND a.statut = 'VALIDE'
+          AND a.date_fin >= current_date
+        ORDER BY v.immatriculation`,
+      [utilisateurId],
+    );
+    return r.rows;
+  }
+
   async courant(utilisateurId: string): Promise<ServiceTaxi> {
     const r = await this.db.query<ServiceTaxi>(
-      `SELECT ${COLONNES} FROM service_taxi
+      `SELECT ${COLONNES_SERVICE} FROM service_taxi
         WHERE fin IS NULL
           AND chauffeur_id = (SELECT id FROM chauffeur WHERE utilisateur_id = $1)`,
       [utilisateurId],
@@ -140,7 +167,7 @@ export class ServicesTaxiService {
       );
       const r = await c.query<ServiceTaxi>(
         `UPDATE service_taxi SET ligne_id = $2, a_la_station = true WHERE id = $1
-         RETURNING ${COLONNES}`,
+         RETURNING ${COLONNES_SERVICE}`,
         [serviceId, ligneId],
       );
       return { service: r.rows[0], ancienneLigne: avant.rows[0].ligne_id };
@@ -161,7 +188,7 @@ export class ServicesTaxiService {
         'Fin de service impossible : une réservation est en cours',
       );
       const r = await c.query<ServiceTaxi>(
-        `UPDATE service_taxi SET fin = now() WHERE id = $1 RETURNING ${COLONNES}`,
+        `UPDATE service_taxi SET fin = now() WHERE id = $1 RETURNING ${COLONNES_SERVICE}`,
         [serviceId],
       );
       return r.rows[0];
@@ -207,7 +234,7 @@ export class ServicesTaxiService {
       }
       const r = await c.query<ServiceTaxi>(
         `UPDATE service_taxi SET places_occupees = places_occupees + $2 WHERE id = $1
-         RETURNING ${COLONNES}`,
+         RETURNING ${COLONNES_SERVICE}`,
         [svc.id, delta],
       );
       return r.rows[0];

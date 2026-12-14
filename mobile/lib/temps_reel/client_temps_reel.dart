@@ -37,6 +37,10 @@ abstract interface class PriseSocket {
   void fermer();
   void sur(String evenement, void Function(Object? donnees) traitement);
   void surTout(void Function(String evenement, Object? donnees) traitement);
+
+  /// Émet un événement et attend l'accusé du serveur (callback socket.io). Sans accusé avant
+  /// [delai], la future échoue avec un TimeoutException (5C : positions du chauffeur).
+  Future<Object?> emettreAvecAccuse(String evenement, Object? donnees, Duration delai);
 }
 
 /// [authentifier] est appelé à chaque tentative de connexion pour obtenir le jeton courant.
@@ -172,6 +176,23 @@ class ClientTempsReel {
     }
   }
 
+  /// 5C : position du chauffeur, avec l'accusé du serveur ({ok, abscisse, aLaStation…}).
+  /// Null si le socket n'est pas connecté ou si l'accusé n'arrive pas à temps : la position
+  /// suivante remplacera celle-ci (pas de file d'attente pour les positions).
+  Future<Object?> emettre(
+    String evenement,
+    Object? donnees, {
+    Duration delai = const Duration(seconds: 5),
+  }) async {
+    final prise = _prise;
+    if (prise == null || etat.value != EtatTempsReel.connecte) return null;
+    try {
+      return await prise.emettreAvecAccuse(evenement, donnees, delai);
+    } on TimeoutException {
+      return null;
+    }
+  }
+
   /// Ferme le socket, sans reconnexion (l'utilisateur quitte le temps réel).
   void arreter() {
     _couper();
@@ -231,4 +252,17 @@ class _PriseSocketIo implements PriseSocket {
   @override
   void surTout(void Function(String evenement, Object? donnees) traitement) =>
       _s.onAny((String e, Object? d) => traitement(e, d));
+
+  @override
+  Future<Object?> emettreAvecAccuse(String evenement, Object? donnees, Duration delai) {
+    final accuse = Completer<Object?>();
+    _s.emitWithAck(
+      evenement,
+      donnees,
+      ack: (Object? reponse) {
+        if (!accuse.isCompleted) accuse.complete(reponse);
+      },
+    );
+    return accuse.future.timeout(delai);
+  }
 }

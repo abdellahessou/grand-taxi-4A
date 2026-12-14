@@ -111,13 +111,16 @@ void main() {
     expect(stockage.session, isNull);
   });
 
-  testWidgets('session enregistrée : l’app s’ouvre directement sur la carte', (tester) async {
+  testWidgets('session enregistrée : l’app chauffeur s’ouvre sur le démarrage du service', (
+    tester,
+  ) async {
     stockage.session = const SessionStockee(
       jetons: Jetons(acces: 'acces-1', refresh: 'refresh-1'),
       utilisateur: Utilisateur(id: 'u-1', telephone: '+212610000002', role: 'CHAUFFEUR'),
     );
     await demarrer(tester, Saveur.chauffeur);
-    expect(find.text('Grand Taxi · Chauffeur'), findsOneWidget);
+    // 5C : sans service ouvert, l'app chauffeur s'ouvre sur l'écran 1.
+    expect(find.text('Démarrer le service'), findsOneWidget);
     expect(find.text('Connexion'), findsNothing);
   });
 

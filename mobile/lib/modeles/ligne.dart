@@ -37,19 +37,30 @@ class LigneResume {
 }
 
 class Arret {
-  const Arret({required this.id, required this.nom, required this.ordre, required this.position});
+  const Arret({
+    required this.id,
+    required this.nom,
+    required this.ordre,
+    required this.position,
+    this.abscisseM,
+  });
 
   factory Arret.fromJson(Json json) => Arret(
     id: lireChamp<String>(json, 'id'),
     nom: lireChamp<String>(json, 'nom'),
     ordre: lireChamp<num>(json, 'ordre').toInt(),
     position: pointGeoJson(lireObjet(json['position'], 'arrêt')),
+    abscisseM: (json['abscisseM'] as num?)?.round(),
   );
 
   final String id;
   final String nom;
   final int ordre;
   final LatLng position;
+
+  /// Abscisse sur le tracé (projeter_sur_ligne, 5B-bis) : l'app chauffeur nomme le point de
+  /// prise en charge ou de dépose par l'arrêt le plus proche le long de la ligne.
+  final int? abscisseM;
 }
 
 /// GET /lignes/:id : la ligne avec son tracé (LineString) et ses arrêts dans l'ordre.
