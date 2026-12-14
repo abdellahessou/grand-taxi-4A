@@ -187,15 +187,20 @@ class ParametresPublics {
     required this.corridorM,
     required this.positionMouvementS,
     required this.positionArretS,
+    this.arretVitesseKmh = 5,
+    this.terminusDistanceM = 300,
   });
 
   factory ParametresPublics.fromJson(Json json) => ParametresPublics(
     corridorM: lireChamp<num>(json, 'corridor_m').toDouble(),
     positionMouvementS: lireChamp<num>(json, 'position_mouvement_s').toInt(),
     positionArretS: lireChamp<num>(json, 'position_arret_s').toInt(),
+    arretVitesseKmh: (json['arret_vitesse_kmh'] as num? ?? parDefaut.arretVitesseKmh).toDouble(),
+    terminusDistanceM: (json['terminus_distance_m'] as num? ?? parDefaut.terminusDistanceM).toInt(),
   );
 
-  /// Valeurs de la migration 007 (et 010), si A6 est injoignable.
+  /// Valeurs des migrations 004, 010 et 013, si A6 est injoignable. L'app chauffeur ne
+  /// s'en sert qu'en attendant la première réponse : les cadences viennent de l'API (5C).
   static const parDefaut = ParametresPublics(
     corridorM: 300,
     positionMouvementS: 5,
@@ -203,6 +208,14 @@ class ParametresPublics {
   );
 
   final double corridorM;
+
+  /// ENF-04 : cadence d'envoi de la position du chauffeur, en mouvement et à l'arrêt.
   final int positionMouvementS;
   final int positionArretS;
+
+  /// 5C : en dessous, le taxi est à l'arrêt (cadence, bouton d'abandon).
+  final double arretVitesseKmh;
+
+  /// 5C, D6 a : le bouton du terminus n'apparaît qu'à cette distance de la fin du tracé.
+  final int terminusDistanceM;
 }

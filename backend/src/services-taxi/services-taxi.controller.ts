@@ -14,6 +14,12 @@ export class ServicesTaxiController {
     return this.services.demarrer(u.id, dto);
   }
 
+  /** D1 a (5C). */
+  @Get('vehicules')
+  vehicules(@UtilisateurCourant() u: UtilisateurConnecte) {
+    return this.services.vehicules(u.id);
+  }
+
   @Get('courant')
   courant(@UtilisateurCourant() u: UtilisateurConnecte) {
     return this.services.courant(u.id);

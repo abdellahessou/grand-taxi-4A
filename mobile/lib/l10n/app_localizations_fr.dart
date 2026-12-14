@@ -453,4 +453,261 @@ class AppLocalizationsFr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: 'places', one: 'place');
     return '$_temp0';
   }
+
+  @override
+  String get chServiceTitre => 'Démarrer le service';
+
+  @override
+  String get chServiceSousTitre => 'À faire à l\'arrêt, avant de quitter la station.';
+
+  @override
+  String get chMaLigne => 'MA LIGNE';
+
+  @override
+  String get chMonVehicule => 'MON VÉHICULE';
+
+  @override
+  String chVehicule(String numero, String immatriculation) {
+    return 'Taxi n° $numero · $immatriculation';
+  }
+
+  @override
+  String get chAucunVehicule =>
+      'Aucun véhicule validé n\'est relié à votre compte. Contactez l\'administrateur.';
+
+  @override
+  String get chPlacesDepart => 'PLACES LIBRES AU DÉPART';
+
+  @override
+  String chDejaABord(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n passagers déjà à bord',
+      one: '1 passager déjà à bord',
+      zero: 'Aucun passager à bord',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chBoutonDemarrer => 'Démarrer';
+
+  @override
+  String get chMoins => 'Une place libre de moins';
+
+  @override
+  String get chPlus => 'Une place libre de plus';
+
+  @override
+  String chEnService(String ligne) {
+    return 'En service · $ligne';
+  }
+
+  @override
+  String get chPlacesLibres => 'PLACES LIBRES';
+
+  @override
+  String chResumePlaces(int aBord, int reservees) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reservees,
+      locale: localeName,
+      other: '$reservees réservées',
+      one: '1 réservée',
+      zero: '0 réservée',
+    );
+    return '$aBord à bord · $_temp0';
+  }
+
+  @override
+  String get chMonte => 'MONTÉ';
+
+  @override
+  String get chDescendu => 'DESCENDU';
+
+  @override
+  String get chAideMonteDescendu =>
+      'Un appui par passager qui monte ou descend sans l\'app. Les réservations se comptent seules.';
+
+  @override
+  String get chHorsLigneMonte => 'Hors ligne : MONTÉ et DESCENDU reviennent avec le réseau.';
+
+  @override
+  String get chFinService => 'Fin de service (appui long)';
+
+  @override
+  String get chAppuiLong => 'Appui long pour confirmer';
+
+  @override
+  String get chHorsLigne => 'Hors ligne · reconnexion automatique…';
+
+  @override
+  String chDeposeTitre(String arret) {
+    return 'Dépose · $arret';
+  }
+
+  @override
+  String chDeposeDetail(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n places réservées',
+      one: '1 place réservée',
+    );
+    return '$_temp0 · client à bord';
+  }
+
+  @override
+  String get chDepose => 'DÉPOSÉ';
+
+  @override
+  String get chDeposeAide =>
+      'En temps normal, la dépose est détectée seule près de la destination. Sans réseau, confirmez-la ici : elle sera envoyée au retour de la connexion.';
+
+  @override
+  String chDeposesEnAttente(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n déposes en attente du réseau',
+      one: '1 dépose en attente du réseau',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chDeposeEnvoyee => 'Dépose confirmée.';
+
+  @override
+  String get chDeposeEnFile => 'Dépose enregistrée : elle sera envoyée au retour du réseau.';
+
+  @override
+  String chTerminusTitre(int m) {
+    return 'Terminus dans $m m';
+  }
+
+  @override
+  String get chTerminus => 'TERMINUS · TOUT LE MONDE DESCEND';
+
+  @override
+  String get chTerminusAide =>
+      'Appui long : les clients à bord sont déposés et toutes les places redeviennent libres.';
+
+  @override
+  String get chTerminusFait => 'Terminus : toutes les places sont libres.';
+
+  @override
+  String get chInverseTitre => 'Repartir dans l\'autre sens ?';
+
+  @override
+  String get chPlusTard => 'Plus tard';
+
+  @override
+  String get chNouvelleDemande => 'Nouvelle demande';
+
+  @override
+  String chDemandePlaces(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n places',
+      one: '1 place',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chDemandeDevant(String arret, int m) {
+    return '$arret · $m m devant';
+  }
+
+  @override
+  String chDemandeVa(String arret) {
+    return 'Va à $arret, sur votre ligne';
+  }
+
+  @override
+  String chDemandeTaxi(int aBord, int libres) {
+    String _temp0 = intl.Intl.pluralLogic(
+      libres,
+      locale: localeName,
+      other: '$libres libres',
+      one: '1 libre',
+      zero: '0 libre',
+    );
+    return 'Taxi : $aBord à bord · $_temp0';
+  }
+
+  @override
+  String chExpireDans(int s) {
+    return 'Expire dans $s s';
+  }
+
+  @override
+  String get chAccepter => 'ACCEPTER';
+
+  @override
+  String get chRefuser => 'REFUSER';
+
+  @override
+  String chAutresDemandes(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '+$n autres demandes',
+      one: '+1 autre demande',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chClientA(int m) {
+    return 'Client à $m m';
+  }
+
+  @override
+  String chPecDetail(String arret, int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n places réservées',
+      one: '1 place réservée',
+    );
+    return '$arret · $_temp0';
+  }
+
+  @override
+  String chPecCompteurs(int aBord, int reservees, int libres) {
+    return '$aBord à bord · $reservees réservées · $libres libres';
+  }
+
+  @override
+  String get chABord => 'À BORD';
+
+  @override
+  String get chAbsent => 'ABSENT';
+
+  @override
+  String chAbsentDans(String temps) {
+    return 'possible dans $temps';
+  }
+
+  @override
+  String get chAbsentApresAttente => 'possible après l\'attente au point de prise en charge';
+
+  @override
+  String get chAbsentPossible => 'possible maintenant';
+
+  @override
+  String get chAbandonner => 'Abandonner la course (appui long)';
+
+  @override
+  String get chPositionIndisponible =>
+      'Position GPS indisponible : la position n\'est plus envoyée.';
+
+  @override
+  String get chPointClient => 'Client';
+
+  @override
+  String get chPointTaxi => 'Mon taxi';
 }

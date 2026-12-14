@@ -14,6 +14,7 @@ import { DatabaseService } from '../database/database.module';
 import { EtatTaxi, EtatTaxiStore } from '../etat-taxi/etat-taxi.store';
 import { ParametresService, Seuils } from '../parametres/parametres.service';
 import { REDIS } from '../redis/redis.module';
+import { COLONNES_SERVICE, ServiceTaxi } from '../services-taxi/services-taxi.service';
 import { CreerReservationDto } from './dto/reservation.dto';
 import {
   Acteur,
@@ -196,6 +197,64 @@ export class ReservationsService {
       );
     });
     return this.conclure(issue);
+  }
+
+  /**
+   * D6 a (5C) : terminus, « tout le monde descend ». Dans une seule transaction, sous le verrou
+   * du service : les réservations À bord passent à TERMINEE (acteur CHAUFFEUR, comme l'appui
+   * DÉPOSÉ), puis les places occupées par des passagers hors app reviennent à 0.
+   * Refusé (409) :
+   * - si la dernière position du taxi a plus de position_non_a_jour_s, ou est sur une autre ligne ;
+   * - si son abscisse est à plus de terminus_distance_m de la fin du tracé ;
+   * - si une réservation attend encore sa prise en charge (DEMANDEE, ACCEPTEE, EN_APPROCHE) :
+   *   le chauffeur doit d'abord la traiter (prise en charge, absent, refus ou abandon).
+   */
+  async terminus(utilisateurId: string): Promise<{ service: ServiceTaxi; terminees: string[] }> {
+    const seuils = await this.parametres.seuils();
+    const svc = await this.db.query<{ id: string; ligne_id: string; longueur_m: number }>(
+      `SELECT s.id, s.ligne_id, l.longueur_m
+         FROM service_taxi s
+         JOIN chauffeur ch ON ch.id = s.chauffeur_id
+         JOIN ligne l ON l.id = s.ligne_id
+        WHERE ch.utilisateur_id = $1 AND s.fin IS NULL`,
+      [utilisateurId],
+    );
+    if (svc.rows.length === 0) throw new NotFoundException('Aucun service ouvert');
+    const { id: serviceId, ligne_id: ligneId, longueur_m: longueur } = svc.rows[0];
+    const taxi = await this.etatTaxi.lire(serviceId);
+    if (
+      !taxi ||
+      taxi.ligneId !== ligneId ||
+      Date.now() - taxi.lastSeen > seuils.position_non_a_jour_s * 1000
+    ) {
+      throw new ConflictException('Position du taxi non à jour, réessayez');
+    }
+    const reste = longueur - taxi.abscisse;
+    if (reste > seuils.terminus_distance_m) {
+      throw new ConflictException(`Terminus à ${Math.round(reste)} m : pas encore arrivé`);
+    }
+
+    const { service, issues } = await this.db.transaction(async (c) => {
+      await c.query('SELECT id FROM service_taxi WHERE id = $1 FOR UPDATE', [serviceId]);
+      const r = await c.query<{ id: string; etat: Etat }>(
+        `SELECT id, etat FROM reservation
+          WHERE service_id = $1 AND etat IN ${SQL_ACTIFS} ORDER BY demandee_le`,
+        [serviceId],
+      );
+      if (r.rows.some((x) => x.etat !== 'A_BORD')) {
+        throw new ConflictException('Une réservation attend encore sa prise en charge');
+      }
+      const faites: Issue[] = [];
+      for (const x of r.rows) faites.push(await this.executer(c, x.id, 'deposer'));
+      const s = await c.query<ServiceTaxi>(
+        `UPDATE service_taxi SET places_occupees = 0 WHERE id = $1 RETURNING ${COLONNES_SERVICE}`,
+        [serviceId],
+      );
+      return { service: s.rows[0], issues: faites };
+    });
+    const terminees: string[] = [];
+    for (const issue of issues) terminees.push((await this.conclure(issue)).id);
+    return { service, terminees };
   }
 
   /**

@@ -150,7 +150,13 @@ describe('A6 : GET /parametres/publics', () => {
     for (const c of [client, chauffeur]) {
       const r = await http().get('/parametres/publics').set(bearer(c));
       expect(r.status).toBe(200);
-      expect(r.body).toEqual({ corridor_m: 300, position_mouvement_s: 5, position_arret_s: 15 });
+      expect(r.body).toEqual({
+        corridor_m: 300,
+        position_mouvement_s: 5,
+        position_arret_s: 15,
+        arret_vitesse_kmh: 5,
+        terminus_distance_m: 300,
+      });
     }
   });
 
@@ -160,7 +166,16 @@ describe('A6 : GET /parametres/publics', () => {
     const toutes = await pool.query<{ cle: string }>('SELECT cle FROM parametre');
     const cachees = toutes.rows
       .map((x) => x.cle)
-      .filter((c) => !['corridor_m', 'position_mouvement_s', 'position_arret_s'].includes(c));
+      .filter(
+        (c) =>
+          ![
+            'corridor_m',
+            'position_mouvement_s',
+            'position_arret_s',
+            'arret_vitesse_kmh',
+            'terminus_distance_m',
+          ].includes(c),
+      );
     expect(cachees.length).toBeGreaterThan(5);
     expect(cachees).toContain('expiration_demande_s');
     for (const c of cachees) expect(r.body).not.toHaveProperty(c);

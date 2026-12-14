@@ -15,6 +15,7 @@ export interface Seuils {
   position_retrait_s: number;
   avertissement_position_s: number;
   annulation_systeme_s: number;
+  terminus_distance_m: number;
 }
 
 const DUREE_CACHE_MS = 5_000;
@@ -52,9 +53,19 @@ export class ParametresService {
  * A6 (5B) : seuils dont les apps ont besoin. Liste blanche : seules ces clés sortent, jamais la
  * table entière (délais d'expiration, seuils de détection et de surveillance restent internes).
  * - corridor_m : l'app client refuse un appui long trop loin de toute ligne (D1 b) ;
- * - position_mouvement_s, position_arret_s : cadence d'envoi de l'app chauffeur (ENF-04, 5C).
+ * - position_mouvement_s, position_arret_s : cadence d'envoi de l'app chauffeur (ENF-04, 5C) ;
+ * - arret_vitesse_kmh : en dessous, le taxi est « à l'arrêt » ; l'app chauffeur choisit sa
+ *   cadence (position_arret_s) et ne montre l'abandon d'une course qu'à l'arrêt (5C) ;
+ * - terminus_distance_m : l'app chauffeur ne montre le bouton du terminus qu'à cette distance de
+ *   la fin du tracé (D6 a, 5C).
  */
-export const CLES_PUBLIQUES = ['corridor_m', 'position_mouvement_s', 'position_arret_s'] as const;
+export const CLES_PUBLIQUES = [
+  'corridor_m',
+  'position_mouvement_s',
+  'position_arret_s',
+  'arret_vitesse_kmh',
+  'terminus_distance_m',
+] as const;
 
 export type ParametresPublics = Record<(typeof CLES_PUBLIQUES)[number], number>;
 
