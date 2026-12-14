@@ -78,7 +78,7 @@ Le recalcul de la migration 012 projette chaque arrêt après le précédent. De
 | Bab Chellah → Hay Riad | Avenue Moulay Hassan | 1 600 | 1 322 | le tracé passe deux fois à 1 m de l'arrêt : premier passage |
 | Hay Riad → Bab Chellah | Avenue Moulay Hassan | 8 892 | 8 787 | l'arrêt est à 62–67 m des deux passages : premier passage |
 
-C'est la limite de la règle D2 a : pour un point fixe à égale distance de deux passages, rien dans la géométrie ne dit lequel est le bon. Le premier passage est un choix par défaut, pas une observation. Sur le terrain, l'emplacement réel de l'arrêt (côté de l'avenue) trancherait. **Hypothèse à vérifier pendant l'étude de terrain.**
+C'est la limite de la règle D2 a : pour un point fixe à égale distance de deux passages, rien dans la géométrie ne dit lequel est le bon. Le premier passage est un choix par défaut, pas une observation. Sur le terrain, l'emplacement réel de l'arrêt (côté de l'avenue) trancherait. **Hypothèse à vérifier pendant l'étude de terrain**, inscrite comme HR-12 dans le cahier des charges (étape 2B, section 6.3).
 
 ## 4. Mesure après la correction
 
@@ -110,7 +110,7 @@ C'est la limite de la règle D2 a : pour un point fixe à égale distance de deu
 
 ### Lecture
 
-- Sur les deux boucles, le saut de 295 m disparaît. L'erreur maximale tombe à 25–68 m selon le scénario, et le nombre de positions à plus de 30 m passe de 53–60 à 0–3 par zone. L'objectif du plan (moins de 30 m) est atteint sur la boucle de Hay Riad → Agdal en scénario tournant, et presque atteint sur celle de Bab Chellah → Hay Riad (2 positions sur 208 entre 30 et 38 m).
+- Sur les deux boucles, le saut de 295 m disparaît. L'erreur maximale tombe à 25–68 m selon le scénario, et le nombre de positions à plus de 30 m passe de 53–60 à 0–3 par zone. L'objectif du plan (moins de 30 m) est **partiellement atteint** : l'erreur maximale reste de 68 m (boucle de Bab Chellah → Hay Riad, scénario fixe), et le rond-point de 26 m de Hay Riad → Bab Chellah est indécidable avec 15 m d'erreur GPS. L'objectif est tenu sur la boucle de Hay Riad → Agdal en scénario tournant (25 m) ; sur celle de Bab Chellah → Hay Riad, 2 positions sur 208 sont entre 30 et 38 m.
 - **Rond-point de Hay Riad → Bab Chellah.** L'erreur reste de l'ordre de 90–100 m, avant comme après. Le rond-point fait 26 m de diamètre pour 85 m de tracé : tous ses points sont à moins de 26 m les uns des autres, donc indiscernables avec 15 m d'erreur GPS. L'abscisse ne peut pas y être plus précise que la longueur du rond-point. Aucun arrêt n'est dans le rond-point : le plus proche, « Avenue Moulay Hassan », est à 63 m de son centre, juste avant (8 787 m). L'abscisse redevient juste dès la sortie, aux positions suivantes.
 - **Retard après un virage.** Le scénario fixe est le plus dur : un biais constant de 15 m dans un virage serré donne une abscisse en retard, puis l'abscisse attendue, calculée depuis cette abscisse en retard, garde le taxi sur le mauvais candidat pendant 2 à 4 positions (5 à 10 s). D'où les 73 m sur A→HR (contre 43 m avant) et les 112–147 m sur le tracé entier de HR→A, à l'entrée de sa boucle quand le taxi vient du début de la ligne. Dans chaque cas, l'abscisse se recale toute seule.
 
