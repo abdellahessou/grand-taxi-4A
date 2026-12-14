@@ -1,0 +1,390 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:grand_taxi/app/app.dart';
+import 'package:grand_taxi/app/dependances.dart';
+import 'package:grand_taxi/auth/session.dart';
+import 'package:grand_taxi/auth/stockage_jetons.dart';
+import 'package:grand_taxi/chauffeur/alertes_sonores.dart';
+import 'package:grand_taxi/chauffeur/appareil.dart';
+import 'package:grand_taxi/chauffeur/emetteur_position.dart';
+import 'package:grand_taxi/chauffeur/file_actions.dart';
+import 'package:grand_taxi/chauffeur/service_courant.dart';
+import 'package:grand_taxi/chauffeur/widgets_chauffeur.dart';
+import 'package:grand_taxi/config/saveur.dart';
+import 'package:grand_taxi/modeles/utilisateur.dart';
+import 'package:grand_taxi/position/service_position.dart';
+import 'package:grand_taxi/reseau/client_api.dart';
+import 'package:grand_taxi/reseau/gestionnaire_jetons.dart';
+import 'package:grand_taxi/temps_reel/temps_reel_providers.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/app_client.dart' show ligneApi, reservationApi;
+import '../support/doublures.dart';
+import 'emetteur_file_test.dart' show SourceSimulee, StockageMemoireFile;
+
+class AlertesNotees implements AlertesSonores {
+  final jouees = <Alerte>[];
+
+  @override
+  Future<void> jouer(Alerte alerte) async => jouees.add(alerte);
+}
+
+class AppareilSimule implements Appareil {
+  bool? ecran;
+  int demandesNotifications = 0;
+
+  @override
+  Future<bool> demanderNotifications() async {
+    demandesNotifications++;
+    return true;
+  }
+
+  @override
+  Future<void> ecranAllume(bool allume) async => ecran = allume;
+}
+
+/// Ligne retour, pour la proposition du sens inverse (RM-13).
+final ligneRetourApi = {...ligneApi, 'id': 'l-2', 'nom': 'Hay Riad → Agdal', 'sens': 'RETOUR'};
+
+Map<String, Object?> serviceApi({String ligneId = 'l-1', int occupees = 0, int reservees = 0}) => {
+  'id': 's-1',
+  'vehiculeId': 'v-1',
+  'ligneId': ligneId,
+  'capacite': 6,
+  'placesOccupees': occupees,
+  'placesReservees': reservees,
+  'aLaStation': false,
+};
+
+/// Parcours de l'app chauffeur sans réseau : l'« API » est un état modifié par chaque route.
+void main() {
+  late ApiSimulee api;
+  late FabriqueSimulee fabrique;
+  late SourceSimulee gps;
+  late AlertesNotees sons;
+  late AppareilSimule appareil;
+  late StockageMemoireFile file;
+  late Map<String, Object?>? service;
+  late List<Map<String, Object?>> reservations;
+  late DateTime heure;
+  var coupe = false;
+
+  ReponseSimulee serveur(RequestOptions r) {
+    if (coupe) coupureReseau(r);
+    final chemin = r.path;
+    if (chemin == '/auth/deconnexion') return const ReponseSimulee(204);
+    if (chemin == '/lignes') return ReponseSimulee(200, [ligneApi, ligneRetourApi]);
+    if (chemin == '/lignes/l-1') return ReponseSimulee(200, ligneApi);
+    if (chemin == '/lignes/l-2') return ReponseSimulee(200, ligneRetourApi);
+    if (chemin == '/parametres/publics') {
+      return const ReponseSimulee(200, {
+        'corridor_m': 300,
+        'position_mouvement_s': 5,
+        'position_arret_s': 15,
+        'arret_vitesse_kmh': 5,
+        'terminus_distance_m': 300,
+      });
+    }
+    if (chemin == '/services/vehicules') {
+      return const ReponseSimulee(200, [
+        {'id': 'v-1', 'immatriculation': '12345-A-1', 'numeroTaxi': '142', 'capacite': 6},
+      ]);
+    }
+    if (chemin == '/services' && r.method == 'POST') {
+      final libres = (r.data as Map)['placesLibres'] as int;
+      service = serviceApi(occupees: 6 - libres);
+      return ReponseSimulee(201, service);
+    }
+    if (chemin == '/services/courant') {
+      return service == null
+          ? const ReponseSimulee(404, {'message': 'Aucun service en cours'})
+          : ReponseSimulee(200, service);
+    }
+    if (chemin == '/services/courant/reservations') return ReponseSimulee(200, reservations);
+    if (chemin == '/services/courant/places') {
+      final delta = (r.data as Map)['delta'] as int;
+      service = {...service!, 'placesOccupees': (service!['placesOccupees']! as int) + delta};
+      return ReponseSimulee(200, service);
+    }
+    if (chemin == '/services/courant/terminus') {
+      final terminees = [for (final x in reservations) x['id']];
+      reservations = [];
+      service = serviceApi();
+      return ReponseSimulee(200, {'service': service, 'terminees': terminees});
+    }
+    if (chemin == '/services/courant/ligne') {
+      service = serviceApi(ligneId: (r.data as Map)['ligneId'] as String);
+      return ReponseSimulee(200, service);
+    }
+    if (chemin == '/services/courant/fin') {
+      final s = service;
+      service = null;
+      return ReponseSimulee(200, s);
+    }
+    final action = RegExp(r'^/reservations/([^/]+)/(.+)$').firstMatch(chemin);
+    if (action != null) {
+      final id = action.group(1)!;
+      final etat = switch (action.group(2)) {
+        'accepter' => 'ACCEPTEE',
+        'refuser' => 'REFUSEE',
+        'prise-en-charge' => 'A_BORD',
+        'depose' => 'TERMINEE',
+        'absent' => 'NON_PRESENTE',
+        _ => 'ANNULEE',
+      };
+      final r = reservationApi(id: id, etat: etat);
+      reservations = [
+        for (final x in reservations)
+          if (x['id'] != id) x,
+        if (etat == 'ACCEPTEE' || etat == 'A_BORD') r,
+      ];
+      final aBord = etat == 'A_BORD' ? 2 : 0;
+      service = serviceApi(
+        occupees: (service!['placesOccupees']! as int) + aBord,
+        reservees: etat == 'ACCEPTEE' ? 2 : 0,
+      );
+      return ReponseSimulee(200, r);
+    }
+    return const ReponseSimulee(404);
+  }
+
+  setUp(() {
+    api = ApiSimulee(serveur);
+    fabrique = FabriqueSimulee();
+    gps = SourceSimulee();
+    sons = AlertesNotees();
+    appareil = AppareilSimule();
+    file = StockageMemoireFile();
+    service = null;
+    reservations = [];
+    coupe = false;
+    heure = DateTime.utc(2026, 12, 13, 10);
+    ServiceCourantNotifier.maintenant = () => heure;
+    addTearDown(() => ServiceCourantNotifier.maintenant = DateTime.now);
+  });
+
+  Future<ProviderContainer> demarrer(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final stockage = StockageMemoire()
+      ..session = const SessionStockee(
+        jetons: Jetons(acces: 'acces-1', refresh: 'refresh-1'),
+        utilisateur: Utilisateur(id: 'u-9', telephone: '+212610000002', role: 'CHAUFFEUR'),
+      );
+    final jetons = GestionnaireJetons(
+      stockage: stockage,
+      dioSansJeton: Dio(optionsDeBase('http://api.test'))..httpClientAdapter = api,
+    );
+    final container = ProviderContainer(
+      overrides: [
+        saveurProvider.overrideWithValue(Saveur.chauffeur),
+        stockageJetonsProvider.overrideWithValue(stockage),
+        gestionnaireJetonsProvider.overrideWithValue(jetons),
+        dioProvider.overrideWithValue(creerDio('http://api.test', jetons)..httpClientAdapter = api),
+        fabriquePriseSocketProvider.overrideWithValue(fabrique.call),
+        tuilesActiveesProvider.overrideWithValue(false),
+        servicePositionProvider.overrideWithValue(PositionSimulee()),
+        sourcePositionChauffeurProvider.overrideWithValue(gps),
+        alertesSonoresProvider.overrideWithValue(sons),
+        appareilProvider.overrideWithValue(appareil),
+        stockageFileProvider.overrideWithValue(file),
+      ],
+      retry: (_, _) => null,
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const GrandTaxiApp()),
+    );
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  /// Un point GPS, puis l'accusé du serveur avec l'abscisse donnée.
+  Future<void> rouler(WidgetTester tester, {required int abscisse, double vitesse = 30}) async {
+    // La cadence d'envoi (5 s en mouvement, 15 s à l'arrêt) est échue.
+    heure = heure.add(const Duration(seconds: 20));
+    fabrique.derniere!.accuser = (_, _) => {'ok': true, 'abscisse': abscisse, 'aLaStation': false};
+    gps.flux.add(FixGps(const LatLng(33.995, -6.85), vitesse));
+    // Point GPS, envoi, accusé, puis nouvel état : quelques images.
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> appuyer(WidgetTester tester, String cle) async {
+    await tester.ensureVisible(find.byKey(Key(cle)));
+    await tester.tap(find.byKey(Key(cle)));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> appuiLong(WidgetTester tester, String cle) async {
+    await tester.ensureVisible(find.byKey(Key(cle)));
+    await tester.longPress(find.byKey(Key(cle)));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('démarrage : véhicule choisi seul, places au départ, puis écran en route', (
+    tester,
+  ) async {
+    await demarrer(tester);
+    expect(find.text('Démarrer le service'), findsOneWidget);
+    // Un seul véhicule : pas de choix à faire (D1 a).
+    expect(find.text('MON VÉHICULE'), findsNothing);
+    await appuyer(tester, 'ligne-l-1');
+    await appuyer(tester, 'places-moins');
+    await appuyer(tester, 'places-moins');
+    expect(find.text('2 passagers déjà à bord'), findsOneWidget);
+    await appuyer(tester, 'bouton-demarrer');
+    expect(find.text('En service · Agdal → Hay Riad'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('places-libres'))).data, '4');
+    // Le service démarre l'envoi de la position et garde l'écran allumé.
+    expect(gps.flux.hasListener, isTrue);
+    expect(appareil.ecran, isTrue);
+    expect(appareil.demandesNotifications, 1);
+
+    // MONTÉ : une place de moins, sans saisie.
+    await appuyer(tester, 'bouton-monte');
+    expect(tester.widget<Text>(find.byKey(const Key('places-libres'))).data, '3');
+
+    // Fin de service : un simple appui ne fait rien, l'appui long ferme le service.
+    await appuyer(tester, 'bouton-fin-service');
+    expect(service, isNotNull);
+    await appuiLong(tester, 'bouton-fin-service');
+    expect(find.text('Démarrer le service'), findsOneWidget);
+    expect(gps.flux.hasListener, isFalse);
+    expect(appareil.ecran, isFalse);
+  });
+
+  testWidgets('demande : son, compte à rebours, ACCEPTER, prise en charge, À BORD, DÉPOSÉ', (
+    tester,
+  ) async {
+    service = serviceApi();
+    await demarrer(tester);
+    await rouler(tester, abscisse: 600);
+    expect(find.text('En service · Agdal → Hay Riad'), findsOneWidget);
+
+    fabrique.derniere!.pousser('demande', reservationApi());
+    await tester.pumpAndSettle();
+    expect(sons.jouees, [Alerte.demande]);
+    expect(find.text('Nouvelle demande'), findsOneWidget);
+    expect(find.text('2 places'), findsOneWidget);
+    // Prise en charge à 1 000 m, taxi à 600 m : 400 m devant ; dépose à Hay Riad.
+    expect(find.text('Station Agdal · 400 m devant'), findsOneWidget);
+    expect(find.text('Va à Hay Riad, sur votre ligne'), findsOneWidget);
+    expect(find.text('Expire dans 30 s'), findsOneWidget);
+    heure = heure.add(const Duration(seconds: 12));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Expire dans 18 s'), findsOneWidget);
+
+    await appuyer(tester, 'bouton-accepter');
+    expect(api.nombre('/reservations/r-1/accepter'), 1);
+    expect(find.byKey(const Key('bouton-a-bord')), findsOneWidget);
+    // ABSENT n'est possible qu'après l'attente au point (RM-07), annoncée par le serveur.
+    expect(find.text('possible après l\'attente au point de prise en charge'), findsOneWidget);
+    fabrique.derniere!.pousser('attente', {'reservationId': 'r-1', 'absentPossibleDansS': 180});
+    await tester.pumpAndSettle();
+    expect(sons.jouees.last, Alerte.clientAuPoint);
+    expect(find.text('possible dans 3:00'), findsOneWidget);
+
+    // Abandon : visible seulement à l'arrêt.
+    await rouler(tester, abscisse: 990, vitesse: 30);
+    expect(find.byKey(const Key('bouton-abandonner')), findsNothing);
+    await rouler(tester, abscisse: 995, vitesse: 0);
+    expect(find.byKey(const Key('bouton-abandonner')), findsOneWidget);
+
+    await appuyer(tester, 'bouton-a-bord');
+    expect(api.nombre('/reservations/r-1/prise-en-charge'), 1);
+    expect(find.text('Dépose · Hay Riad'), findsOneWidget);
+    await appuyer(tester, 'bouton-depose');
+    expect(api.nombre('/reservations/r-1/depose'), 1);
+    expect(find.text('Dépose confirmée.'), findsOneWidget);
+    expect(find.byKey(const Key('bouton-depose')), findsNothing);
+  });
+
+  testWidgets('demande annulée par le client : son distinct, retour à l’écran en route', (
+    tester,
+  ) async {
+    service = serviceApi();
+    await demarrer(tester);
+    fabrique.derniere!.pousser('demande', reservationApi());
+    await tester.pumpAndSettle();
+    expect(find.text('Nouvelle demande'), findsOneWidget);
+    fabrique.derniere!.pousser('reservation', reservationApi(etat: 'ANNULEE', motif: 'CLIENT'));
+    await tester.pumpAndSettle();
+    expect(sons.jouees, [Alerte.demande, Alerte.annulee]);
+    expect(find.text('Nouvelle demande'), findsNothing);
+    expect(find.byKey(const Key('bouton-monte')), findsOneWidget);
+  });
+
+  testWidgets('hors ligne : MONTÉ grisé, DÉPOSÉ mis en file puis envoyé à la reconnexion', (
+    tester,
+  ) async {
+    service = serviceApi(occupees: 2);
+    reservations = [reservationApi(etat: 'A_BORD')];
+    await demarrer(tester);
+    expect(find.text('Dépose · Hay Riad'), findsOneWidget);
+
+    coupe = true;
+    fabrique.derniere!.emettre('disconnect', 'transport close');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bandeau-hors-ligne')), findsOneWidget);
+    final monte = tester.widget<GrosBouton>(find.byKey(const Key('bouton-monte')));
+    expect(monte.surAppui, isNull);
+
+    await appuyer(tester, 'bouton-depose');
+    expect(
+      find.text('Dépose enregistrée : elle sera envoyée au retour du réseau.'),
+      findsOneWidget,
+    );
+    expect(find.text('1 dépose en attente du réseau'), findsOneWidget);
+    expect(file.valeur, '["r-1"]');
+
+    // Retour du réseau : la reconnexion relit l'état et rejoue la file.
+    coupe = false;
+    fabrique.derniere!.emettre('connect');
+    await tester.pumpAndSettle();
+    expect(api.nombre('/reservations/r-1/depose'), 2);
+    expect(file.valeur, isNull);
+    expect(find.text('1 dépose en attente du réseau'), findsNothing);
+  });
+
+  testWidgets('terminus : visible près de la fin, appui long, puis ligne du sens inverse', (
+    tester,
+  ) async {
+    service = serviceApi(occupees: 2);
+    reservations = [reservationApi(etat: 'A_BORD')];
+    await demarrer(tester);
+    // Ligne de 5 000 m : à 4 600 m, le terminus est à 400 m, au-delà des 300 m.
+    await rouler(tester, abscisse: 4600);
+    expect(find.byKey(const Key('bouton-terminus')), findsNothing);
+    await rouler(tester, abscisse: 4800);
+    expect(find.text('Terminus dans 200 m'), findsOneWidget);
+    // Un simple appui ne fait rien.
+    await appuyer(tester, 'bouton-terminus');
+    expect(api.nombre('/services/courant/terminus'), 0);
+    await appuiLong(tester, 'bouton-terminus');
+    expect(api.nombre('/services/courant/terminus'), 1);
+    expect(tester.widget<Text>(find.byKey(const Key('places-libres'))).data, '6');
+    expect(find.text('Repartir dans l\'autre sens ?'), findsOneWidget);
+    await appuyer(tester, 'bouton-ligne-inverse');
+    expect(service!['ligneId'], 'l-2');
+    expect(find.text('En service · Hay Riad → Agdal'), findsOneWidget);
+    expect(find.text('Repartir dans l\'autre sens ?'), findsNothing);
+  });
+
+  testWidgets('D4 a : écran allumé pendant le service seulement, éteint à la déconnexion', (
+    tester,
+  ) async {
+    service = serviceApi();
+    final container = await demarrer(tester);
+    expect(appareil.ecran, isTrue);
+    // Futur lancé dans la zone de test : on fait avancer les images avant de l'attendre.
+    final deconnexion = container.read(sessionProvider.notifier).deconnecter();
+    await tester.pumpAndSettle();
+    await deconnexion;
+    expect(find.text('Connexion'), findsOneWidget);
+    expect(appareil.ecran, isFalse);
+    expect(gps.flux.hasListener, isFalse);
+  });
+}

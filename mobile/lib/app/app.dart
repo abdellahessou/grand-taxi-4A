@@ -6,6 +6,11 @@ import 'package:go_router/go_router.dart';
 
 import '../auth/page_connexion.dart';
 import '../auth/session.dart';
+import '../chauffeur/page_demande.dart';
+import '../chauffeur/page_en_route.dart';
+import '../chauffeur/page_prise_en_charge.dart';
+import '../chauffeur/page_service.dart';
+import '../chauffeur/service_courant.dart';
 import '../client/page_attente.dart';
 import '../client/page_fin.dart';
 import '../client/page_historique.dart';
@@ -20,7 +25,6 @@ import '../config/themes.dart';
 import '../l10n/app_localizations.dart';
 import '../modeles/reservation.dart';
 import 'dependances.dart';
-import 'page_accueil.dart';
 import '../client/widgets.dart';
 
 /// Écrans imposés par l'état de la réservation du client (5B). Hors réservation active, ces
@@ -44,7 +48,11 @@ final routeurProvider = Provider<GoRouter>((ref) {
   final rafraichir = ValueNotifier<Object?>(ref.read(sessionProvider));
   ref.listen(sessionProvider, (_, s) => rafraichir.value = s);
   final client = ref.watch(saveurProvider) == Saveur.client;
-  if (client) ref.listen(reservationCouranteProvider, (_, e) => rafraichir.value = e);
+  if (client) {
+    ref.listen(reservationCouranteProvider, (_, e) => rafraichir.value = e);
+  } else {
+    ref.listen(serviceCourantProvider, (_, e) => rafraichir.value = e);
+  }
   final tuiles = ref.watch(tuilesActiveesProvider);
   final routeur = GoRouter(
     initialLocation: '/',
@@ -56,7 +64,7 @@ final routeurProvider = Provider<GoRouter>((ref) {
         SessionChargement() => etat.matchedLocation == '/chargement' ? null : '/chargement',
         SessionDeconnectee() => versConnexion ? null : '/connexion',
         SessionConnectee() when client => _redirectionClient(ref, etat.matchedLocation),
-        SessionConnectee() => versConnexion || etat.matchedLocation == '/chargement' ? '/' : null,
+        SessionConnectee() => _redirectionChauffeur(ref, etat.matchedLocation),
       };
     },
     routes: [
@@ -79,11 +87,12 @@ final routeurProvider = Provider<GoRouter>((ref) {
             ),
           ],
         )
-      else
-        GoRoute(
-          path: '/',
-          builder: (_, _) => PageAccueil(tuiles: tuiles),
-        ),
+      else ...[
+        GoRoute(path: '/', builder: (_, _) => const PageService()),
+        GoRoute(path: '/route', builder: (_, _) => const PageEnRoute()),
+        GoRoute(path: '/demande', builder: (_, _) => const PageDemande()),
+        GoRoute(path: '/prise-en-charge', builder: (_, _) => const PagePriseEnCharge()),
+      ],
       if (client) ...[
         GoRoute(path: '/attente', builder: (_, _) => const PageAttente()),
         GoRoute(
@@ -120,6 +129,22 @@ String? _redirectionClient(Ref ref, String lieu) {
     return versListe ? '/taxis' : '/';
   }
   return null;
+}
+
+/// App chauffeur (5C) : l'écran est toujours imposé par l'état du service, comme chez le
+/// client. Une demande passe devant tout (écran 3, son) ; puis le client à prendre en charge
+/// (écran 4) ; sinon l'écran en route (2), ou le démarrage du service (1).
+String? ecranChauffeur(EtatChauffeur e) {
+  if (!e.charge) return '/chargement';
+  if (e.service == null) return '/';
+  if (e.demandes.isNotEmpty) return '/demande';
+  if (e.aPrendre.isNotEmpty) return '/prise-en-charge';
+  return '/route';
+}
+
+String? _redirectionChauffeur(Ref ref, String lieu) {
+  final impose = ecranChauffeur(ref.read(serviceCourantProvider));
+  return lieu == impose ? null : impose;
 }
 
 /// Faux dans les tests de widgets : la carte ne télécharge pas de tuiles.

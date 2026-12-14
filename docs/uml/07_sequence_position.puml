@@ -6,7 +6,7 @@ database "Redis" as R
 participant "Surveillance\n(watchdog)" as WD
 participant "App client\n(abonnée au taxi 42)" as AC
 
-loop toutes les 5 s en mouvement, 30 s à l'arrêt
+loop toutes les 5 s en mouvement, 15 s à l'arrêt
   ACH -> WS : position {lat, lon, vitesse, horodatage}
   WS -> R : GEOADD taxis:ligne:3 ; HSET taxi:42 last_seen
   WS -> R : PUBLISH taxi:42:position

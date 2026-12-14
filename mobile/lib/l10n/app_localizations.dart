@@ -799,6 +799,336 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'{n, plural, =1{place} other{places}}'**
   String placesUnite(int n);
+
+  /// No description provided for @chServiceTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Démarrer le service'**
+  String get chServiceTitre;
+
+  /// No description provided for @chServiceSousTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'À faire à l\'arrêt, avant de quitter la station.'**
+  String get chServiceSousTitre;
+
+  /// No description provided for @chMaLigne.
+  ///
+  /// In fr, this message translates to:
+  /// **'MA LIGNE'**
+  String get chMaLigne;
+
+  /// No description provided for @chMonVehicule.
+  ///
+  /// In fr, this message translates to:
+  /// **'MON VÉHICULE'**
+  String get chMonVehicule;
+
+  /// No description provided for @chVehicule.
+  ///
+  /// In fr, this message translates to:
+  /// **'Taxi n° {numero} · {immatriculation}'**
+  String chVehicule(String numero, String immatriculation);
+
+  /// No description provided for @chAucunVehicule.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun véhicule validé n\'est relié à votre compte. Contactez l\'administrateur.'**
+  String get chAucunVehicule;
+
+  /// No description provided for @chPlacesDepart.
+  ///
+  /// In fr, this message translates to:
+  /// **'PLACES LIBRES AU DÉPART'**
+  String get chPlacesDepart;
+
+  /// No description provided for @chDejaABord.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =0{Aucun passager à bord} =1{1 passager déjà à bord} other{{n} passagers déjà à bord}}'**
+  String chDejaABord(int n);
+
+  /// No description provided for @chBoutonDemarrer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Démarrer'**
+  String get chBoutonDemarrer;
+
+  /// No description provided for @chMoins.
+  ///
+  /// In fr, this message translates to:
+  /// **'Une place libre de moins'**
+  String get chMoins;
+
+  /// No description provided for @chPlus.
+  ///
+  /// In fr, this message translates to:
+  /// **'Une place libre de plus'**
+  String get chPlus;
+
+  /// No description provided for @chEnService.
+  ///
+  /// In fr, this message translates to:
+  /// **'En service · {ligne}'**
+  String chEnService(String ligne);
+
+  /// No description provided for @chPlacesLibres.
+  ///
+  /// In fr, this message translates to:
+  /// **'PLACES LIBRES'**
+  String get chPlacesLibres;
+
+  /// No description provided for @chResumePlaces.
+  ///
+  /// In fr, this message translates to:
+  /// **'{aBord} à bord · {reservees, plural, =0{0 réservée} =1{1 réservée} other{{reservees} réservées}}'**
+  String chResumePlaces(int aBord, int reservees);
+
+  /// No description provided for @chMonte.
+  ///
+  /// In fr, this message translates to:
+  /// **'MONTÉ'**
+  String get chMonte;
+
+  /// No description provided for @chDescendu.
+  ///
+  /// In fr, this message translates to:
+  /// **'DESCENDU'**
+  String get chDescendu;
+
+  /// No description provided for @chAideMonteDescendu.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un appui par passager qui monte ou descend sans l\'app. Les réservations se comptent seules.'**
+  String get chAideMonteDescendu;
+
+  /// No description provided for @chHorsLigneMonte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Hors ligne : MONTÉ et DESCENDU reviennent avec le réseau.'**
+  String get chHorsLigneMonte;
+
+  /// No description provided for @chFinService.
+  ///
+  /// In fr, this message translates to:
+  /// **'Fin de service (appui long)'**
+  String get chFinService;
+
+  /// No description provided for @chAppuiLong.
+  ///
+  /// In fr, this message translates to:
+  /// **'Appui long pour confirmer'**
+  String get chAppuiLong;
+
+  /// No description provided for @chHorsLigne.
+  ///
+  /// In fr, this message translates to:
+  /// **'Hors ligne · reconnexion automatique…'**
+  String get chHorsLigne;
+
+  /// No description provided for @chDeposeTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dépose · {arret}'**
+  String chDeposeTitre(String arret);
+
+  /// No description provided for @chDeposeDetail.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 place réservée} other{{n} places réservées}} · client à bord'**
+  String chDeposeDetail(int n);
+
+  /// No description provided for @chDepose.
+  ///
+  /// In fr, this message translates to:
+  /// **'DÉPOSÉ'**
+  String get chDepose;
+
+  /// No description provided for @chDeposeAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'En temps normal, la dépose est détectée seule près de la destination. Sans réseau, confirmez-la ici : elle sera envoyée au retour de la connexion.'**
+  String get chDeposeAide;
+
+  /// No description provided for @chDeposesEnAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 dépose en attente du réseau} other{{n} déposes en attente du réseau}}'**
+  String chDeposesEnAttente(int n);
+
+  /// No description provided for @chDeposeEnvoyee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dépose confirmée.'**
+  String get chDeposeEnvoyee;
+
+  /// No description provided for @chDeposeEnFile.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dépose enregistrée : elle sera envoyée au retour du réseau.'**
+  String get chDeposeEnFile;
+
+  /// No description provided for @chTerminusTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Terminus dans {m} m'**
+  String chTerminusTitre(int m);
+
+  /// No description provided for @chTerminus.
+  ///
+  /// In fr, this message translates to:
+  /// **'TERMINUS · TOUT LE MONDE DESCEND'**
+  String get chTerminus;
+
+  /// No description provided for @chTerminusAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Appui long : les clients à bord sont déposés et toutes les places redeviennent libres.'**
+  String get chTerminusAide;
+
+  /// No description provided for @chTerminusFait.
+  ///
+  /// In fr, this message translates to:
+  /// **'Terminus : toutes les places sont libres.'**
+  String get chTerminusFait;
+
+  /// No description provided for @chInverseTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Repartir dans l\'autre sens ?'**
+  String get chInverseTitre;
+
+  /// No description provided for @chPlusTard.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plus tard'**
+  String get chPlusTard;
+
+  /// No description provided for @chNouvelleDemande.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nouvelle demande'**
+  String get chNouvelleDemande;
+
+  /// No description provided for @chDemandePlaces.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 place} other{{n} places}}'**
+  String chDemandePlaces(int n);
+
+  /// No description provided for @chDemandeDevant.
+  ///
+  /// In fr, this message translates to:
+  /// **'{arret} · {m} m devant'**
+  String chDemandeDevant(String arret, int m);
+
+  /// No description provided for @chDemandeVa.
+  ///
+  /// In fr, this message translates to:
+  /// **'Va à {arret}, sur votre ligne'**
+  String chDemandeVa(String arret);
+
+  /// No description provided for @chDemandeTaxi.
+  ///
+  /// In fr, this message translates to:
+  /// **'Taxi : {aBord} à bord · {libres, plural, =0{0 libre} =1{1 libre} other{{libres} libres}}'**
+  String chDemandeTaxi(int aBord, int libres);
+
+  /// No description provided for @chExpireDans.
+  ///
+  /// In fr, this message translates to:
+  /// **'Expire dans {s} s'**
+  String chExpireDans(int s);
+
+  /// No description provided for @chAccepter.
+  ///
+  /// In fr, this message translates to:
+  /// **'ACCEPTER'**
+  String get chAccepter;
+
+  /// No description provided for @chRefuser.
+  ///
+  /// In fr, this message translates to:
+  /// **'REFUSER'**
+  String get chRefuser;
+
+  /// No description provided for @chAutresDemandes.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{+1 autre demande} other{+{n} autres demandes}}'**
+  String chAutresDemandes(int n);
+
+  /// No description provided for @chClientA.
+  ///
+  /// In fr, this message translates to:
+  /// **'Client à {m} m'**
+  String chClientA(int m);
+
+  /// No description provided for @chPecDetail.
+  ///
+  /// In fr, this message translates to:
+  /// **'{arret} · {n, plural, =1{1 place réservée} other{{n} places réservées}}'**
+  String chPecDetail(String arret, int n);
+
+  /// No description provided for @chPecCompteurs.
+  ///
+  /// In fr, this message translates to:
+  /// **'{aBord} à bord · {reservees} réservées · {libres} libres'**
+  String chPecCompteurs(int aBord, int reservees, int libres);
+
+  /// No description provided for @chABord.
+  ///
+  /// In fr, this message translates to:
+  /// **'À BORD'**
+  String get chABord;
+
+  /// No description provided for @chAbsent.
+  ///
+  /// In fr, this message translates to:
+  /// **'ABSENT'**
+  String get chAbsent;
+
+  /// No description provided for @chAbsentDans.
+  ///
+  /// In fr, this message translates to:
+  /// **'possible dans {temps}'**
+  String chAbsentDans(String temps);
+
+  /// No description provided for @chAbsentApresAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'possible après l\'attente au point de prise en charge'**
+  String get chAbsentApresAttente;
+
+  /// No description provided for @chAbsentPossible.
+  ///
+  /// In fr, this message translates to:
+  /// **'possible maintenant'**
+  String get chAbsentPossible;
+
+  /// No description provided for @chAbandonner.
+  ///
+  /// In fr, this message translates to:
+  /// **'Abandonner la course (appui long)'**
+  String get chAbandonner;
+
+  /// No description provided for @chPositionIndisponible.
+  ///
+  /// In fr, this message translates to:
+  /// **'Position GPS indisponible : la position n\'est plus envoyée.'**
+  String get chPositionIndisponible;
+
+  /// No description provided for @chPointClient.
+  ///
+  /// In fr, this message translates to:
+  /// **'Client'**
+  String get chPointClient;
+
+  /// No description provided for @chPointTaxi.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mon taxi'**
+  String get chPointTaxi;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -93,6 +93,14 @@ export class ReservationsController {
     return this.reservations.actifsDuChauffeur(u.id);
   }
 
+  /** D6 a (5C) : terminus, tout le monde descend (refusé à plus de terminus_distance_m). */
+  @Post('services/courant/terminus')
+  @Roles('CHAUFFEUR')
+  @HttpCode(200)
+  terminus(@UtilisateurCourant() u: UtilisateurConnecte) {
+    return this.reservations.terminus(u.id);
+  }
+
   /** EF-17 / RM-15. */
   @Post('reservations/:id/accepter')
   @Roles('CHAUFFEUR')
