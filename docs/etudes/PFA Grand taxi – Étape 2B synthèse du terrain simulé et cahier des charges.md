@@ -236,7 +236,7 @@ Le découpage est celui de l'étape 1, mis à jour avec les règles de la partie
 | --- | --- |
 | Noyau | Cycle de vie complet de la réservation (avec Non présenté si l'encadrant l'accepte) ; garantie des places et test de concurrence ; compteur corrigeable par le chauffeur ; position en temps réel (WebSocket + Redis) avec reconnexion simple ; appariement V1 en règles PostGIS sur la même ligne ; app client (géolocalisation, trajet, liste, réservation, suivi) ; app chauffeur (ligne, places, Accepter / Refuser, carte, dépose) ; JWT par rôle ; simulateur sur les 2 lignes |
 | Important mais simplifiable | Back-office minimal ; notifications push sur 3 événements ; appariement V2 à poids fixes ; trajet croisé simple (RM-09) ; historique et note de 1 à 5 ; gestion simple de la perte de réseau ; navigation par app externe ; module IA simple ; docker-compose et CI minimale ; modération minimale |
-| Extensions | Paiement mobile ; trajets croisés avancés (correspondances, détours en milieu de ligne) ; réservation à l'avance ; acceptation automatique ou vocale côté chauffeur ; météo dans le modèle IA ; plusieurs villes peuplées ; mode hors ligne complet ; partage du trajet avec un proche |
+| Extensions | Paiement mobile ; trajets croisés avancés (correspondances, détours en milieu de ligne) ; réservation à l'avance ; acceptation automatique ou vocale côté chauffeur ; navigation externe vers le point de prise en charge (EF-24) ; météo dans le modèle IA ; plusieurs villes peuplées ; mode hors ligne complet ; partage du trajet avec un proche |
 
 Le partage du trajet avec un proche est demandé dans les scénarios (U02, U14) mais n'est pas dans le sujet : il est classé en extension.
 
@@ -276,7 +276,7 @@ Niveau : N = noyau, S = important mais simplifiable, E = extension. La dernière
 | EF-21 | Le chauffeur confirme la dépose en un appui si elle n'a pas été détectée ; les places se libèrent | N | RM-06 |
 | EF-22 | Le chauffeur marque un client absent après 2 min d'attente | N (si validé) | RM-07 |
 | EF-23 | Le chauffeur change de ligne en un geste quand il n'a aucune réservation en cours | S | RM-13 ; C05 |
-| EF-24 | Le chauffeur ouvre une app de navigation externe vers le point de prise en charge | S | P4 ; C02, C06 |
+| EF-24 | Le chauffeur ouvre une app de navigation externe vers le point de prise en charge | E | P4 ; C02, C06. Passée en extension en 5C : la ligne est fixe, la carte de l'app suffit, et changer d'app en conduisant va contre ENF-09 |
 | EF-25 | Le chauffeur voit les lignes et créneaux où la demande prévue est forte | S | Module IA |
 | EF-26 | Le chauffeur termine son service ; son taxi disparaît des résultats | N | Sujet |
 
@@ -333,7 +333,7 @@ Les valeurs cibles sont des objectifs de départ, à mesurer avec le simulateur 
 | ENF-01 | Cohérence | Aucune surréservation en concurrence | 0 surréservation sur 100 essais où 50 clients visent en même temps la dernière place | RM-01 |
 | ENF-02 | Performance | Temps de réponse d'une demande de réservation | p95 < 500 ms avec 10 taxis et 50 clients simulés | Le chauffeur n'a que 30 s pour répondre (RM-04) |
 | ENF-03 | Temps réel | Retard entre l'envoi d'une position et son affichage chez le client | p95 < 3 s en réseau normal | Suivi en direct (U06) |
-| ENF-04 | Temps réel / batterie | Fréquence d'envoi de la position chauffeur | Toutes les 5 s en mouvement, toutes les 30 s à l'arrêt | Compromis fluidité / batterie |
+| ENF-04 | Temps réel / batterie | Fréquence d'envoi de la position chauffeur | Toutes les 5 s en mouvement, toutes les 15 s à l'arrêt (sous le seuil « non à jour » de 20 s, ENF-05) ; valeurs lues dans la table `parametre` | Compromis fluidité / batterie |
 | ENF-05 | Fiabilité | Détection d'un taxi déconnecté | Marqué « non à jour » après 20 s sans position, retiré des résultats après 60 s | Ne pas proposer un taxi fantôme |
 | ENF-06 | Fiabilité | Reconnexion après une coupure | Automatique, moins de 10 s après le retour du réseau | Aucun geste du chauffeur en conduisant |
 | ENF-07 | Notifications | Délai de réception d'une notification push | Moins de 10 s dans 95 % des cas (dépend de FCM) | Le client n'a pas l'app ouverte |
@@ -369,6 +369,7 @@ Les valeurs cibles sont des objectifs de départ, à mesurer avec le simulateur 
 | HR-7 | Heures de pointe 07:30–09:30 et 17:30–19:30 (fichiers GeoJSON) | Aucune réponse ne les donne directement ; à confirmer |
 | HR-8 | M6 : annulation libre, sans pénalité | Observation des annulations sur le simulateur ; avis de l'encadrant |
 | HR-9 | P5 : support dans le même back-office que l'administrateur | Choix de conception à l'étape suivante |
+| HR-12 | Emplacement des deux arrêts « Avenue Moulay Hassan » : 1 322 m sur Bab Chellah → Hay Riad (avant 1 600 m) et 8 787 m sur Hay Riad → Bab Chellah (avant 8 892 m). Le tracé passe deux fois près de chacun, et la règle du premier passage (partie 5B-bis) a choisi le premier | Sur place, noter de quel côté de l'avenue les taxis s'arrêtent, puis corriger l'abscisse si besoin |
 
 ## 7. Points à faire valider par l'encadrant
 
