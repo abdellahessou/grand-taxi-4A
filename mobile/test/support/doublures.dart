@@ -114,6 +114,20 @@ class PriseSimulee implements PriseSocket {
   void surTout(void Function(String evenement, Object? donnees) traitement) =>
       _tout.add(traitement);
 
+  /// 5C : accusés des émissions du client (positions). Par défaut : position acceptée.
+  final emissions = <(String, Object?)>[];
+  FutureOr<Object?> Function(String evenement, Object? donnees) accuser = (_, _) => {
+    'ok': true,
+    'abscisse': 0,
+    'aLaStation': false,
+  };
+
+  @override
+  Future<Object?> emettreAvecAccuse(String evenement, Object? donnees, Duration delai) async {
+    emissions.add((evenement, donnees));
+    return accuser(evenement, donnees);
+  }
+
   /// Événement réservé de socket.io (connect, disconnect, connect_error).
   void emettre(String evenement, [Object? donnees]) {
     for (final t in _traitements[evenement] ?? const <void Function(Object?)>[]) {

@@ -346,5 +346,207 @@
         "type": "int"
       }
     }
-  }
+  },
+  "chServiceTitre": "Démarrer le service",
+  "chServiceSousTitre": "À faire à l'arrêt, avant de quitter la station.",
+  "chMaLigne": "MA LIGNE",
+  "chMonVehicule": "MON VÉHICULE",
+  "chVehicule": "Taxi n° {numero} · {immatriculation}",
+  "@chVehicule": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      },
+      "immatriculation": {
+        "type": "String"
+      }
+    }
+  },
+  "chAucunVehicule": "Aucun véhicule validé n'est relié à votre compte. Contactez l'administrateur.",
+  "chPlacesDepart": "PLACES LIBRES AU DÉPART",
+  "chDejaABord": "{n, plural, =0{Aucun passager à bord} =1{1 passager déjà à bord} other{{n} passagers déjà à bord}}",
+  "@chDejaABord": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "chBoutonDemarrer": "Démarrer",
+  "chMoins": "Une place libre de moins",
+  "chPlus": "Une place libre de plus",
+  "chEnService": "En service · {ligne}",
+  "@chEnService": {
+    "placeholders": {
+      "ligne": {
+        "type": "String"
+      }
+    }
+  },
+  "chPlacesLibres": "PLACES LIBRES",
+  "chResumePlaces": "{aBord} à bord · {reservees, plural, =0{0 réservée} =1{1 réservée} other{{reservees} réservées}}",
+  "@chResumePlaces": {
+    "placeholders": {
+      "aBord": {
+        "type": "int"
+      },
+      "reservees": {
+        "type": "int"
+      }
+    }
+  },
+  "chMonte": "MONTÉ",
+  "chDescendu": "DESCENDU",
+  "chAideMonteDescendu": "Un appui par passager qui monte ou descend sans l'app. Les réservations se comptent seules.",
+  "chHorsLigneMonte": "Hors ligne : MONTÉ et DESCENDU reviennent avec le réseau.",
+  "chFinService": "Fin de service (appui long)",
+  "chAppuiLong": "Appui long pour confirmer",
+  "chHorsLigne": "Hors ligne · reconnexion automatique…",
+  "chDeposeTitre": "Dépose · {arret}",
+  "@chDeposeTitre": {
+    "placeholders": {
+      "arret": {
+        "type": "String"
+      }
+    }
+  },
+  "chDeposeDetail": "{n, plural, =1{1 place réservée} other{{n} places réservées}} · client à bord",
+  "@chDeposeDetail": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "chDepose": "DÉPOSÉ",
+  "chDeposeAide": "En temps normal, la dépose est détectée seule près de la destination. Sans réseau, confirmez-la ici : elle sera envoyée au retour de la connexion.",
+  "chDeposesEnAttente": "{n, plural, =1{1 dépose en attente du réseau} other{{n} déposes en attente du réseau}}",
+  "@chDeposesEnAttente": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "chDeposeEnvoyee": "Dépose confirmée.",
+  "chDeposeEnFile": "Dépose enregistrée : elle sera envoyée au retour du réseau.",
+  "chTerminusTitre": "Terminus dans {m} m",
+  "@chTerminusTitre": {
+    "placeholders": {
+      "m": {
+        "type": "int"
+      }
+    }
+  },
+  "chTerminus": "TERMINUS · TOUT LE MONDE DESCEND",
+  "chTerminusAide": "Appui long : les clients à bord sont déposés et toutes les places redeviennent libres.",
+  "chTerminusFait": "Terminus : toutes les places sont libres.",
+  "chInverseTitre": "Repartir dans l'autre sens ?",
+  "chPlusTard": "Plus tard",
+  "chNouvelleDemande": "Nouvelle demande",
+  "chDemandePlaces": "{n, plural, =1{1 place} other{{n} places}}",
+  "@chDemandePlaces": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "chDemandeDevant": "{arret} · {m} m devant",
+  "@chDemandeDevant": {
+    "placeholders": {
+      "arret": {
+        "type": "String"
+      },
+      "m": {
+        "type": "int"
+      }
+    }
+  },
+  "chDemandeVa": "Va à {arret}, sur votre ligne",
+  "@chDemandeVa": {
+    "placeholders": {
+      "arret": {
+        "type": "String"
+      }
+    }
+  },
+  "chDemandeTaxi": "Taxi : {aBord} à bord · {libres, plural, =0{0 libre} =1{1 libre} other{{libres} libres}}",
+  "@chDemandeTaxi": {
+    "placeholders": {
+      "aBord": {
+        "type": "int"
+      },
+      "libres": {
+        "type": "int"
+      }
+    }
+  },
+  "chExpireDans": "Expire dans {s} s",
+  "@chExpireDans": {
+    "placeholders": {
+      "s": {
+        "type": "int"
+      }
+    }
+  },
+  "chAccepter": "ACCEPTER",
+  "chRefuser": "REFUSER",
+  "chAutresDemandes": "{n, plural, =1{+1 autre demande} other{+{n} autres demandes}}",
+  "@chAutresDemandes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "chClientA": "Client à {m} m",
+  "@chClientA": {
+    "placeholders": {
+      "m": {
+        "type": "int"
+      }
+    }
+  },
+  "chPecDetail": "{arret} · {n, plural, =1{1 place réservée} other{{n} places réservées}}",
+  "@chPecDetail": {
+    "placeholders": {
+      "arret": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "chPecCompteurs": "{aBord} à bord · {reservees} réservées · {libres} libres",
+  "@chPecCompteurs": {
+    "placeholders": {
+      "aBord": {
+        "type": "int"
+      },
+      "reservees": {
+        "type": "int"
+      },
+      "libres": {
+        "type": "int"
+      }
+    }
+  },
+  "chABord": "À BORD",
+  "chAbsent": "ABSENT",
+  "chAbsentDans": "possible dans {temps}",
+  "@chAbsentDans": {
+    "placeholders": {
+      "temps": {
+        "type": "String"
+      }
+    }
+  },
+  "chAbsentApresAttente": "possible après l'attente au point de prise en charge",
+  "chAbsentPossible": "possible maintenant",
+  "chAbandonner": "Abandonner la course (appui long)",
+  "chPositionIndisponible": "Position GPS indisponible : la position n'est plus envoyée.",
+  "chPointClient": "Client",
+  "chPointTaxi": "Mon taxi"
 }

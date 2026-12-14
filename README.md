@@ -378,6 +378,26 @@ ajouts :
 - `creer:comptes-demo` crée aussi un deuxième client (`DEMO_CLIENT2_*`, `0610000003` par
   défaut) pour le test de la dernière place disputée.
 
+## App chauffeur (partie 5C)
+
+Écrans, permissions et démo : [mobile/README.md](mobile/README.md#app-chauffeur-partie-5c).
+Côté API :
+
+| Route | Rôle | Réf. |
+|---|---|---|
+| `GET /services/vehicules` : véhicules validés du chauffeur, agrément en cours de validité | CHAUFFEUR | D1 a |
+| `POST /services/courant/terminus` (200 : `{ service, terminees }`) | CHAUFFEUR | D6 a, RM-13 |
+| `GET /parametres/publics` : en plus, `arret_vitesse_kmh` et `terminus_distance_m` | tout utilisateur connecté | A6 |
+
+- Terminus, en une transaction (`FOR UPDATE` sur le service) : chaque réservation À bord passe
+  à TERMINEE (acteur CHAUFFEUR) et `places_occupees` revient à 0 (passagers hors app compris).
+  409 si le taxi est à plus de `terminus_distance_m` (300 m, migration 013) de la fin du tracé,
+  si sa position date de plus de `position_non_a_jour_s`, ou si une réservation attend encore
+  sa prise en charge. Le chauffeur choisit ensuite la ligne du sens inverse avec
+  `PATCH /services/courant/ligne`.
+- `arret_vitesse_kmh` est publié pour que l'app ne recopie pas le seuil « à l'arrêt » de l'API
+  (cadence de 15 s, bouton d'abandon) : une seule valeur, dans la table `parametre`.
+
 ## Vérifications
 
 ```powershell
