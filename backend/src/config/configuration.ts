@@ -1,5 +1,6 @@
 import { Bbox, lireBbox } from '../lignes/geojson';
 import { lireOriginesCors } from './cors';
+import { lireTrustProxy } from './proxy';
 
 export interface Configuration {
   port: number;
@@ -14,6 +15,8 @@ export interface Configuration {
   osrmUrl: string | null;
   /** 5A (D5) : origines autorisées par CORS (REST et socket.io). Vide : CORS désactivé. */
   corsOrigines: string[];
+  /** 5D : nombre de proxys de confiance devant l'API (1 derrière nginx), ou null. */
+  trustProxy: number | null;
 }
 
 function entierPositif(env: Record<string, unknown>, cle: string, defaut: number): number {
@@ -40,6 +43,7 @@ export function validerEnvironnement(env: Record<string, unknown>): Record<strin
   entierPositif(env, 'JWT_REFRESH_DUREE_S', 2_592_000);
   lireBbox(env.RABAT_BBOX as string);
   lireOriginesCors(env.CORS_ORIGINES);
+  lireTrustProxy(env.TRUST_PROXY);
   // HS256 : un secret court se casse par force brute hors ligne à partir d'un seul jeton.
   if ((env.JWT_SECRET as string).length < 32) {
     throw new Error('JWT_SECRET trop court : 32 caractères minimum');
@@ -57,4 +61,5 @@ export default (): Configuration => ({
   rabatBbox: lireBbox(process.env.RABAT_BBOX),
   osrmUrl: process.env.OSRM_URL ? process.env.OSRM_URL.replace(/\/+$/, '') : null,
   corsOrigines: lireOriginesCors(process.env.CORS_ORIGINES),
+  trustProxy: lireTrustProxy(process.env.TRUST_PROXY),
 });

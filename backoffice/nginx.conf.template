@@ -1,0 +1,46 @@
+# Back-office (5D, D2 a et D3 a). Les variables ${API_HOTE} et ${API_PORT} sont remplacées au
+# démarrage du conteneur ; les variables de nginx ($uri, $host…) ne sont pas touchées.
+server {
+  listen 80;
+  server_name _;
+  root /usr/share/nginx/html;
+  server_tokens off;
+
+  # D3 a : CSP stricte. Scripts et appels réseau seulement depuis la même origine ; images des
+  # tuiles OpenStreetMap ; styles en ligne nécessaires à Leaflet et recharts (attributs style).
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+  add_header X-Content-Type-Options nosniff always;
+  add_header Referrer-Policy strict-origin-when-cross-origin always;
+  add_header X-Frame-Options DENY always;
+
+  # L'API, sans le préfixe /api (même règle que le proxy de Vite en développement).
+  location /api/ {
+    proxy_pass http://${API_HOTE}:${API_PORT}/;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    # Adresse réelle du client : l'API (TRUST_PROXY=1) s'en sert pour la limite de /auth.
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    client_max_body_size 2m;   # import d'une ligne GeoJSON
+  }
+
+  # Fichiers du build : noms avec empreinte, gardés en cache un an.
+  location /assets/ {
+    expires 1y;
+    add_header Cache-Control "public, immutable" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header X-Content-Type-Options nosniff always;
+    try_files $uri =404;
+  }
+
+  # Application d'une page : toute autre adresse renvoie index.html (routes React).
+  location / {
+    add_header Cache-Control "no-cache" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header X-Frame-Options DENY always;
+    try_files $uri /index.html;
+  }
+}
