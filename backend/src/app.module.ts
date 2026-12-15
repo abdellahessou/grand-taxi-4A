@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import configuration, { validerEnvironnement } from './config/configuration';
 import { AuthModule } from './auth/auth.module';
+import { BackofficeModule } from './backoffice/backoffice.module';
 import { ChauffeursModule } from './chauffeurs/chauffeurs.module';
 import { DatabaseModule } from './database/database.module';
 import { EtatTaxiModule } from './etat-taxi/etat-taxi.store';
@@ -18,6 +19,7 @@ import { TempsReelModule } from './temps-reel/temps-reel.module';
 
 @Module({
   imports: [
+    BackofficeModule,
     ConfigModule.forRoot({
       isGlobal: true,
       // Le .env est à la racine du dépôt ; dans Docker, compose fournit les variables.

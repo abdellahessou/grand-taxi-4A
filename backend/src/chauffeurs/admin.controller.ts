@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
-import { Roles } from '../auth/decorateurs';
+import { Roles, UtilisateurCourant } from '../auth/decorateurs';
+import type { UtilisateurConnecte } from '../auth/types';
 import { AdminService } from './admin.service';
 import { FiltreChauffeursDto, StatutDto, SuspensionDto } from './dto/admin.dto';
 
@@ -34,7 +35,11 @@ export class AdminController {
   /** P5 / HR-9 : le support partage ce back-office avec des droits réduits. */
   @Roles('ADMIN', 'SUPPORT')
   @Patch('utilisateurs/:id/suspension')
-  suspendre(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SuspensionDto) {
-    return this.admin.suspendre(id, dto.suspendu);
+  suspendre(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SuspensionDto,
+    @UtilisateurCourant() u: UtilisateurConnecte,
+  ) {
+    return this.admin.suspendre(id, dto.suspendu, u.id);
   }
 }

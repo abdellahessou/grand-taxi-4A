@@ -286,7 +286,7 @@ Niveau : N = noyau, S = important mais simplifiable, E = extension. La dernière
 | --- | --- | --- | --- |
 | EF-27 | L'administrateur valide ou refuse un chauffeur, un véhicule et un agrément, en distinguant le titulaire de l'agrément du chauffeur | S | RM-14 |
 | EF-28 | L'administrateur gère les villes et les lignes, avec import d'un fichier GeoJSON par ligne et par sens | S | M4 |
-| EF-29 | L'administrateur modifie les seuils : délai d'expiration, corridor, marche maximale, déviation, attente du client absent | S | RM-04, RM-07, RM-09, RM-16 |
+| EF-29 | L'administrateur modifie les seuils : délai d'expiration, corridor, marche maximale, déviation, attente du client absent. Chaque changement garde qui l'a fait et quand. En 5D : délai d'expiration, corridor et attente du client absent, dans des bornes (HR-13) ; marche maximale et déviation (RM-16) arrivent en S11–S12. Aucun seuil de détour : l'encadrant a répondu que le taxi ne fait aucun détour pour un client (RM-09) ; la clé detour_max_s est retirée (migration 015) | S | RM-04, RM-07, RM-09, RM-16 |
 | EF-30 | L'administrateur consulte les statistiques : réservations par ligne et par créneau, taux d'expiration et de refus, prévision de demande | S | Sujet |
 
 ### Support / modération
@@ -370,6 +370,7 @@ Les valeurs cibles sont des objectifs de départ, à mesurer avec le simulateur 
 | HR-8 | M6 : annulation libre, sans pénalité | Observation des annulations sur le simulateur ; avis de l'encadrant |
 | HR-9 | P5 : support dans le même back-office que l'administrateur | Choix de conception à l'étape suivante |
 | HR-12 | Emplacement des deux arrêts « Avenue Moulay Hassan » : 1 322 m sur Bab Chellah → Hay Riad (avant 1 600 m) et 8 787 m sur Hay Riad → Bab Chellah (avant 8 892 m). Le tracé passe deux fois près de chacun, et la règle du premier passage (partie 5B-bis) a choisi le premier | Sur place, noter de quel côté de l'avenue les taxis s'arrêtent, puis corriger l'abscisse si besoin |
+| HR-13 | Bornes des seuils modifiables dans le back-office (EF-29) : délai d'expiration de la demande entre 15 et 120 s, corridor entre 100 et 800 m, attente avant « client absent » entre 60 et 600 s. Le détour du taxi n'est pas paramétrable : l'encadrant a tranché, aucun détour (RM-09) | Demander aux chauffeurs combien de temps ils mettent à répondre et combien de temps ils attendent un client ; mesurer avec le simulateur l'effet du corridor sur le nombre de taxis proposés |
 
 ## 7. Points à faire valider par l'encadrant
 

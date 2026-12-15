@@ -398,6 +398,43 @@ Côté API :
 - `arret_vitesse_kmh` est publié pour que l'app ne recopie pas le seuil « à l'arrêt » de l'API
   (cadence de 15 s, bouton d'abandon) : une seule valeur, dans la table `parametre`.
 
+## Back-office (partie 5D)
+
+React (Vite) servi par nginx sur http://localhost:8080 avec `docker compose up -d --build`.
+nginx relaie `/api` vers le backend : une seule origine, aucun CORS à ouvrir. Connexion avec un
+compte ADMIN ou SUPPORT (`npm run creer:admin` depuis `backend/`). Détails, développement et
+tests : [backoffice/README.md](backoffice/README.md). Routes ajoutées :
+
+| Route | Rôle | Réf. |
+|---|---|---|
+| `GET /admin/utilisateurs?telephone=&role=` (50 au plus) | ADMIN, SUPPORT | EF-32 |
+| `GET /admin/signalements?statut=`, `PATCH /admin/signalements/:id` `{ statut }` | ADMIN, SUPPORT | EF-31 |
+| `GET /admin/evaluations?masquee=`, `PATCH /admin/evaluations/:reservationId` `{ masquee }` | ADMIN, SUPPORT | EF-33 |
+| `GET /admin/annulations?jours=30&min=3` | ADMIN, SUPPORT | EF-34, RM-08 |
+| `GET /admin/parametres`, `PATCH /admin/parametres/:cle` `{ valeur }` | ADMIN | EF-29 |
+| `GET /admin/statistiques?du=&au=&ligneId=` | ADMIN | EF-30 |
+| `GET /admin/villes` | ADMIN | EF-28 |
+
+- Signalements (migration 014) : OUVERT, TRAITE ou CLASSE ; `traite_par` et `traite_le` gardent
+  qui a traité et quand. L'historique de la course reste `GET /reservations/:id` (4C).
+- Évaluations : masquer ou réafficher recalcule la note du chauffeur dans la même transaction
+  (`recalculerNoteMoyenne`, 5B).
+- Annulations : annulations par le client après ACCEPTEE. Seuil de 3 en 30 jours : hypothèse,
+  réglable dans la requête, sans sanction automatique.
+- Paramètres : liste blanche de trois clés, bornes en hypothèse (HR-13) :
+  `expiration_demande_s` 15 à 120 s, `corridor_m` 100 à 800 m, `attente_absent_s` 60 à 600 s.
+  Une autre clé donne 404, une valeur hors bornes 400. Chaque changement garde `modifie_par` et
+  `modifie_le` (migration 014) et vide le cache de 5 s des seuils. `detour_max_s` est retirée
+  (migration 015) : aucun détour du taxi (RM-09, réponse de l'encadrant).
+- Statistiques : SQL à la demande, jours UTC `[du, au]` (7 derniers jours par défaut), créneaux
+  d'une heure sur l'heure UTC de la demande, puisque l'heure de Rabat est UTC depuis le 20/09/2026
+  (décision de 4D). La prévision (EF-45) reste vide jusqu'au module IA.
+- Suspension : le support ne suspend ni un ADMIN (403) ni son propre compte (409).
+- Adresse réelle derrière nginx : nginx transmet `X-Forwarded-For` et `X-Real-IP`, et le
+  backend reçoit `TRUST_PROXY=1` dans docker-compose (Express fait confiance à un seul proxy).
+  La limite de 5 requêtes `/auth` par minute (D9a) compte donc chaque client à part. Sans
+  `TRUST_PROXY` (vide par défaut), un `X-Forwarded-For` envoyé par un client est ignoré.
+
 ## Vérifications
 
 ```powershell
@@ -439,7 +476,7 @@ complet de la réservation, idempotence, expiration, compteur +1/−1 et concurr
 approche, attente et client absent, dépose automatique, gardes, surveillance, recherche, deux
 instances de l'API, changement de ligne et notifications. `app-client-5b.int-spec.ts` couvre la note
 et le recalcul de la moyenne, le signalement, « Je descends ici » (droits, état, position non à
-jour, point projeté, fin de course automatique) et la liste blanche de `/parametres/publics`. Les données créées sont supprimées à la
+jour, point projeté, fin de course automatique) et la liste blanche de `/parametres/publics`. `backoffice-5d.int-spec.ts` couvre les droits ADMIN et SUPPORT, la recherche de comptes, la suspension (pas d'ADMIN, pas soi-même), le suivi des signalements, le masquage d'une évaluation, les annulations répétées, les bornes des paramètres et les créneaux en UTC (une réservation à 08:30 UTC tombe dans le créneau 08h). `trust-proxy-5d.int-spec.ts` garde le vrai limiteur de `/auth` : sans `TRUST_PROXY`, un `X-Forwarded-For` inventé est ignoré ; avec `TRUST_PROXY=1`, deux adresses ont chacune leur limite de 5 par minute. Les données créées sont supprimées à la
 fin, refresh tokens et clés Redis compris.
 
 `npm run test:concurrence` applique ENF-01 tel qu'il est écrit dans le cahier des charges : 100 essais
