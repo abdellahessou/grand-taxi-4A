@@ -66,6 +66,8 @@ services:
       OSRM_URL: http://osrm:5000
       # 5A (D5) : vide par défaut, donc CORS désactivé. Voir .env.example.
       CORS_ORIGINES: ${CORS_ORIGINES:-}
+      # 5D : un seul proxy de confiance (nginx du back-office) ; req.ip = adresse réelle.
+      TRUST_PROXY: "1"
     ports:
       - "${PORT:-3000}:${PORT:-3000}"
     depends_on:
@@ -79,6 +81,19 @@ services:
       timeout: 3s
       retries: 6
       start_period: 15s
+    restart: unless-stopped
+
+  # 5D : back-office React servi par nginx, qui relaie /api vers le backend (D2 a).
+  backoffice:
+    build: ./backoffice
+    environment:
+      API_HOTE: backend
+      API_PORT: ${PORT:-3000}
+    ports:
+      - "${BACKOFFICE_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

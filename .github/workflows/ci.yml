@@ -63,6 +63,29 @@ jobs:
       - name: Build de l'image du backend
         run: docker build -t grand-taxi-backend:${{ github.sha }} backend
 
+  # 5D : back-office React. Lint, typage et build, tests Vitest (API simulée), puis l'image nginx.
+  backoffice:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backoffice
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backoffice/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Image Docker
+        run: docker build -t grand-taxi-backoffice:${{ github.sha }} .
+
   # 5A : apps Flutter (client et chauffeur). Analyse stricte, tests, puis build web des deux
   # points d'entrée pour vérifier qu'ils compilent (le build Android demande le SDK et le NDK :
   # trop lent pour chaque push, il est vérifié sur le poste).

@@ -350,6 +350,28 @@ void main() {
     );
   });
 
+  testWidgets('durée de blocage lue sur le serveur (EF-29 : expiration réglée à 60 s)', (
+    tester,
+  ) async {
+    reserver = (r) {
+      courante = reservationApi(expireLe: '2026-12-13T10:01:00.000Z');
+      return ReponseSimulee(201, courante, {'date': 'Sun, 13 Dec 2026 10:00:05 GMT'});
+    };
+    await app.demarrer(tester);
+    await rechercherHayRiad(tester);
+    await tester.tap(find.text('Taxi n° 142'));
+    await tester.pumpAndSettle();
+    // L'écran de réservation ne donne aucune durée en dur : elle n'est connue qu'à la réponse.
+    expect(find.textContaining('30 s'), findsNothing);
+    await tester.tap(find.byKey(const Key('bouton-demander')));
+    await tester.pumpAndSettle();
+    // expireLe − Date du serveur = 55 s, et non 30 − 5.
+    expect(find.text('55 s'), findsOneWidget);
+    ReservationCouranteNotifier.maintenant = () => horloge.add(const Duration(seconds: 25));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('30 s'), findsOneWidget);
+  });
+
   testWidgets('annulation pendant l’attente, après confirmation', (tester) async {
     await app.demarrer(tester);
     await rechercherHayRiad(tester);

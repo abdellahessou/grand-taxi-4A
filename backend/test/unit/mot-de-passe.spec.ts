@@ -1,5 +1,11 @@
 import { hacherMotDePasse, verifierMotDePasse } from '../../src/auth/mot-de-passe';
 
+// scrypt avec N = 131 072 (minimum recommandé par l'OWASP) : environ 1 s par hachage sur un
+// poste calme. Chaque test en calcule 3 ou 4 ; les 5 s par défaut de Jest sont dépassées dès que
+// la machine est chargée (workers Jest en parallèle, build Docker). Le paramètre de sécurité ne
+// change pas : seul le délai accordé au test augmente.
+jest.setTimeout(30_000);
+
 describe('mot de passe (D1a, scrypt)', () => {
   it('produit un hash différent à chaque appel grâce au sel', async () => {
     const a = await hacherMotDePasse('motdepasse-1');

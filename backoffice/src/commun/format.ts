@@ -1,0 +1,32 @@
+/**
+ * Dates affichées à l'heure de Rabat. Depuis le 20/09/2026, l'heure légale de Rabat est UTC
+ * (décision de 4D) : on affiche donc l'heure UTC, sans fuseau calculé par une bibliothèque.
+ */
+export function dateHeure(iso: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+
+export const LIBELLES_STATUT: Record<string, string> = {
+  EN_ATTENTE: 'En attente',
+  VALIDE: 'Validé',
+  REFUSE: 'Refusé',
+  OUVERT: 'Ouvert',
+  TRAITE: 'Traité',
+  CLASSE: 'Classé sans suite',
+};
+
+export const LIBELLES_MOTIF: Record<string, string> = {
+  CONDUITE_DANGEREUSE: 'Conduite dangereuse',
+  COMPORTEMENT: 'Comportement',
+  TARIF_NON_RESPECTE: 'Tarif non respecté',
+  ABSENT_AU_RENDEZ_VOUS: 'Absent au rendez-vous',
+  AUTRE: 'Autre',
+};
+
+/** Jour UTC au format AAAA-MM-JJ, décalé de [jours]. */
+export function jourUtc(jours = 0, depuis = new Date()): string {
+  return new Date(depuis.getTime() + jours * 86_400_000).toISOString().slice(0, 10);
+}

@@ -1,0 +1,153 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import type { ChauffeurDossier, Parametre, Statistiques } from '../api/types';
+import { ADMIN, ApiSimulee, clientConnecte } from '../test/api-simulee';
+import { rendreApp } from '../test/rendu';
+import { creneaux } from './Statistiques';
+
+// Leaflet a besoin d'un vrai navigateur : la carte est remplacée par un témoin.
+vi.mock('./CarteLigne', () => ({
+  CarteLigne: ({ ligne }: { ligne: { nom: string } }) => <div>carte de {ligne.nom}</div>,
+}));
+
+const DOSSIER: ChauffeurDossier = {
+  id: 'ch-1',
+  utilisateurId: 'u-ch',
+  telephone: '0622222222',
+  numeroPermis: 'P-1',
+  statut: 'EN_ATTENTE',
+  suspendu: false,
+  vehicules: [
+    {
+      id: 'v-1',
+      immatriculation: '12345-A-1',
+      numeroTaxi: '142',
+      capacite: 6,
+      statut: 'EN_ATTENTE',
+      agrement: { id: 'ag-1', numero: 'AG-9', statut: 'VALIDE', dateFin: '2027-12-31', titulaire: 'Titulaire' },
+    },
+  ],
+};
+
+describe('Chauffeurs (EF-27)', () => {
+  it('valide séparément le chauffeur et le véhicule', async () => {
+    const sim = new ApiSimulee()
+      .sur('GET /admin/chauffeurs?statut=EN_ATTENTE', [DOSSIER])
+      .sur('PATCH /admin/chauffeurs/ch-1/statut', { id: 'ch-1', statut: 'VALIDE' })
+      .sur('PATCH /admin/vehicules/v-1/statut', { id: 'v-1', statut: 'REFUSE' });
+    rendreApp(clientConnecte(sim, ADMIN), '/chauffeurs');
+    await userEvent.click(await screen.findByRole('button', { name: 'Valider le chauffeur 0622222222' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Refuser le véhicule 12345-A-1' }));
+    expect(sim.appelsA('PATCH', '/admin/chauffeurs/ch-1/statut')[0]!.corps).toEqual({ statut: 'VALIDE' });
+    expect(sim.appelsA('PATCH', '/admin/vehicules/v-1/statut')[0]!.corps).toEqual({ statut: 'REFUSE' });
+    // L'agrément déjà validé n'offre plus que le refus.
+    expect(screen.queryByRole('button', { name: "Valider l'agrément AG-9" })).toBeNull();
+  });
+});
+
+const PARAMETRE: Parametre = {
+  cle: 'expiration_demande_s',
+  valeur: 30,
+  min: 15,
+  max: 120,
+  unite: 's',
+  libelle: 'Délai de réponse du chauffeur avant expiration de la demande (RM-04)',
+  modifieLe: '2026-12-15T08:30:00.000Z',
+  modifiePar: '0600000001',
+};
+
+describe('Paramètres (EF-29, D8 a)', () => {
+  it('affiche la dernière modification (heure de Rabat = UTC) et refuse une valeur hors bornes', async () => {
+    const sim = new ApiSimulee()
+      .sur('GET /admin/parametres', [PARAMETRE])
+      .sur('PATCH /admin/parametres/expiration_demande_s', { ...PARAMETRE, valeur: 45 });
+    rendreApp(clientConnecte(sim, ADMIN), '/parametres');
+    expect(await screen.findByText(/Dernière modification : 15\/12\/2026 08:30 par 0600000001/)).toBeInTheDocument();
+    expect(screen.queryByText(/detour_max_s/)).toBeNull();
+    const champ = screen.getByRole('spinbutton');
+    const bouton = screen.getByRole('button', { name: 'Enregistrer' });
+    await userEvent.clear(champ);
+    await userEvent.type(champ, '121');
+    expect(bouton).toBeDisabled();
+    await userEvent.clear(champ);
+    await userEvent.type(champ, '45');
+    await userEvent.click(bouton);
+    expect(sim.appelsA('PATCH', '/admin/parametres/')[0]!.corps).toEqual({ valeur: 45 });
+  });
+});
+
+const STATS: Statistiques = {
+  du: '2026-10-05',
+  au: '2026-10-05',
+  total: 2,
+  tauxExpiration: 0,
+  tauxRefus: 50,
+  parLigne: [
+    {
+      ligneId: 'l-1',
+      nom: 'Agdal → Hay Riad',
+      total: 2,
+      terminees: 0,
+      refusees: 1,
+      expirees: 0,
+      annulees: 0,
+      nonPresentees: 0,
+      placesTransportees: 0,
+      tauxExpiration: 0,
+      tauxRefus: 50,
+    },
+  ],
+  parCreneau: [
+    { ligneId: 'l-1', heure: 8, total: 1 },
+    { ligneId: 'l-1', heure: 9, total: 1 },
+  ],
+  prevision: [],
+};
+
+describe('Statistiques (EF-30, D7 a)', () => {
+  it('24 créneaux : le créneau 08h reçoit ce que l’API compte à 8 h UTC', () => {
+    const c = creneaux(STATS);
+    expect(c).toHaveLength(24);
+    expect(c[8]).toEqual({ heure: '08h', reservations: 1, prevision: 0 });
+    expect(c[9]!.reservations).toBe(1);
+    expect(c[7]!.reservations).toBe(0);
+  });
+
+  it('affiche les taux et le tableau par ligne ; prévision annoncée pour S11–S12', async () => {
+    const sim = new ApiSimulee().sur('GET /lignes', []);
+    sim.sur('GET /admin/statistiques', STATS);
+    rendreApp(clientConnecte(sim, ADMIN), '/statistiques');
+    expect(await screen.findByText('50 %')).toBeInTheDocument();
+    const ligne = screen.getByRole('row', { name: /Agdal → Hay Riad/ });
+    expect(within(ligne).getByText('1 (50 %)')).toBeInTheDocument();
+    expect(screen.getByText(/module IA \(S11–S12\)/)).toBeInTheDocument();
+    expect(sim.appelsA('GET', '/admin/statistiques')[0]!.chemin).toMatch(/du=\d{4}-\d{2}-\d{2}&au=/);
+  });
+});
+
+describe('Lignes et villes (EF-28)', () => {
+  it('liste, désactive une ligne et ouvre sa carte', async () => {
+    const ligne = {
+      id: 'l-1',
+      nom: 'Agdal → Hay Riad',
+      sens: 'ALLER',
+      ville: 'Rabat',
+      longueurM: 9400,
+      tarifDh: 6,
+      tarifNuitDh: null,
+      active: true,
+    };
+    const sim = new ApiSimulee()
+      .sur('GET /admin/villes', [{ id: 'v', nom: 'Rabat', lignes: 4, lignesActives: 4 }])
+      .sur('GET /lignes', [ligne])
+      .sur('GET /lignes/l-1', { ...ligne, trace: { type: 'LineString', coordinates: [] }, arrets: [] })
+      .sur('PATCH /admin/lignes/l-1', { id: 'l-1', active: false });
+    rendreApp(clientConnecte(sim, ADMIN), '/lignes');
+    expect(await screen.findByText(/4 ligne\(s\) active\(s\) sur 4/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Désactiver' }));
+    expect(sim.appelsA('PATCH', '/admin/lignes/l-1')[0]!.corps).toEqual({ active: false });
+    await userEvent.click(screen.getByRole('button', { name: 'Agdal → Hay Riad' }));
+    expect(await screen.findByText('carte de Agdal → Hay Riad')).toBeInTheDocument();
+  });
+});

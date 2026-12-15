@@ -1,0 +1,322 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { DatabaseService } from '../database/database.module';
+import { ParametresService } from '../parametres/parametres.service';
+import { recalculerNoteMoyenne } from '../reservations/apres-course.service';
+import { StatutSignalement } from './dto/backoffice.dto';
+
+/**
+ * D8 a (5D) : seuils modifiables depuis le back-office (EF-29), avec leurs bornes. Les bornes
+ * sont des hypothèses de travail (CDC 2B, HR-13), à confirmer par le terrain et le simulateur.
+ * detour_max_s n'y figure pas : l'encadrant a tranché, aucun détour du taxi (RM-09).
+ * marche_max_m et la déviation (RM-16) s'ajouteront en S11–S12.
+ */
+export const PARAMETRES_MODIFIABLES = {
+  expiration_demande_s: {
+    min: 15,
+    max: 120,
+    unite: 's',
+    libelle: 'Délai de réponse du chauffeur avant expiration de la demande (RM-04)',
+  },
+  corridor_m: {
+    min: 100,
+    max: 800,
+    unite: 'm',
+    libelle: 'Distance maximale entre le client et la ligne du taxi (recherche)',
+  },
+  attente_absent_s: {
+    min: 60,
+    max: 600,
+    unite: 's',
+    libelle: 'Attente au point de prise en charge avant « client absent » (RM-07)',
+  },
+} as const;
+
+export type CleModifiable = keyof typeof PARAMETRES_MODIFIABLES;
+
+const estModifiable = (cle: string): cle is CleModifiable =>
+  Object.prototype.hasOwnProperty.call(PARAMETRES_MODIFIABLES, cle);
+
+export interface ParametreModifiable {
+  cle: CleModifiable;
+  valeur: number;
+  min: number;
+  max: number;
+  unite: string;
+  libelle: string;
+  modifieLe: string;
+  modifiePar: string | null;
+}
+
+/** Bornes d'une période de statistiques, en jours UTC (D7 a). */
+function periode(du?: string, au?: string): { debut: string; fin: string } {
+  const aujourdHui = new Date().toISOString().slice(0, 10);
+  const fin = au ?? aujourdHui;
+  const debut =
+    du ?? new Date(Date.parse(`${fin}T00:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10);
+  if (debut > fin) throw new BadRequestException('du doit précéder au');
+  return { debut, fin };
+}
+
+/**
+ * Partie 5D : lectures et actions du back-office qui n'existaient pas encore dans l'API.
+ * Requêtes SQL directes, comme le reste de l'API ; aucune n'expose de mot de passe ni de jeton.
+ */
+@Injectable()
+export class BackofficeService {
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly parametres: ParametresService,
+  ) {}
+
+  /** EF-32 : comptes, filtrés par une partie du téléphone et le rôle. 50 au plus. */
+  async utilisateurs(telephone?: string, role?: string) {
+    const r = await this.db.query(
+      `SELECT id, telephone, role, suspendu, cree_le AS "creeLe"
+         FROM utilisateur
+        WHERE ($1::text IS NULL OR telephone LIKE '%' || $1 || '%')
+          AND ($2::role IS NULL OR role = $2)
+        ORDER BY cree_le DESC
+        LIMIT 50`,
+      [telephone || null, role ?? null],
+    );
+    return r.rows;
+  }
+
+  /** EF-31 : signalements, les plus récents d'abord, avec l'auteur et le chauffeur visé. */
+  async signalements(statut?: StatutSignalement) {
+    const r = await this.db.query(
+      `SELECT s.id, s.motif, s.statut, s.reservation_id AS "reservationId",
+              s.cree_le AS "creeLe", s.traite_le AS "traiteLe", tp.telephone AS "traitePar",
+              json_build_object('id', a.id, 'telephone', a.telephone, 'suspendu', a.suspendu)
+                AS auteur,
+              json_build_object('id', cu.id, 'chauffeurId', c.id, 'telephone', cu.telephone,
+                                'suspendu', cu.suspendu) AS chauffeur
+         FROM signalement s
+         JOIN utilisateur a ON a.id = s.auteur_id
+         JOIN chauffeur c ON c.id = s.chauffeur_id
+         JOIN utilisateur cu ON cu.id = c.utilisateur_id
+         LEFT JOIN utilisateur tp ON tp.id = s.traite_par
+        WHERE $1::text IS NULL OR s.statut = $1
+        ORDER BY s.cree_le DESC
+        LIMIT 200`,
+      [statut ?? null],
+    );
+    return r.rows;
+  }
+
+  /** EF-31 (D9 a) : TRAITE ou CLASSE garde qui et quand ; OUVERT efface le suivi. */
+  async traiterSignalement(id: string, statut: StatutSignalement, acteurId: string) {
+    const r = await this.db.query(
+      `UPDATE signalement
+          SET statut = $2::varchar,
+              traite_par = CASE WHEN $2::varchar = 'OUVERT' THEN NULL ELSE $3::uuid END,
+              traite_le  = CASE WHEN $2::varchar = 'OUVERT' THEN NULL ELSE now() END
+        WHERE id = $1
+        RETURNING id, statut, traite_le AS "traiteLe"`,
+      [id, statut, acteurId],
+    );
+    if (r.rows.length === 0) throw new NotFoundException('Signalement introuvable');
+    return r.rows[0];
+  }
+
+  /** EF-33 : évaluations, les plus récentes d'abord. */
+  async evaluations(masquee?: boolean) {
+    const r = await this.db.query(
+      `SELECT e.reservation_id AS "reservationId", e.note, e.masquee, e.cree_le AS "creeLe",
+              cl.telephone AS "clientTelephone", l.nom AS "ligneNom",
+              json_build_object('id', c.id, 'telephone', cu.telephone,
+                                'noteMoyenne', c.note_moyenne::float) AS chauffeur
+         FROM evaluation e
+         JOIN reservation r ON r.id = e.reservation_id
+         JOIN utilisateur cl ON cl.id = r.client_id
+         JOIN service_taxi s ON s.id = r.service_id
+         JOIN ligne l ON l.id = s.ligne_id
+         JOIN chauffeur c ON c.id = s.chauffeur_id
+         JOIN utilisateur cu ON cu.id = c.utilisateur_id
+        WHERE $1::boolean IS NULL OR e.masquee = $1
+        ORDER BY e.cree_le DESC
+        LIMIT 200`,
+      [masquee ?? null],
+    );
+    return r.rows;
+  }
+
+  /**
+   * EF-33 : masquer ou réafficher une évaluation. La moyenne du chauffeur est recalculée dans
+   * la même transaction, par la fonction unique de 5B (recalculerNoteMoyenne).
+   */
+  async masquer(reservationId: string, masquee: boolean) {
+    return this.db.transaction(async (c) => {
+      const r = await c.query<{ chauffeur_id: string }>(
+        `UPDATE evaluation e SET masquee = $2
+           FROM reservation r JOIN service_taxi s ON s.id = r.service_id
+          WHERE e.reservation_id = $1 AND r.id = e.reservation_id
+          RETURNING s.chauffeur_id`,
+        [reservationId, masquee],
+      );
+      if (r.rows.length === 0) throw new NotFoundException('Évaluation introuvable');
+      await recalculerNoteMoyenne(c, r.rows[0].chauffeur_id);
+      const m = await c.query<{ note: number | null }>(
+        'SELECT note_moyenne::float AS note FROM chauffeur WHERE id = $1',
+        [r.rows[0].chauffeur_id],
+      );
+      return { reservationId, masquee, noteChauffeur: m.rows[0].note };
+    });
+  }
+
+  /**
+   * EF-34 / RM-08 : clients qui annulent après l'acceptation du chauffeur, au moins [min] fois
+   * sur les [jours] derniers jours (D10 a : seuil d'hypothèse, passé dans la requête).
+   */
+  async annulations(jours: number, min: number) {
+    const r = await this.db.query(
+      `SELECT u.id AS "utilisateurId", u.telephone, u.suspendu,
+              count(*)::int AS annulations,
+              max((SELECT t.horodatage FROM transition_etat t
+                    WHERE t.reservation_id = r.id AND t.vers = 'ANNULEE')) AS "derniere"
+         FROM reservation r
+         JOIN utilisateur u ON u.id = r.client_id
+        WHERE r.etat = 'ANNULEE' AND r.motif_annulation = 'CLIENT'
+          AND r.demandee_le >= now() - make_interval(days => $1)
+          AND EXISTS (SELECT 1 FROM transition_etat t
+                       WHERE t.reservation_id = r.id AND t.vers = 'ACCEPTEE')
+        GROUP BY u.id
+       HAVING count(*) >= $2
+        ORDER BY annulations DESC, u.telephone`,
+      [jours, min],
+    );
+    return r.rows;
+  }
+
+  /** EF-29 : les seuils modifiables, avec la dernière modification (qui, quand). */
+  async listerParametres(): Promise<ParametreModifiable[]> {
+    const r = await this.db.query<{
+      cle: CleModifiable;
+      valeur: string;
+      modifieLe: string;
+      modifiePar: string | null;
+    }>(
+      `SELECT p.cle, p.valeur, p.modifie_le AS "modifieLe", u.telephone AS "modifiePar"
+         FROM parametre p LEFT JOIN utilisateur u ON u.id = p.modifie_par
+        WHERE p.cle = ANY($1)
+        ORDER BY p.cle`,
+      [Object.keys(PARAMETRES_MODIFIABLES)],
+    );
+    return r.rows.map((p) => ({
+      ...PARAMETRES_MODIFIABLES[p.cle],
+      cle: p.cle,
+      valeur: Number(p.valeur),
+      modifieLe: p.modifieLe,
+      modifiePar: p.modifiePar,
+    }));
+  }
+
+  /**
+   * EF-29 : une clé hors de la liste blanche donne 404 (elle n'est pas modifiable ici), une
+   * valeur hors bornes 400. Le cache de 5 s des seuils est vidé : le temps réel suit tout de
+   * suite ; expiration_demande_s et corridor_m sont de toute façon relus à chaque requête.
+   */
+  async modifierParametre(cle: string, valeur: number, acteurId: string) {
+    if (!estModifiable(cle)) throw new NotFoundException('Paramètre non modifiable');
+    const { min, max, unite } = PARAMETRES_MODIFIABLES[cle];
+    if (valeur < min || valeur > max) {
+      throw new BadRequestException(`${cle} : entre ${min} et ${max} ${unite}`);
+    }
+    await this.db.query(
+      `UPDATE parametre SET valeur = $2, modifie_le = now(), modifie_par = $3 WHERE cle = $1`,
+      [cle, String(valeur), acteurId],
+    );
+    this.parametres.invalider();
+    return (await this.listerParametres()).find((p) => p.cle === cle);
+  }
+
+  /**
+   * EF-30 (D7 a) : SQL à la demande. Heure locale de Rabat = UTC depuis le 20/09/2026
+   * (décision de 4D) : le créneau est l'heure UTC de demandee_le, sans fuseau calculé.
+   * Période : jours UTC [du, au], bornes incluses ; 7 derniers jours par défaut.
+   */
+  async statistiques(du?: string, au?: string, ligneId?: string) {
+    const { debut, fin } = periode(du, au);
+    const params = [debut, fin, ligneId ?? null];
+    const filtre = `r.demandee_le >= $1::date AND r.demandee_le < $2::date + 1
+                    AND ($3::uuid IS NULL OR s.ligne_id = $3)`;
+    const parLigne = await this.db.query(
+      `SELECT l.id AS "ligneId", l.nom,
+              count(*)::int AS total,
+              count(*) FILTER (WHERE r.etat = 'TERMINEE')::int AS terminees,
+              count(*) FILTER (WHERE r.etat = 'REFUSEE')::int AS refusees,
+              count(*) FILTER (WHERE r.etat = 'EXPIREE')::int AS expirees,
+              count(*) FILTER (WHERE r.etat = 'ANNULEE')::int AS annulees,
+              count(*) FILTER (WHERE r.etat = 'NON_PRESENTE')::int AS "nonPresentees",
+              COALESCE(sum(r.nb_places) FILTER (WHERE r.etat = 'TERMINEE'), 0)::int
+                AS "placesTransportees"
+         FROM reservation r
+         JOIN service_taxi s ON s.id = r.service_id
+         JOIN ligne l ON l.id = s.ligne_id
+        WHERE ${filtre}
+        GROUP BY l.id
+        ORDER BY l.nom`,
+      params,
+    );
+    const parCreneau = await this.db.query(
+      `SELECT s.ligne_id AS "ligneId",
+              extract(hour FROM r.demandee_le AT TIME ZONE 'UTC')::int AS heure,
+              count(*)::int AS total
+         FROM reservation r
+         JOIN service_taxi s ON s.id = r.service_id
+        WHERE ${filtre}
+        GROUP BY 1, 2
+        ORDER BY 1, 2`,
+      params,
+    );
+    // EF-45 (S11–S12) : la table existe ; vide tant que le module IA ne l'a pas remplie.
+    const prevision = await this.db.query(
+      `SELECT ligne_id AS "ligneId",
+              extract(hour FROM creneau_debut AT TIME ZONE 'UTC')::int AS heure,
+              sum(passagers_prevus)::float AS passagers
+         FROM prevision_demande
+        WHERE creneau_debut >= $1::date AND creneau_debut < $2::date + 1
+          AND ($3::uuid IS NULL OR ligne_id = $3)
+        GROUP BY 1, 2
+        ORDER BY 1, 2`,
+      params,
+    );
+    const taux = (n: number, total: number) =>
+      total === 0 ? 0 : Math.round((n / total) * 1000) / 10;
+    const lignes = parLigne.rows as {
+      total: number;
+      refusees: number;
+      expirees: number;
+    }[];
+    const total = lignes.reduce((a, l) => a + l.total, 0);
+    const expirees = lignes.reduce((a, l) => a + l.expirees, 0);
+    const refusees = lignes.reduce((a, l) => a + l.refusees, 0);
+    return {
+      du: debut,
+      au: fin,
+      total,
+      tauxExpiration: taux(expirees, total),
+      tauxRefus: taux(refusees, total),
+      parLigne: lignes.map((l) => ({
+        ...l,
+        tauxExpiration: taux(l.expirees, l.total),
+        tauxRefus: taux(l.refusees, l.total),
+      })),
+      parCreneau: parCreneau.rows,
+      prevision: prevision.rows,
+    };
+  }
+
+  /** EF-28 : villes et nombre de lignes (la ville doit exister avant l'import d'une ligne). */
+  async villes() {
+    const r = await this.db.query(
+      `SELECT v.id, v.nom,
+              count(l.id)::int AS lignes,
+              count(l.id) FILTER (WHERE l.active)::int AS "lignesActives"
+         FROM ville v LEFT JOIN ligne l ON l.ville_id = v.id
+        GROUP BY v.id
+        ORDER BY v.nom`,
+    );
+    return r.rows;
+  }
+}

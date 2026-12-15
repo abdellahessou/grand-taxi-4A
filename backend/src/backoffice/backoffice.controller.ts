@@ -1,0 +1,91 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
+import { Roles, UtilisateurCourant } from '../auth/decorateurs';
+import type { UtilisateurConnecte } from '../auth/types';
+import { BackofficeService } from './backoffice.service';
+import {
+  FiltreAnnulationsDto,
+  FiltreEvaluationsDto,
+  FiltreSignalementsDto,
+  FiltreStatistiquesDto,
+  FiltreUtilisateursDto,
+  MasquageDto,
+  StatutSignalementDto,
+  ValeurParametreDto,
+} from './dto/backoffice.dto';
+
+/**
+ * Partie 5D. HR-9 / P5 : le support partage le back-office avec des droits réduits ;
+ * l'administrateur hérite de ses droits (diagramme 02).
+ */
+@Controller('admin')
+export class BackofficeController {
+  constructor(private readonly bo: BackofficeService) {}
+
+  @Roles('ADMIN', 'SUPPORT')
+  @Get('utilisateurs')
+  utilisateurs(@Query() f: FiltreUtilisateursDto) {
+    return this.bo.utilisateurs(f.telephone, f.role);
+  }
+
+  @Roles('ADMIN', 'SUPPORT')
+  @Get('signalements')
+  signalements(@Query() f: FiltreSignalementsDto) {
+    return this.bo.signalements(f.statut);
+  }
+
+  @Roles('ADMIN', 'SUPPORT')
+  @Patch('signalements/:id')
+  traiter(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: StatutSignalementDto,
+    @UtilisateurCourant() u: UtilisateurConnecte,
+  ) {
+    return this.bo.traiterSignalement(id, dto.statut, u.id);
+  }
+
+  @Roles('ADMIN', 'SUPPORT')
+  @Get('evaluations')
+  evaluations(@Query() f: FiltreEvaluationsDto) {
+    return this.bo.evaluations(f.masquee === undefined ? undefined : f.masquee === 'true');
+  }
+
+  @Roles('ADMIN', 'SUPPORT')
+  @Patch('evaluations/:reservationId')
+  masquer(@Param('reservationId', ParseUUIDPipe) reservationId: string, @Body() dto: MasquageDto) {
+    return this.bo.masquer(reservationId, dto.masquee);
+  }
+
+  @Roles('ADMIN', 'SUPPORT')
+  @Get('annulations')
+  annulations(@Query() f: FiltreAnnulationsDto) {
+    return this.bo.annulations(f.jours, f.min);
+  }
+
+  @Roles('ADMIN')
+  @Get('parametres')
+  parametres() {
+    return this.bo.listerParametres();
+  }
+
+  @Roles('ADMIN')
+  @Patch('parametres/:cle')
+  modifierParametre(
+    @Param('cle') cle: string,
+    @Body() dto: ValeurParametreDto,
+    @UtilisateurCourant() u: UtilisateurConnecte,
+  ) {
+    return this.bo.modifierParametre(cle, dto.valeur, u.id);
+  }
+
+  @Roles('ADMIN')
+  @Get('statistiques')
+  statistiques(@Query() f: FiltreStatistiquesDto) {
+    return this.bo.statistiques(f.du, f.au, f.ligneId);
+  }
+
+  @Roles('ADMIN')
+  @Get('villes')
+  villes() {
+    return this.bo.villes();
+  }
+}
