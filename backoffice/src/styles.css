@@ -1,0 +1,80 @@
+/* D11 a : mise en page sobre, barre latérale, sans bibliothèque de composants. */
+:root {
+  --texte: #1c2733;
+  --discret: #5b6b7b;
+  --fond: #f5f7f9;
+  --surface: #ffffff;
+  --bord: #d8dee4;
+  --accent: #1f5fa8;
+  --erreur: #b3261e;
+  --succes: #2e7d32;
+  --attente: #a15c00;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--texte);
+  background: var(--fond);
+  line-height: 1.45;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { font-size: 1.5rem; margin: 0 0 1rem; }
+h2 { font-size: 1.1rem; margin: 1.25rem 0 0.5rem; }
+button {
+  font: inherit; cursor: pointer; border-radius: 6px; padding: 0.35rem 0.8rem;
+  border: 1px solid var(--accent); background: var(--accent); color: #fff;
+}
+button.secondaire { background: var(--surface); color: var(--accent); }
+button.lien { border: 0; background: none; color: var(--accent); padding: 0; text-decoration: underline; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+input, select { font: inherit; padding: 0.3rem 0.5rem; border: 1px solid var(--bord); border-radius: 6px; }
+input[aria-invalid='true'] { border-color: var(--erreur); }
+label { display: inline-flex; flex-direction: column; gap: 0.25rem; }
+.discret { color: var(--discret); font-size: 0.9rem; }
+.erreur { color: var(--erreur); }
+
+.connexion { min-height: 100vh; display: grid; place-items: center; }
+.connexion form {
+  background: var(--surface); padding: 2rem; border-radius: 10px; border: 1px solid var(--bord);
+  display: flex; flex-direction: column; gap: 1rem; width: min(360px, 92vw);
+}
+
+.cadre { display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
+.cadre > nav {
+  background: #17324d; color: #fff; padding: 1.25rem 1rem; display: flex; flex-direction: column;
+}
+.cadre > nav ul { list-style: none; padding: 0; margin: 1rem 0; flex: 1; }
+.cadre > nav a { display: block; color: #d7e3ef; text-decoration: none; padding: 0.45rem 0.6rem; border-radius: 6px; }
+.cadre > nav a.active { background: #2b5279; color: #fff; }
+.cadre > nav .marque { font-weight: 700; font-size: 1.15rem; margin: 0; }
+.cadre > nav .compte { display: flex; flex-direction: column; gap: 0.2rem; }
+.cadre > nav .compte .discret { color: #b6c6d6; }
+.cadre > nav button.lien { color: #fff; text-align: left; }
+.cadre > main { padding: 1.5rem 2rem; overflow-x: auto; }
+
+table { border-collapse: collapse; width: 100%; background: var(--surface); margin: 0.5rem 0; }
+th, td { text-align: left; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--bord); vertical-align: top; }
+th { font-weight: 600; font-size: 0.9rem; color: var(--discret); }
+tr.masquee td { color: var(--discret); text-decoration: line-through; }
+tr.choisie td { background: #eef4fb; }
+
+.carte { background: var(--surface); border: 1px solid var(--bord); border-radius: 8px; padding: 1rem; margin: 0.75rem 0; }
+.carte header { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+.carte header h2 { margin: 0; }
+.actions { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.pastille { font-size: 0.8rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: #e7edf3; margin-left: 0.4rem; }
+.pastille.VALIDE, .pastille.TRAITE { background: #e3f1e4; color: var(--succes); }
+.pastille.REFUSE { background: #fbe9e7; color: var(--erreur); }
+.pastille.EN_ATTENTE, .pastille.OUVERT { background: #fdf0de; color: var(--attente); }
+
+.filtre, .filtres { margin-bottom: 1rem; }
+.filtres { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; }
+.parametre { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: flex-end; }
+.parametre .saisie { display: inline-flex; gap: 0.4rem; align-items: center; }
+.parametre > p { flex-basis: 100%; margin: 0; }
+.indicateurs { display: flex; gap: 1rem; }
+.indicateurs p { background: var(--surface); border: 1px solid var(--bord); border-radius: 8px; padding: 0.75rem 1rem; margin: 0; }
+.indicateurs strong { font-size: 1.3rem; display: block; }
+.graphique { background: var(--surface); border: 1px solid var(--bord); border-radius: 8px; padding: 0.5rem; }
+.carte-ligne { height: 440px; border-radius: 8px; border: 1px solid var(--bord); }
+.villes { padding-left: 1.2rem; }
+.import { margin: 0.5rem 0 1rem; }
+.historique ol { margin: 0.5rem 0 0; }

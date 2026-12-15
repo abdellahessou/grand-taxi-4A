@@ -1,4 +1,9 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { JetonsService } from '../auth/jetons.service';
 import { DatabaseService } from '../database/database.module';
 import { StatutValidation } from './dto/admin.dto';
@@ -83,7 +88,14 @@ export class AdminService {
    * reconnecter ni rafraîchir. Le jeton d'accès en cours reste valable jusqu'à son
    * expiration (15 min au plus) : limite acceptée, voir README.
    */
-  async suspendre(id: string, suspendu: boolean): Promise<{ id: string; suspendu: boolean }> {
+  async suspendre(
+    id: string,
+    suspendu: boolean,
+    acteurId?: string,
+  ): Promise<{ id: string; suspendu: boolean }> {
+    // 5D : personne ne se suspend soi-même depuis le back-office (il perdrait l'accès).
+    if (id === acteurId)
+      throw new ConflictException('Vous ne pouvez pas suspendre votre propre compte');
     const cible = await this.db.query<{ role: string }>(
       'SELECT role FROM utilisateur WHERE id = $1',
       [id],
