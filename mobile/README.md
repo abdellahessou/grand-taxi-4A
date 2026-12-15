@@ -233,6 +233,17 @@ demande jusqu'à la dépose, annulation par le client, bouton d'abandon à l'arr
 terminus puis ligne du sens inverse. La CI (job `mobile`) lance
 les mêmes commandes avec Flutter 3.50.3, plus un build web des deux points d'entrée.
 
+### Contrôle intelligent des applications (Windows 11)
+
+Le 15/12/2026, le contrôle intelligent des applications a bloqué
+`flutter\bin\cache\dart-sdk\bin\dartaotruntime.exe` (frontend_server_aot). `flutter test`,
+`flutter run` et `flutter build` échouaient donc, alors que `flutter analyze`, Docker, adb et
+l'émulateur marchaient encore. Un redémarrage du PC a levé le blocage. On ne désactive pas ce
+contrôle : une fois coupé, Windows ne permet de le réactiver qu'en réinstallant le système.
+Si le blocage revient, un plan de repli existe (non mis en place) : construire l'APK et lancer
+les tests dans le conteneur `ghcr.io/cirruslabs/flutter:3.50.3`, puis installer l'APK avec
+l'adb du poste.
+
 ## Tuiles OpenStreetMap
 
 Usage conforme à la politique des tuiles OSM pour un projet de démonstration : attribution
