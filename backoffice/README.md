@@ -1,3 +1,74 @@
-# Back-office React
+# Back-office (partie 5D)
 
-Réservé à l'étape 5 : validation des chauffeurs, villes et lignes, modération, statistiques.
+Application React (Vite, TypeScript) pour l'administrateur et le support. Pas de maquette :
+mise en page sobre avec une barre latérale, en français (D11 a).
+
+## Lancer
+
+Avec Docker, depuis la racine du dépôt : `docker compose up -d --build`, puis
+http://localhost:8080. nginx sert le build et relaie `/api` vers le backend (D2 a).
+
+En développement, avec l'API lancée sur le port 3000 :
+
+```powershell
+npm install
+npm run dev      # http://localhost:5590, /api relayé vers http://localhost:3000
+```
+
+Un compte se crée depuis `backend/` : `npm run creer:admin -- ADMIN` ou `-- SUPPORT` (téléphone et
+mot de passe dans `.env`, jamais dans Git). Un compte CLIENT ou CHAUFFEUR est refusé, et son
+refresh token est révoqué aussitôt.
+
+## Écrans et rôles
+
+| Écran | ADMIN | SUPPORT | Réf. |
+|---|---|---|---|
+| Chauffeurs : validation du chauffeur, du véhicule et de l'agrément | oui | | EF-27 |
+| Lignes et villes : carte OpenStreetMap, import GeoJSON, activation | oui | | EF-28 |
+| Paramètres : 3 seuils bornés, dernière modification (qui, quand) | oui | | EF-29 |
+| Statistiques : demandes par ligne et par heure, taux d'expiration et de refus | oui | | EF-30 |
+| Signalements : historique de la course, suspension, traité ou classé | oui | oui | EF-31 |
+| Comptes : recherche par téléphone, suspension | oui | oui | EF-32 |
+| Évaluations : masquer ou réafficher | oui | oui | EF-33 |
+| Annulations répétées (seuil en hypothèse) | oui | oui | EF-34 |
+
+Le menu suit le rôle, mais la sécurité reste dans l'API : une route hors du rôle répond 403.
+Les heures affichées sont celles de Rabat, c'est-à-dire UTC depuis le 20/09/2026.
+
+## Session (D3 a)
+
+- Le jeton d'accès reste en mémoire ; seul le refresh token va dans `sessionStorage`. Il survit
+  à un rechargement et disparaît à la fermeture de l'onglet.
+- Un 401 déclenche un seul rafraîchissement, partagé par les requêtes en attente. S'il échoue
+  (compte suspendu, session révoquée), l'écran de connexion revient.
+- nginx envoie une CSP stricte : scripts et appels réseau de la même origine seulement, images
+  des tuiles OpenStreetMap, styles en ligne permis pour Leaflet et recharts.
+
+## Vérifier
+
+```powershell
+npm run lint
+npm test         # Vitest + Testing Library, API simulée (aucun serveur)
+npm run build    # typage puis build Vite dans dist/
+```
+
+Les tests injectent un `fetch` simulé (`src/test/api-simulee.ts`, D6 a) : un seul
+rafraîchissement pour trois 401 simultanés, compte CLIENT refusé, session perdue, message
+d'erreur de l'API, menu selon le rôle, validation d'un dossier chauffeur, bornes et dernière
+modification d'un paramètre, créneau 08h, carte d'une ligne, signalement traité avec
+l'historique de la course, suspension (pas d'ADMIN, pas soi-même), masquage d'une évaluation
+et seuil des annulations. La CI (job `backoffice`) lance les mêmes commandes, puis construit
+l'image nginx.
+
+## Organisation
+
+```
+src/
+  api/          client HTTP (jetons, rafraîchissement unique), types des réponses
+  auth/         session et écran de connexion
+  mise-en-page/ barre latérale et menu par rôle
+  pages/        un fichier par écran ; CarteLigne (Leaflet) et Statistiques (recharts)
+                sont chargés à la demande
+  commun/       formats (dates en heure de Rabat), états de chargement et d'erreur
+  test/         API simulée et rendu de l'application
+```
