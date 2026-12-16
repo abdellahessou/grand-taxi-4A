@@ -1,5 +1,6 @@
 import { Bbox, lireBbox } from '../lignes/geojson';
 import { lireOriginesCors } from './cors';
+import { lireIdentifiantsFirebase } from './firebase';
 import { lireTrustProxy } from './proxy';
 
 export interface Configuration {
@@ -17,6 +18,8 @@ export interface Configuration {
   corsOrigines: string[];
   /** 5D : nombre de proxys de confiance devant l'API (1 derrière nginx), ou null. */
   trustProxy: number | null;
+  /** 5E (D1 a) : chemin de la clé du compte de service Firebase, ou null (journal). */
+  firebaseIdentifiants: string | null;
 }
 
 function entierPositif(env: Record<string, unknown>, cle: string, defaut: number): number {
@@ -44,6 +47,7 @@ export function validerEnvironnement(env: Record<string, unknown>): Record<strin
   lireBbox(env.RABAT_BBOX as string);
   lireOriginesCors(env.CORS_ORIGINES);
   lireTrustProxy(env.TRUST_PROXY);
+  lireIdentifiantsFirebase(env.FIREBASE_IDENTIFIANTS);
   // HS256 : un secret court se casse par force brute hors ligne à partir d'un seul jeton.
   if ((env.JWT_SECRET as string).length < 32) {
     throw new Error('JWT_SECRET trop court : 32 caractères minimum');
@@ -62,4 +66,5 @@ export default (): Configuration => ({
   osrmUrl: process.env.OSRM_URL ? process.env.OSRM_URL.replace(/\/+$/, '') : null,
   corsOrigines: lireOriginesCors(process.env.CORS_ORIGINES),
   trustProxy: lireTrustProxy(process.env.TRUST_PROXY),
+  firebaseIdentifiants: process.env.FIREBASE_IDENTIFIANTS?.trim() || null,
 });

@@ -24,6 +24,7 @@ import '../config/saveur.dart';
 import '../config/themes.dart';
 import '../l10n/app_localizations.dart';
 import '../modeles/reservation.dart';
+import '../notifications/enregistrement_push.dart';
 import 'dependances.dart';
 import '../client/widgets.dart';
 
@@ -169,6 +170,8 @@ class GrandTaxiApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final saveur = ref.watch(saveurProvider);
+    // 5E : enregistrement du jeton FCM et ouverture depuis une notification.
+    ref.watch(enregistrementPushProvider);
     if (saveur == Saveur.client) {
       ref.listen(reservationCouranteProvider, (avant, apres) {
         final f = apres.finale;

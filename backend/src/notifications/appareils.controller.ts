@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Delete, HttpCode, NotFoundException, Param, Post } from '@nestjs/common';
 import { Roles, UtilisateurCourant } from '../auth/decorateurs';
 import type { UtilisateurConnecte } from '../auth/types';
 import { DatabaseService } from '../database/database.module';
@@ -31,5 +31,21 @@ export class AppareilsController {
       [u.id, dto.jetonFcm, dto.plateforme],
     );
     return { id: r.rows[0].id, jetonFcm: dto.jetonFcm, plateforme: dto.plateforme };
+  }
+
+  /**
+   * 5E : à la déconnexion, l'app retire son jeton pour que le téléphone ne reçoive plus les
+   * notifications de ce compte. Seul le propriétaire peut le retirer : un jeton inconnu ou
+   * enregistré par un autre compte donne 404 (on ne dit pas lequel des deux).
+   */
+  @Delete(':jeton')
+  @Roles('CLIENT', 'CHAUFFEUR')
+  @HttpCode(204)
+  async supprimer(@UtilisateurCourant() u: UtilisateurConnecte, @Param('jeton') jeton: string) {
+    const r = await this.db.query(
+      'DELETE FROM appareil_notification WHERE jeton_fcm = $1 AND utilisateur_id = $2',
+      [jeton, u.id],
+    );
+    if (r.rowCount === 0) throw new NotFoundException('Appareil introuvable');
   }
 }
