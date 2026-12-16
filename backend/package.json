@@ -25,6 +25,8 @@
     "charge:k6": "docker run --rm -v ./charge:/scripts --add-host=host.docker.internal:host-gateway grafana/k6:2.4.0 run /scripts/reservation.js",
     "simulateur": "tsx --env-file-if-exists=../.env simulateur/index.ts",
     "mesure:temps-reel": "tsx --env-file-if-exists=../.env simulateur/mesure-temps-reel.ts",
+    "demo:notifications": "tsx --env-file-if-exists=../.env simulateur/demo-notifications.ts",
+    "mesure:enf07": "tsx --env-file-if-exists=../.env simulateur/demo-notifications.ts --enf07",
     "mesure:projection": "tsx --env-file-if-exists=../.env scripts/mesurer-projection.ts"
   },
   "dependencies": {
@@ -38,6 +40,7 @@
     "@nestjs/websockets": "^12.6.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "firebase-admin": "14.7.0",
     "ioredis": "^6.1.1",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",

@@ -64,3 +64,21 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// 5E : Firebase facultatif. Le plugin google-services n'est appliqué que si une saveur a son
+// google-services.json (src/client/, src/chauffeur/, fichiers hors Git). Un clone sans ces
+// fichiers construit les deux APK, sans notifications push. Si une seule saveur a le sien,
+// l'autre se construit quand même (WARN) et tourne sans notifications.
+val saveursFirebase = listOf("client", "chauffeur").filter {
+    file("src/$it/google-services.json").exists()
+}
+if (saveursFirebase.isNotEmpty()) {
+    apply(plugin = "com.google.gms.google-services")
+    extensions.configure<com.google.gms.googleservices.GoogleServicesPlugin.GoogleServicesPluginConfig> {
+        missingGoogleServicesStrategy =
+            com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy.WARN
+    }
+    logger.lifecycle("Firebase (notifications push) : ${saveursFirebase.joinToString()}")
+} else {
+    logger.lifecycle("Firebase absent : APK sans notifications push (voir mobile/README.md)")
+}

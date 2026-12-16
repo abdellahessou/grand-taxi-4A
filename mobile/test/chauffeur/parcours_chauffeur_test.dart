@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grand_taxi/notifications/enregistrement_push.dart';
+import 'package:grand_taxi/notifications/service_push.dart';
 import 'package:grand_taxi/app/app.dart';
 import 'package:grand_taxi/app/dependances.dart';
 import 'package:grand_taxi/auth/session.dart';
@@ -191,6 +193,7 @@ void main() {
         alertesSonoresProvider.overrideWithValue(sons),
         appareilProvider.overrideWithValue(appareil),
         stockageFileProvider.overrideWithValue(file),
+        servicePushProvider.overrideWithValue(const AucunPush()),
       ],
       retry: (_, _) => null,
     );

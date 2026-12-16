@@ -1,6 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grand_taxi/chauffeur/appareil.dart';
+import 'package:grand_taxi/notifications/enregistrement_push.dart';
+import 'package:grand_taxi/notifications/service_push.dart';
 import 'package:grand_taxi/app/app.dart';
 import 'package:grand_taxi/app/dependances.dart';
 import 'package:grand_taxi/auth/stockage_jetons.dart';
@@ -14,6 +17,7 @@ import 'package:grand_taxi/temps_reel/temps_reel_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../modeles/modeles_test.dart' show detailApi;
+import '../support/app_client.dart' show AppareilAccorde;
 import '../support/doublures.dart';
 
 /// Parcours de l'app sans réseau : connexion, rôle, carte des lignes, voyant, déconnexion.
@@ -56,6 +60,8 @@ void main() {
         fabriquePriseSocketProvider.overrideWithValue(fabrique.call),
         tuilesActiveesProvider.overrideWithValue(false),
         servicePositionProvider.overrideWithValue(PositionSimulee()),
+        servicePushProvider.overrideWithValue(const AucunPush()),
+        appareilProvider.overrideWithValue(const AppareilAccorde()),
       ],
       retry: (_, _) => null,
     );

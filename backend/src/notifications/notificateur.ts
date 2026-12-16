@@ -1,11 +1,26 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DatabaseService } from '../database/database.module';
 
+/** 5E (D4 a) : canaux Android créés par l'app. « demandes » sonne avec demande.wav. */
+export type Canal = 'demandes' | 'reservations';
+
 export interface Notification {
   titre: string;
   corps: string;
   /** Données lues par l'app quand l'utilisateur touche la notification (ex. reservationId). */
   donnees: Record<string, string>;
+  /** Canal Android ; « reservations » par défaut. */
+  canal?: Canal;
+  /**
+   * 5E : les notifications d'une même course se remplacent (tag Android et collapse_key FCM).
+   * En général l'id de la réservation.
+   */
+  regroupement?: string;
+  /**
+   * 5E : au-delà, la notification n'a plus de sens (demande expirée) : FCM ne la livre plus
+   * (android.ttl = temps restant) et elle n'est pas envoyée si l'échéance est passée.
+   */
+  expireLe?: string;
 }
 
 /**

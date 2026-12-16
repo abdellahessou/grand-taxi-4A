@@ -5,6 +5,9 @@ coverage/
 
 # Secrets et configuration locale
 .env
+# 5E : clé du compte de service Firebase (Admin SDK) et configuration Firebase des apps.
+secrets/
+mobile/android/app/src/*/google-services.json
 
 # Données OSRM éventuellement générées hors volume Docker
 osrm/data/
