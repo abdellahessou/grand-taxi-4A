@@ -68,6 +68,11 @@ services:
       CORS_ORIGINES: ${CORS_ORIGINES:-}
       # 5D : un seul proxy de confiance (nginx du back-office) ; req.ip = adresse réelle.
       TRUST_PROXY: "1"
+      # 5E (D1 a) : notifications FCM si FIREBASE_IDENTIFIANTS est rempli dans .env. La clé reste
+      # sur le poste (secrets/, hors Git) : montée en lecture seule, jamais copiée dans l'image.
+      FIREBASE_IDENTIFIANTS: ${FIREBASE_IDENTIFIANTS:+/run/secrets/grandtaxi/firebase-admin.json}
+    volumes:
+      - ./secrets:/run/secrets/grandtaxi:ro
     ports:
       - "${PORT:-3000}:${PORT:-3000}"
     depends_on:

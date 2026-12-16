@@ -20,7 +20,7 @@ export function envoisPour(e: EvenementReservation): Envoi[] {
       {
         destinataire: 'chauffeur',
         titre: 'Nouvelle demande',
-        corps: `${r.nbPlaces} place(s) demandée(s)`,
+        corps: 'Ouvrez l’app pour accepter ou refuser',
       },
     ];
   }
@@ -112,10 +112,18 @@ export class NotificationsService {
     for (const envoi of envoisPour(e)) {
       const uid =
         envoi.destinataire === 'client' ? e.reservation.clientId : e.chauffeurUtilisateurId;
+      const r = e.reservation;
+      // 5E : ni téléphone ni position dans une notification (elle s'affiche sur l'écran
+      // verrouillé) : seulement l'état et le numéro du taxi.
       await this.envoyer(uid, {
         titre: envoi.titre,
-        corps: envoi.corps,
-        donnees: { reservationId: e.reservation.id, etat: e.reservation.etat },
+        corps: `Taxi n° ${r.numeroTaxi} · ${envoi.corps}`,
+        donnees: { reservationId: r.id, etat: r.etat, numeroTaxi: r.numeroTaxi },
+        canal: envoi.destinataire === 'chauffeur' && e.de === null ? 'demandes' : 'reservations',
+        regroupement: r.id,
+        // Une demande au chauffeur ne vaut que jusqu'à son expiration (RM-04).
+        // pg renvoie un Date pour timestamptz : on le remet en ISO 8601 pour FCM et les logs.
+        expireLe: e.de === null ? new Date(r.expireLe).toISOString() : undefined,
       });
     }
   }

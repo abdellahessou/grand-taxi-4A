@@ -173,6 +173,30 @@ un 5xx la garde. Le service et les réservations sont relus à chaque reconnexio
    `-DepuisM 6000` part près du terminus ; `-ArretA 2000 -PauseS 40` marque un arrêt.
 5. Depuis l'app client (deuxième émulateur ou Chrome), réserver dans ce taxi : la demande
    sonne côté chauffeur.
+6. Avec Firebase (5E), l'app chauffeur peut rester en arrière-plan :
+   `.\scripts\demo\lancer-demo.ps1 -Scenario chauffeur` envoie une demande d'un client
+   simulé, et la notification sonne.
+
+## Notifications push (partie 5E)
+
+Le plugin Gradle `com.google.gms.google-services` n'est appliqué que si une saveur a son
+`google-services.json` (`android/app/src/client/`, `android/app/src/chauffeur/`, hors Git).
+Un clone sans ces fichiers construit les deux APK, sans notifications : `Firebase.initializeApp`
+échoue, l'app le note dans la console et continue. Si une seule saveur a son fichier, l'autre se
+construit quand même (stratégie `WARN`). Sur le web, rien n'est activé.
+
+- Canaux créés par `MainActivity.kt` : « Demandes » (importance haute, son
+  `res/raw/demande.wav`, copie de `assets/sons/demande.wav`) et « Réservations ». Sur
+  Android 8+, le son appartient au canal et ne change plus après sa création : désinstaller
+  l'app pour le recréer.
+- App ouverte : pas de notification système, le WebSocket et les alertes sonores s'en
+  chargent. App en arrière-plan ou fermée : Android affiche la notification ; un appui ouvre
+  l'app, qui relit l'état sur le serveur et affiche la réservation ou la demande.
+- Le jeton FCM est envoyé à l'API après chaque connexion et à chaque renouvellement, et retiré
+  à la déconnexion (`lib/notifications/`).
+- firebase_messaging 17 marque `getToken` comme déprécié au profit de `register()` (identifiant
+  d'installation). Sur Android, ce mode est désactivé par défaut et l'activer coupe `getToken` :
+  l'app garde le jeton FCM, que l'API connaît déjà.
 
 ## Test d'expiration du jeton (reconnexion du temps réel)
 

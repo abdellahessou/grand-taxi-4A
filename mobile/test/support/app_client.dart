@@ -1,6 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grand_taxi/chauffeur/appareil.dart';
+import 'package:grand_taxi/notifications/enregistrement_push.dart';
+import 'package:grand_taxi/notifications/service_push.dart';
 import 'package:grand_taxi/app/app.dart';
 import 'package:grand_taxi/app/dependances.dart';
 import 'package:grand_taxi/auth/stockage_jetons.dart';
@@ -117,6 +120,16 @@ Map<String, Object?> reservationApi({
 };
 
 /// App client démarrée avec une session CLIENT enregistrée, sans réseau.
+class AppareilAccorde implements Appareil {
+  const AppareilAccorde();
+
+  @override
+  Future<bool> demanderNotifications() async => true;
+
+  @override
+  Future<void> ecranAllume(bool allume) async {}
+}
+
 class AppClientSimulee {
   AppClientSimulee(Serveur serveur) : api = ApiSimulee(serveur);
 
@@ -124,6 +137,9 @@ class AppClientSimulee {
   final stockage = StockageMemoire();
   final fabrique = FabriqueSimulee();
   final position = PositionSimulee();
+
+  /// 5E : FCM simulé ; sans réglage, pas de notifications (comme sur le web).
+  ServicePush push = const AucunPush();
   late final ProviderContainer container;
 
   PriseSimulee get prise => fabrique.derniere!;
@@ -146,6 +162,9 @@ class AppClientSimulee {
         fabriquePriseSocketProvider.overrideWithValue(fabrique.call),
         tuilesActiveesProvider.overrideWithValue(false),
         servicePositionProvider.overrideWithValue(position),
+        servicePushProvider.overrideWithValue(push),
+        // Pas de canal Android en test : la permission de notification est accordée.
+        appareilProvider.overrideWithValue(const AppareilAccorde()),
       ],
       retry: (_, _) => null,
     );
