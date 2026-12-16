@@ -80,10 +80,14 @@ $env:JAVA_HOME = 'C:\Android\jdk-17'; $env:ANDROID_HOME = 'C:\Android'
 Set-Content "$d\yes.txt" ((1..30 | % { 'y' }) -join "`r`n") -Encoding ascii
 Start-Process sdkmanager.bat -ArgumentList '--sdk_root=C:\Android', '--licenses' -RedirectStandardInput "$d\yes.txt" -NoNewWindow -Wait
 
-cmd /c "sdkmanager.bat --sdk_root=C:\Android platform-tools platforms;android-36 build-tools;37.0.0 emulator system-images;android-36;google_apis;x86_64 < NUL"
+cmd /c "sdkmanager.bat --sdk_root=C:\Android platform-tools platforms;android-36 platforms;android-34 build-tools;37.0.0 emulator system-images;android-36;google_apis;x86_64 < NUL"
 
 flutter config --android-sdk C:\Android --jdk-dir C:\Android\jdk-17
 ```
+
+`platforms;android-34` : demandée par un plugin Android au premier build de la partie 5E.
+Si elle manque, Gradle l'installe seul pendant `flutter build apk` (c'est arrivé le 16/12/2026,
+et la plateforme a été gardée) ; l'avoir dans la commande ci-dessus évite cette surprise.
 
 ### 4. Émulateur « pixel »
 
