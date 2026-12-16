@@ -40,6 +40,10 @@ class MauvaiseApp implements Exception {
   final String role;
 }
 
+/// Tâches à faire avant la déconnexion, tant que la session est encore valable. Un module
+/// s'y inscrit sans que la session dépende de lui (évite une dépendance circulaire).
+final avantDeconnexionProvider = Provider<List<Future<void> Function()>>((ref) => []);
+
 final sessionProvider = NotifierProvider<SessionNotifier, EtatSession>(SessionNotifier.new);
 
 class SessionNotifier extends Notifier<EtatSession> {
@@ -95,6 +99,10 @@ class SessionNotifier extends Notifier<EtatSession> {
   /// POST /auth/deconnexion puis oubli local. L'appel réseau peut échouer (hors ligne) :
   /// l'utilisateur est déconnecté quand même, le refresh expirera de lui-même.
   Future<void> deconnecter() async {
+    // 5E : ce qui doit partir avec le jeton d'accès encore valable (jeton FCM, D6 a).
+    for (final f in ref.read(avantDeconnexionProvider)) {
+      await f();
+    }
     final g = ref.read(gestionnaireJetonsProvider);
     final refresh = (await g.courants())?.refresh;
     if (refresh != null) await _revoquer(ref.read(dioProvider), refresh);

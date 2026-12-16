@@ -287,8 +287,8 @@ Fonctionnement :
   taxis hors station avec assez de places, position de moins de 60 s (`nonAJour: true` entre 20 et
   60 s), pas encore passés devant le client. ETA par une seule requête OSRM `/table` ; si OSRM ne
   répond pas en 1 s, ETA le long du tracé à 20 km/h (`etaSource: "trace"`). Tri par ETA, puis note.
-- Les notifications push passent par l'interface `Notificateur`. En 4D-1, l'adaptateur « journal »
-  les écrit dans les logs de l'API (`[Notifications] → ...`). FCM arrive à l'étape 5.
+- Les notifications push passent par l'interface `Notificateur`. Sans clé Firebase, l'adaptateur
+  « journal » les écrit dans les logs de l'API (`[Notifications] → ...`) ; avec la clé, FCM (5E).
 - Une connexion WebSocket ne survit pas à son jeton d'accès (15 min). À l'expiration, le serveur
   envoie `jeton:expire` puis ferme la connexion ; l'app appelle `POST /auth/rafraichir` et se
   reconnecte avec le nouveau jeton (4D-2).
@@ -434,6 +434,47 @@ tests : [backoffice/README.md](backoffice/README.md). Routes ajoutées :
   backend reçoit `TRUST_PROXY=1` dans docker-compose (Express fait confiance à un seul proxy).
   La limite de 5 requêtes `/auth` par minute (D9a) compte donc chaque client à part. Sans
   `TRUST_PROXY` (vide par défaut), un `X-Forwarded-For` envoyé par un client est ignoré.
+
+## Notifications push FCM et démo (partie 5E)
+
+Firebase est facultatif : sans ses fichiers, l'API écrit les notifications dans son journal et
+les deux APK se construisent sans notifications. Les trois fichiers restent hors Git
+(`.gitignore`) :
+
+| Fichier | Rôle | Créé dans la console Firebase |
+|---|---|---|
+| `secrets/firebase-admin.json` | clé du compte de service (API, firebase-admin) | Paramètres du projet, Comptes de service |
+| `mobile/android/app/src/client/google-services.json` | app `ma.emsi.grandtaxi.client` | Paramètres du projet, Vos applications |
+| `mobile/android/app/src/chauffeur/google-services.json` | app `ma.emsi.grandtaxi.chauffeur` | idem |
+
+- `.env` : `FIREBASE_IDENTIFIANTS=../secrets/firebase-admin.json` (chemin relatif à `backend/`).
+  Au démarrage, l'API vérifie que le fichier est un JSON avec `project_id`, `client_email` et
+  `private_key`, sans jamais afficher son contenu. Dans docker compose, `secrets/` est monté en
+  lecture seule dans le conteneur (`/run/secrets/grandtaxi`) : la clé n'entre jamais dans
+  l'image (contexte de build `backend/`, et `secrets` dans `.dockerignore`).
+- Messages : notification plus données `{ reservationId, etat, numeroTaxi }`, sans téléphone ni
+  position. Canal Android `demandes` (chauffeur, importance haute, son `demande.wav`) ou
+  `reservations`. Tag et `collapseKey` = id de la réservation : les notifications d'une même
+  course se remplacent. Durée de vie (`android.ttl`) = temps restant avant `expire_le` pour une
+  nouvelle demande (rien n'est envoyé si elle a déjà expiré), une heure sinon.
+- Jetons : l'app envoie son jeton (`POST /appareils`) après chaque connexion et à chaque
+  renouvellement, et le retire à la déconnexion (`DELETE /appareils/:jeton`, réservé au
+  propriétaire : 404 sinon). Un jeton refusé par FCM (`registration-token-not-registered`,
+  `invalid-registration-token`) est supprimé de la base.
+- Démo sur un seul émulateur : [docs/demo/scenario-soutenance.md](docs/demo/scenario-soutenance.md).
+
+```powershell
+.\scripts\demo\lancer-demo.ps1 -Installer
+.\scripts\demo\lancer-demo.ps1 -Scenario client
+.\scripts\demo\lancer-demo.ps1 -Scenario chauffeur
+.\scripts\demo\mesurer-enf07.ps1
+```
+
+`mesurer-enf07.ps1` fait accepter 20 réservations du compte client de démo par un taxi simulé
+et mesure le délai jusqu'à la réception de « Demande acceptée » par l'app (heure écrite dans
+`adb logcat`). L'écart d'horloge entre le PC et l'émulateur est mesuré par `adb shell date`
+au début et à la fin, puis retiré. Le résultat dépend du réseau et de FCM : c'est une mesure
+sur ce poste, pas une garantie.
 
 ## Vérifications
 

@@ -8,3 +8,4 @@ migrations
 data
 *.log
 .env
+secrets
