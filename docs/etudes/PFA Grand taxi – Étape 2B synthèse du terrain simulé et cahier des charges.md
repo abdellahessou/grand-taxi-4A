@@ -90,6 +90,18 @@ Deux réponses de l'encadrant, données pendant la partie 5B. Elles priment sur 
 
 La première tranche Q4 et M7 (RM-09 sans détour) et fonde RM-16 ; la seconde confirme H2 pour la descente et fonde RM-17.
 
+En décembre 2026, après l'étape 5, l'encadrant a répondu aux points de la partie 7. Ces réponses priment elles aussi sur l'étude simulée :
+
+3. V5 validé : l'étude de terrain simulée est acceptable dans le rapport.
+4. Q7 validé : le découpage du projet pour un étudiant seul (partie 4.4).
+5. Q8 validé : Rabat seule et réservation immédiate en V1.
+6. V4 validé : l'état de sortie Non présenté, avec une attente de 2 min jugée raisonnable (RM-07).
+7. Annulation par le système validée : abandon par le chauffeur, et annulation après 3 min sans position du taxi (RM-18).
+8. Q4 validé : prendre un taxi d'une ligne croisée, « c'est le choix du client, parce que le taxi respecte toujours son trajet de ligne posé par le back-office », avec `marche_max_m` = 500 m (RM-09).
+9. Seuil de 3 annulations en 30 jours validé, « raisonnable pour limiter les abus » (RM-08).
+10. HR-11 rejetée : « Non, la priorité est toujours pour les clients de la station. Si le taxi est plein, le client qui n'est pas à la station doit attendre qu'un taxi soit libre sur le trajet pour le commander. »
+11. RM-11 modifiée : « Réservation possible si le client est à côté du chauffeur, dans la station, pour que le chauffeur puisse l'accepter immédiatement. »
+
 ### Ce qui surprend dans les scénarios
 
 Le vrai problème se trouve en milieu de ligne et non à la station. Les taxis quittent l'Agdal déjà pleins et les usagers de Souissi attendent le plus longtemps. Ce sont aussi les plus intéressés par l'app (U06 : « Si je sais qu'il vient, j'attends tranquille »).
@@ -102,20 +114,20 @@ Le paiement n'est presque jamais évoqué : les espèces conviennent dans les sc
 
 ## 2. Statut des questions et des hypothèses
 
-Les statuts sont donnés par rapport aux formulations de l'étape 1. « Confirmée » ou « infirmée » veut dire ici « confirmée ou infirmée par les scénarios simulés » : aucune ne l'est par des entretiens réels.
+Les statuts sont donnés par rapport aux formulations de l'étape 1. « Confirmée » ou « infirmée » veut dire ici « confirmée ou infirmée par les scénarios simulés » : aucune ne l'est par des entretiens réels. « Validé par l'encadrant » renvoie à ses réponses de décembre 2026 (partie 1, points 3 à 11).
 
 ### Les 8 questions de l'étape 1
 
 | Question | Statut | Réponse proposée | Sources |
 | --- | --- | --- | --- |
-| Q1. Réserver dans un taxi encore à la station ? | Tranchée (choix de conception) | Non en V1 : la plupart des taxis attendent d'être pleins et le besoin est en milieu de ligne. Seuls les taxis partis de la station sont proposés | C03, C06, C07, C09, C10 ; C02, C05 ; U06, U07, U08 |
+| Q1. Réserver dans un taxi encore à la station ? | Modifiée par l'encadrant (RM-11) | Oui, mais seulement pour un client situé à moins de `station_rayon_m` de la station, que le chauffeur peut accepter tout de suite. Ailleurs sur la ligne, seuls les taxis partis de la station sont proposés | Encadrant : « Réservation possible si le client est à côté du chauffeur, dans la station, pour que le chauffeur puisse l'accepter immédiatement. » ; C03, C06, C07, C09, C10 ; U06, U07, U08 |
 | Q2. Places bloquées à la demande ou à l'acceptation ? | Tranchée (choix de conception) | Bloquées dès la demande pendant un délai court, puis définitives à l'acceptation (règle RM-03) | C01, C06, C07 ; remarques du jeudi |
 | Q3. Acceptation partielle ? | Tranchée (choix de conception) | Non en V1 : demande tout ou rien | U02, U05 contre U10, U14 ; C02, C06, C10 |
-| Q4. Définition du trajet croisé | Tranchée par l'encadrant | Aucun détour du taxi ; destination hors corridor servie par une dépose sur le tracé et une fin à pied (RM-09) | Encadrant ; C01 à C10 (C8, contredites) ; U7 |
+| Q4. Définition du trajet croisé | Validé par l'encadrant | Aucun détour du taxi ; destination hors corridor servie par une dépose sur le tracé et une fin à pied d'au plus `marche_max_m` (500 m). Prendre ce taxi est le choix du client (RM-09) | Encadrant : « c'est le choix du client, parce que le taxi respecte toujours son trajet de ligne posé par le back-office » ; C01 à C10 (C8, contredites) ; U7 |
 | Q5. Les passagers hors app, principal risque sur les places ? | Confirmée | Oui : montée partout sur signe, comptage de tête avec erreurs, usagers sans smartphone | C01 à C10 (C2, C3) ; C05, C08 ; U05, U12 |
 | Q6. Accès au terrain et choix des lignes | Réglée | Deux lignes : Agdal ↔ Hay Riad et Bab Chellah ↔ Hay Riad, qui partagent un tronçon | Onglet Relevés lignes |
-| Q7. Découpage noyau / simplifiable / extensions | À valider par l'encadrant | Découpage de l'étape 1 ; la proposition du tableur s'en écarte sur trois points (partie 7) | Onglet Encadrant |
-| Q8. Rabat seule et réservation immédiate en V1 | À valider par l'encadrant | Oui ; la réservation à l'avance, demandée par 3 usagers sur 12, passe en extension | U02, U10, U14 ; onglet Encadrant |
+| Q7. Découpage noyau / simplifiable / extensions | Validé par l'encadrant | Découpage de l'étape 1, repris en partie 4.4 | Encadrant (partie 1, point 4) ; onglet Encadrant |
+| Q8. Rabat seule et réservation immédiate en V1 | Validé par l'encadrant | Oui ; la réservation à l'avance, demandée par 3 usagers sur 12, passe en extension | Encadrant (partie 1, point 5) ; U02, U10, U14 |
 
 ### Règles métier (H)
 
@@ -139,15 +151,15 @@ Les statuts sont donnés par rapport aux formulations de l'étape 1. « Confirm�
 | M3 | Déclencheur de En approche, À bord, Terminée | Tranché (choix de conception, sans données) | RM-06 | Aucune |
 | M4 | Représentation d'une ligne | Tranché | Un tracé par sens, sans variantes en V1 | Fichiers GeoJSON |
 | M5 | Tout ou rien ou partiel | Tranché | Tout ou rien (RM-05) | U02, U05, U10, U14 |
-| M6 | Annulation après acceptation | Ouvert, décision provisoire | Libre avant À bord, comptage des annulations pour la modération | U07 (crainte inverse côté chauffeur : C02) |
-| M7 | Trajet croisé | Tranché par l'encadrant | RM-09 : sans détour, dépose sur le tracé et fin à pied | Encadrant ; C8, U7 |
+| M6 | Annulation après acceptation | Validé par l'encadrant | Libre avant À bord ; au-delà de 3 annulations en 30 jours, le client est signalé à la modération (RM-08) | Encadrant : « raisonnable pour limiter les abus » ; U07 (crainte inverse côté chauffeur : C02) |
+| M7 | Trajet croisé | Validé par l'encadrant | RM-09 : sans détour, dépose sur le tracé et fin à pied d'au plus 500 m, au choix du client | Encadrant : « c'est le choix du client, parce que le taxi respecte toujours son trajet de ligne posé par le back-office » ; C8, U7 |
 
 ### Périmètre (P)
 
 | Code | Hypothèse | Statut | Sources |
 | --- | --- | --- | --- |
-| P1 | Une seule ville en V1 | À valider par l'encadrant (Q8) | Onglet Encadrant |
-| P2 | Réservation immédiate seulement | Plutôt confirmée, à valider (Q8) | U01, U04, U08, U13 ; U02, U10, U14 |
+| P1 | Une seule ville en V1 | Validé par l'encadrant (Q8) | Encadrant ; onglet Encadrant |
+| P2 | Réservation immédiate seulement | Validé par l'encadrant (Q8) | Encadrant ; U01, U04, U08, U13 ; U02, U10, U14 |
 | P3 | Espèces seulement | Confirmée | Remarques terrain (synthèse) |
 | P4 | Navigation par app externe | Plutôt confirmée | C02, C06 utilisent déjà Waze ou un GPS |
 | P5 | Support dans le même back-office | Ouverte, sans données | Aucune |
@@ -175,8 +187,9 @@ Exemple : le taxi de Hassan quitte l'Agdal avec 5 passagers. Il reste 1 place. S
 | ID | Règle | Justification et sources | Statut |
 | --- | --- | --- | --- |
 | RM-06 | Acceptée → En approche : automatique quand le taxi est à moins de 500 m ou 2 min du client. En approche → À bord : un appui du chauffeur. À bord → Terminée : automatique quand le taxi passe à moins de 100 m de la destination (ou du point où le client a demandé à descendre, RM-17), ou un appui du chauffeur ; les places sont libérées à ce moment | Un geste au plus par étape pour le chauffeur ; pas de données dans les scénarios | Choix de conception |
-| RM-07 | Arrivé au point de prise en charge, le chauffeur peut marquer le client absent après 2 min. La réservation passe dans un nouvel état de sortie, Non présenté, et les places sont libérées | Les chauffeurs n'attendent que 0 à 2 min (C04, C06, C08) ; ce cas n'existe pas dans le cycle du sujet | À valider par l'encadrant (ajoute un état) |
-| RM-08 | Le client peut annuler sans frais jusqu'à À bord. Les annulations après acceptation sont comptées et visibles par la modération | Crainte des fausses réservations (C02) ; pas de paiement dans l'app, donc pas de pénalité financière possible | Provisoire |
+| RM-07 | Arrivé au point de prise en charge, le chauffeur peut marquer le client absent après 2 min. La réservation passe dans un nouvel état de sortie, Non présenté, et les places sont libérées | Les chauffeurs n'attendent que 0 à 2 min (C04, C06, C08) ; ce cas n'existe pas dans le cycle du sujet. Encadrant : le nouvel état et les 2 min sont raisonnables | Validé par l'encadrant |
+| RM-08 | Le client peut annuler sans frais jusqu'à À bord. Les annulations après acceptation sont comptées ; un client qui en cumule 3 en 30 jours apparaît dans la liste de la modération (EF-34), sans sanction automatique | Crainte des fausses réservations (C02) ; pas de paiement dans l'app, donc pas de pénalité financière possible. Encadrant sur le seuil : « raisonnable pour limiter les abus » | Validé par l'encadrant |
+| RM-18 | Annulation par le système. Depuis Acceptée ou En approche, l'abandon du chauffeur mène à Annulée (motif CHAUFFEUR). Un taxi sans position pendant 3 min mène à Annulée (motif SYSTEME), après un avertissement au client à 60 s. Dans les deux cas, les places sont libérées | Étape 3 (diagramme d'états, séquence de perte de position) ; ENF-05 | Validé par l'encadrant |
 | RM-15 | L'acceptation reste manuelle en V1 | C10 refuse qu'une app décide pour lui ; C05 voudrait l'inverse : option d'acceptation automatique en extension | Retenue |
 | RM-17 | Dépose libre : après sa prise en charge, le client peut descendre à n'importe quel point du tracé, y compris avant le point prévu. Il demande l'arrêt au chauffeur puis appuie sur « Je descends ici » ; le nouveau point de dépose est la dernière position du taxi, projetée sur le tracé après la prise en charge. La dépose automatique de RM-06 termine ensuite la course, et le bouton du chauffeur reste un repli | Encadrant : c'est le client qui demande l'arrêt quand un point lui convient | Retenue (mise en œuvre en 5B) |
 
@@ -184,9 +197,9 @@ Exemple : le taxi de Hassan quitte l'Agdal avec 5 passagers. Il reste 1 place. S
 
 | ID | Règle | Justification et sources | Statut |
 | --- | --- | --- | --- |
-| RM-09 | Aucun détour du taxi, jamais. Un taxi est proposé si le client est à moins de `corridor_m` (300 m) de son tracé et devant lui. Une destination hors corridor est servie par une dépose sur le tracé, au point le plus proche de la destination (`ST_ClosestPoint`), à au plus `marche_max_m` (500 m, nouveau paramètre) de celle-ci, avec une fin à pied : c'est le trajet croisé. Au classement, pénalité = distance à pied ÷ 1,2 m/s ; la réservation porte `trajet_croise = true` ; l'app affiche « Ligne croisée · descente à N m de votre destination » | Encadrant : le chauffeur respecte son trajet, même avec un dernier client, sauf travaux ou incendie. Les réponses C8 (détours acceptés par 7 chauffeurs sur 10) sont contredites et ne sont pas retenues ; passagers qui protestent (C07) | Tranchée par l'encadrant ; mise en œuvre en S11–S12 |
+| RM-09 | Aucun détour du taxi, jamais. Un taxi est proposé si le client est à moins de `corridor_m` (300 m) de son tracé et devant lui. Une destination hors corridor est servie par une dépose sur le tracé, au point le plus proche de la destination (`ST_ClosestPoint`), à au plus `marche_max_m` (500 m, nouveau paramètre) de celle-ci, avec une fin à pied : c'est le trajet croisé. Au classement, pénalité = distance à pied ÷ 1,2 m/s ; la réservation porte `trajet_croise = true` ; l'app affiche « Ligne croisée · descente à N m de votre destination » | Encadrant : le chauffeur respecte son trajet, même avec un dernier client, sauf travaux ou incendie. Sur le trajet croisé : « c'est le choix du client, parce que le taxi respecte toujours son trajet de ligne posé par le back-office », avec `marche_max_m` = 500 m. Les réponses C8 (détours acceptés par 7 chauffeurs sur 10) sont contredites et ne sont pas retenues ; passagers qui protestent (C07) | Validé par l'encadrant ; mise en œuvre en S11–S12 |
 | RM-10 | Les candidats de la même ligne et des lignes croisées sont classés ensemble, d'abord par temps d'attente estimé, puis par note du chauffeur | Le besoin principal est l'attente (U1, U4) | Retenue pour la V1 |
-| RM-11 | Un taxi encore à la station n'est pas proposé. Il devient visible quand il quitte la station | La plupart attendent le plein (C03, C06, C07, C09, C10) ; le besoin est en milieu de ligne (U06, U07, U08) | Retenue |
+| RM-11 | Un taxi encore à la station n'est proposé qu'aux clients situés à moins de `station_rayon_m` (150 m) de cette station : le chauffeur voit le client à côté de lui et peut accepter tout de suite. Ailleurs, la règle ne change pas : le taxi devient visible quand il quitte la station. Les clients de la station restent prioritaires ; un client hors station attend qu'un taxi ait une place libre sur le trajet | Encadrant : « Réservation possible si le client est à côté du chauffeur, dans la station, pour que le chauffeur puisse l'accepter immédiatement. » Sur HR-11 : « Non, la priorité est toujours pour les clients de la station. Si le taxi est plein, le client qui n'est pas à la station doit attendre qu'un taxi soit libre sur le trajet pour le commander. » La plupart attendent le plein (C03, C06, C07, C09, C10) | Modifiée par l'encadrant ; mise en œuvre prévue en 6-0 |
 | RM-16 | Déviation imposée : un taxi à plus de `corridor_m` de son tracé pendant plus de 30 s est « en déviation ». La détection est automatique, sans geste du chauffeur. Le taxi est exclu de la recherche, ses clients qui ont une réservation active reçoivent un avertissement, et il redevient normal quand il revient sur le tracé. Les seuils sont dans la table `parametre` | Encadrant : seuls des travaux ou un incendie font quitter le trajet | Retenue ; mise en œuvre en S11–S12 |
 
 L'exemple type de trajet croisé : un client à Souissi qui va à Hay Riad peut se voir proposer un taxi Agdal → Hay Riad ou un taxi Bab Chellah → Hay Riad, puisque les deux lignes partagent le tronçon Ibn Sina → Souissi → Hay Riad dans les fichiers GeoJSON. Si sa destination est à 400 m d'un tracé, le taxi ne fait pas de détour : il le dépose au point du tracé le plus proche et le client finit à pied. La première version de RM-09 prévoyait un détour de 3 min en fin de ligne ; il est supprimé depuis la réponse de l'encadrant. Le seuil de 300 m n'est appuyé par aucune réponse : il faudra le justifier.
@@ -230,11 +243,11 @@ Le grand taxi intra-ville de Rabat est un transport collectif : jusqu'à 6 passa
 
 ### 4.4 Périmètre
 
-Le découpage est celui de l'étape 1, mis à jour avec les règles de la partie 3. Il reste à valider par l'encadrant (Q7).
+Le découpage est celui de l'étape 1, mis à jour avec les règles de la partie 3. Il est validé par l'encadrant (Q7).
 
 | Niveau | Contenu |
 | --- | --- |
-| Noyau | Cycle de vie complet de la réservation (avec Non présenté si l'encadrant l'accepte) ; garantie des places et test de concurrence ; compteur corrigeable par le chauffeur ; position en temps réel (WebSocket + Redis) avec reconnexion simple ; appariement V1 en règles PostGIS sur la même ligne ; app client (géolocalisation, trajet, liste, réservation, suivi) ; app chauffeur (ligne, places, Accepter / Refuser, carte, dépose) ; JWT par rôle ; simulateur sur les 2 lignes |
+| Noyau | Cycle de vie complet de la réservation (avec Non présenté, validé par l'encadrant) ; garantie des places et test de concurrence ; compteur corrigeable par le chauffeur ; position en temps réel (WebSocket + Redis) avec reconnexion simple ; appariement V1 en règles PostGIS sur la même ligne ; app client (géolocalisation, trajet, liste, réservation, suivi) ; app chauffeur (ligne, places, Accepter / Refuser, carte, dépose) ; JWT par rôle ; simulateur sur les 2 lignes |
 | Important mais simplifiable | Back-office minimal ; notifications push sur 3 événements ; appariement V2 à poids fixes ; trajet croisé simple (RM-09) ; historique et note de 1 à 5 ; gestion simple de la perte de réseau ; navigation par app externe ; module IA simple ; docker-compose et CI minimale ; modération minimale |
 | Extensions | Paiement mobile ; trajets croisés avancés (correspondances, détours en milieu de ligne) ; réservation à l'avance ; acceptation automatique ou vocale côté chauffeur ; navigation externe vers le point de prise en charge (EF-24) ; météo dans le modèle IA ; plusieurs villes peuplées ; mode hors ligne complet ; partage du trajet avec un proche |
 
@@ -274,7 +287,7 @@ Niveau : N = noyau, S = important mais simplifiable, E = extension. La dernière
 | EF-19 | Le chauffeur voit sur la carte les clients acceptés et leur point de prise en charge | N | Sujet |
 | EF-20 | Le chauffeur confirme la prise en charge (À bord) en un appui | N | RM-06 |
 | EF-21 | Le chauffeur confirme la dépose en un appui si elle n'a pas été détectée ; les places se libèrent | N | RM-06 |
-| EF-22 | Le chauffeur marque un client absent après 2 min d'attente | N (si validé) | RM-07 |
+| EF-22 | Le chauffeur marque un client absent après 2 min d'attente | N | RM-07 |
 | EF-23 | Le chauffeur change de ligne en un geste quand il n'a aucune réservation en cours | S | RM-13 ; C05 |
 | EF-24 | Le chauffeur ouvre une app de navigation externe vers le point de prise en charge | E | P4 ; C02, C06. Passée en extension en 5C : la ligne est fixe, la carte de l'app suffit, et changer d'app en conduisant va contre ENF-09 |
 | EF-25 | Le chauffeur voit les lignes et créneaux où la demande prévue est forte | S | Module IA |
@@ -296,7 +309,7 @@ Niveau : N = noyau, S = important mais simplifiable, E = extension. La dernière
 | EF-31 | Le support consulte les signalements et l'historique d'une réservation | S | U11 |
 | EF-32 | Le support suspend ou réactive un compte | S | Sujet |
 | EF-33 | Le support masque une évaluation abusive | S | Sujet |
-| EF-34 | Le support voit les clients qui annulent souvent après acceptation | S | RM-08 ; C02 |
+| EF-34 | Le support voit les clients qui ont annulé au moins 3 fois après acceptation en 30 jours | S | RM-08 ; C02 |
 
 ### Système
 
@@ -360,29 +373,33 @@ Les valeurs cibles sont des objectifs de départ, à mesurer avec le simulateur 
 
 | N° | Hypothèse | Comment la lever |
 | --- | --- | --- |
-| HR-1 | Toutes les tendances de la partie 1 viennent de scénarios simulés | Quelques vrais entretiens, même peu nombreux, à la station de l'Agdal |
+| HR-1 | Toutes les tendances de la partie 1 viennent de scénarios simulés | L'encadrant accepte l'étude simulée dans le rapport (V5). Quelques vrais entretiens à la station de l'Agdal restent un plus |
 | HR-2 | Tarifs de 6 DH et 7 DH, majoration de nuit d'environ 50 % | Vérification sur place ou auprès des autorités |
 | HR-3 | Tracés GeoJSON approximatifs, points de montée et de descente incomplets | Recalage sur OpenStreetMap ou vrai relevé GPS |
 | HR-4 | H8 : le chauffeur répondra à une demande en roulant | Test de l'app chauffeur avec un vrai chauffeur, à l'arrêt puis en situation |
 | HR-5 | Seuils de RM-04, RM-06, RM-07 et RM-09 | Calibrage avec le simulateur |
 | HR-6 | Un véhicule a un seul chauffeur à la fois | Question à ajouter au guide chauffeur |
 | HR-7 | Heures de pointe 07:30–09:30 et 17:30–19:30 (fichiers GeoJSON) | Aucune réponse ne les donne directement ; à confirmer |
-| HR-8 | M6 : annulation libre, sans pénalité | Observation des annulations sur le simulateur ; avis de l'encadrant |
+| HR-8 | M6 : annulation libre, sans pénalité | Levée : validé par l'encadrant avec le seuil de 3 annulations en 30 jours, « raisonnable pour limiter les abus » (RM-08) |
 | HR-9 | P5 : support dans le même back-office que l'administrateur | Choix de conception à l'étape suivante |
+| HR-10 | La position retenue pour la station Hay Riad reste approximative. Le détour au départ de Hay Riad (1,52 km par la route pour 0,62 km à vol d'oiseau jusqu'à Avenue Annakhil) est imposé par le réseau routier OpenStreetMap utilisé par OSRM, pour cette position | Relevé GPS de la station sur place, puis nouveau recalage des tracés avec OSRM |
+| HR-11 | En heure de pointe (HR-7), le taxi quitte la station avec 2 places gardées pour l'app au lieu de partir plein | Rejetée par l'encadrant : « Non, la priorité est toujours pour les clients de la station. Si le taxi est plein, le client qui n'est pas à la station doit attendre qu'un taxi soit libre sur le trajet pour le commander. » Le simulateur doit partir plein par défaut et son calibrage est à refaire (resultats-4d.md, plan 6-0) |
 | HR-12 | Emplacement des deux arrêts « Avenue Moulay Hassan » : 1 322 m sur Bab Chellah → Hay Riad (avant 1 600 m) et 8 787 m sur Hay Riad → Bab Chellah (avant 8 892 m). Le tracé passe deux fois près de chacun, et la règle du premier passage (partie 5B-bis) a choisi le premier | Sur place, noter de quel côté de l'avenue les taxis s'arrêtent, puis corriger l'abscisse si besoin |
 | HR-13 | Bornes des seuils modifiables dans le back-office (EF-29) : délai d'expiration de la demande entre 15 et 120 s, corridor entre 100 et 800 m, attente avant « client absent » entre 60 et 600 s. Le détour du taxi n'est pas paramétrable : l'encadrant a tranché, aucun détour (RM-09) | Demander aux chauffeurs combien de temps ils mettent à répondre et combien de temps ils attendent un client ; mesurer avec le simulateur l'effet du corridor sur le nombre de taxis proposés |
 
-## 7. Points à faire valider par l'encadrant
+## 7. Points soumis à l'encadrant
 
-Sauf V1, tranché en décembre 2026, rien de ce qui suit n'est validé. Les propositions de l'onglet « Encadrant Q4 Q7 Q8 » sont les tiennes, pas ses réponses.
+L'encadrant a répondu en décembre 2026 (partie 1, points 3 à 11). Il reste un point ouvert, V6.
 
-| N° | Point | Proposition | Ce qui demande son avis |
+| N° | Point | Proposition | Statut et réponse |
 | --- | --- | --- | --- |
-| V1 | Q4. Définition du trajet croisé | Tranché par l'encadrant : aucun détour ; dépose sur le tracé au plus près de la destination, à au plus 500 m, et fin à pied (RM-09) ; déviation imposée gérée par RM-16 | Plus rien sur le principe. Le seuil de 300 m du corridor n'a toujours pas de justification |
-| V2 | Q7. Périmètre pour un PFA en solo | Découpage de la partie 4.4, repris de l'étape 1 | Ta proposition du tableur diffère sur trois points : l'appariement V1 y est « simplifiable » alors qu'il est dans le noyau à l'étape 1 ; le module IA y est une extension « si le temps le permet » alors que le sujet le demande et que l'étape 1 le met en simplifiable ; notifications, historique et évaluation n'y figurent pas. Il faut choisir une version avant de la soumettre |
-| V3 | Q8. Rabat seule, 2 lignes, réservation immédiate | Oui ; réservation à l'avance en extension | 3 usagers sur 12 la demandent dans les scénarios (U02, U10, U14) |
-| V4 | Nouvel état de sortie Non présenté | RM-07 | Il modifie le cycle de vie donné par le sujet |
-| V5 | Étude de terrain simulée | La présenter comme « étude préliminaire par scénarios simulés », complétée si possible par quelques vrais entretiens | Le sujet demande une étude de terrain auprès de chauffeurs et d'usagers : il faut savoir si une étude simulée est acceptable, et à quelles conditions |
-| V6 | Acceptation en conduisant (H8) | Acceptation manuelle en un appui, avec alerte sonore ; acceptation automatique ou vocale en extension | Question de sécurité routière et de règlement, qui dépasse le choix technique |
-
-V2 et V5 sont les plus urgents : le premier fixe la charge de travail des 12 semaines restantes, le second la validité de toute la partie analyse du rapport.
+| V1 | Q4. Définition du trajet croisé | Aucun détour ; dépose sur le tracé au plus près de la destination, à au plus `marche_max_m` (500 m), et fin à pied (RM-09) ; déviation imposée gérée par RM-16 | Validé par l'encadrant : « c'est le choix du client, parce que le taxi respecte toujours son trajet de ligne posé par le back-office ». Le seuil de 300 m du corridor n'a toujours pas de justification |
+| V2 | Q7. Périmètre pour un PFA en solo | Découpage de la partie 4.4, repris de l'étape 1 | Validé par l'encadrant |
+| V3 | Q8. Rabat seule, 2 lignes, réservation immédiate | Oui ; réservation à l'avance en extension | Validé par l'encadrant |
+| V4 | Nouvel état de sortie Non présenté | RM-07, après 2 min d'attente | Validé par l'encadrant : 2 min sont raisonnables |
+| V5 | Étude de terrain simulée | La présenter comme « étude préliminaire par scénarios simulés », complétée si possible par quelques vrais entretiens | Validé par l'encadrant : l'étude simulée est acceptable dans le rapport |
+| V6 | Acceptation en conduisant (H8) | Acceptation manuelle en un appui, avec alerte sonore ; acceptation automatique ou vocale en extension | Ouvert : question de sécurité routière et de règlement, qui dépasse le choix technique |
+| V7 | Annulation par le système | Abandon par le chauffeur ; annulation après 3 min sans position (RM-18) | Validé par l'encadrant |
+| V8 | Seuil des annulations répétées | 3 annulations après acceptation en 30 jours (RM-08, EF-34) | Validé par l'encadrant : « raisonnable pour limiter les abus » |
+| V9 | HR-11 : 2 places gardées au départ en pointe | Hypothèse du calibrage du simulateur à l'étape 4 | Rejetée par l'encadrant : « Non, la priorité est toujours pour les clients de la station. Si le taxi est plein, le client qui n'est pas à la station doit attendre qu'un taxi soit libre sur le trajet pour le commander. » |
+| V10 | RM-11 : taxi encore à la station | Jamais proposé tant qu'il n'a pas quitté la station | Modifiée par l'encadrant : « Réservation possible si le client est à côté du chauffeur, dans la station, pour que le chauffeur puisse l'accepter immédiatement. » |
