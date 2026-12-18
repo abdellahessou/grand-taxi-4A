@@ -5,6 +5,12 @@
 
 export type Mode = 'direct' | 'nettoyer' | 'historique' | 'demo';
 
+/**
+ * 6-0, D2 : comportement des clients du mode direct. app : ils cherchent et réservent par
+ * l'API ; signe : ils attendent au bord de la ligne et font signe à chaque taxi qui passe.
+ */
+export type ModeClient = 'app' | 'signe';
+
 export interface Options {
   mode: Mode;
   /** Nombre total de taxis imposé ; null : taxisParLigne × nombre de lignes actives. */
@@ -30,14 +36,22 @@ export interface Options {
   /** Attente à la station imposée (s simulées), à la place du modèle (démos courtes). */
   attenteStationS: number | null;
   graine: number;
+  /** 6-0 : clients qui utilisent l'app, ou qui font signe au bord de la route. */
+  client: ModeClient;
+  /** Places gardées pour l'app au départ en pointe : 0 (6-0), 2 pour rejouer HR-11. */
+  placesGardees: number;
+  /** Fichier JSON où écrire le bilan (mesures 6-0). */
+  sortie: string | null;
 }
 
 /**
- * Calibrage 4D-2 (docs/rapport/resultats-4d.md, section 4) : nombre de taxis par ligne pour
- * qu'en heure de pointe moins de 30 % des recherches restent sans taxi, avec les hypothèses
- * de modele.ts (départ plein de la station, descentes hors app aux arrêts).
+ * Calibrage 6-0 (docs/rapport/resultats-6-0.md) : avec un départ plein de la station, nombre de
+ * taxis par ligne pour lequel un client qui fait signe en milieu de ligne attend en pointe
+ * autant que dans l'étude simulée (15 à 22 min, U06 à U08). 6 et 8 tombent dans la plage ;
+ * 8 est retenu, plus près de son milieu. L'objectif de 4D-2 (moins de 30 % de recherches sans
+ * taxi, 12 taxis par ligne) est retiré : il reposait sur HR-11, rejetée par l'encadrant.
  */
-export const TAXIS_PAR_LIGNE = 12;
+export const TAXIS_PAR_LIGNE = 8;
 
 export const DEFAUTS: Options = {
   mode: 'direct',
@@ -54,6 +68,9 @@ export const DEFAUTS: Options = {
   absent: false,
   attenteStationS: null,
   graine: 42,
+  client: 'app',
+  placesGardees: 0,
+  sortie: null,
 };
 
 function nombre(cle: string, v: string | undefined, min: number, max: number): number {
@@ -116,6 +133,19 @@ export function lireOptions(argv: string[]): Options {
         break;
       case '--attente-station-s':
         o.attenteStationS = nombre('attente-station-s', suivant(), 0, 7200);
+        break;
+      case '--mode': {
+        const m = suivant();
+        if (m !== 'app' && m !== 'signe') throw new Error('--mode attend app ou signe');
+        o.client = m;
+        break;
+      }
+      case '--places-gardees':
+        o.placesGardees = nombre('places-gardees', suivant(), 0, 6);
+        break;
+      case '--sortie':
+        o.sortie = suivant() ?? '';
+        if (!o.sortie) throw new Error('--sortie attend un chemin de fichier');
         break;
       case '--graine':
         o.graine = nombre('graine', suivant(), 0, 2 ** 31);

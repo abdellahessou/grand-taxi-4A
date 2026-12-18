@@ -69,6 +69,19 @@ export function aQuitteLaStation(
 ): boolean {
   return abscisse > seuils.station_rayon_m;
 }
+
+/**
+ * RM-11, modifiée par l'encadrant (6-0) : un client est « à la station » d'une ligne quand il
+ * se trouve à moins de station_rayon_m du premier point du tracé (distance à vol d'oiseau, D1).
+ * Seul un tel client voit les taxis encore à la station : le chauffeur l'a à côté de lui et
+ * peut accepter tout de suite. Le même seuil sert à dire quand le taxi quitte la station.
+ */
+export function clientALaStation(
+  distanceStationM: number,
+  seuils: Pick<Seuils, 'station_rayon_m'>,
+): boolean {
+  return distanceStationM <= seuils.station_rayon_m;
+}
 /** 5B-bis, D1 (a) : recul toléré (bruit GPS, manœuvre) derrière la dernière abscisse. */
 export const RECUL_MAX_M = 100;
 /** 5B-bis, D1 (a) : avance minimale de la fenêtre, et vitesse maximale crédible (108 km/h). */

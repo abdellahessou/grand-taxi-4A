@@ -278,7 +278,11 @@ Fonctionnement :
   surveillance), `resa:{id}` (début de l'attente). Le canal `taxi:{serviceId}:position` et le canal
   `ws:diffusion` relient les instances de l'API (pub/sub Redis, sans adaptateur).
 - Le taxi quitte la station au-delà de `station_rayon_m` (150 m) ; il redevient « à la station » au
-  démarrage et au changement de ligne. Hypothèse RM-11 à valider sur le terrain.
+  démarrage et au changement de ligne. RM-11, modifiée par l'encadrant (6-0) : un taxi encore à la
+  station n'est proposé qu'aux clients situés à moins de `station_rayon_m` du premier point du
+  tracé, à vol d'oiseau ; le chauffeur les a à côté de lui et peut accepter tout de suite. Pour ces
+  clients, le contrôle « le client est devant le taxi » ne s'applique pas (recherche et
+  réservation). Ailleurs sur la ligne, le taxi n'apparaît qu'après avoir quitté la station.
 - Chaque position fait avancer les réservations du taxi : EN_APPROCHE à moins de 500 m (ou ETA OSRM
   ≤ 120 s), début de l'attente à moins de 100 m, dépose automatique (acteur SYSTEME) à moins de 100 m
   de la destination.
@@ -317,7 +321,9 @@ Depuis `backend/`, avec `docker compose` lancé, l'API sur le port 3000 (`docker
 npm run migrer                                   # Migrations appliquées : 10 position-arret
 npm run simulateur -- --demo --acceleration 10   # scénario de soutenance, ~1 min 30
 npm run simulateur -- --demo --absent --acceleration 10   # client absent, ~2 min 20
-npm run simulateur -- --acceleration 10          # 12 taxis par ligne et 30 clients pendant 30 min réelles
+npm run simulateur -- --acceleration 10          # 8 taxis par ligne et 30 clients pendant 30 min réelles
+npm run simulateur -- --acceleration 20 --duree-min 7 --heure 07:00 --clients 80 --mode signe   # 6-0, ~8 min
+npm run simulateur -- --acceleration 20 --duree-min 7 --heure 07:00 --clients 80 --mode app     # 6-0, jumelle de la précédente
 npm run simulateur -- --historique --jours 28    # historique pour le module IA, quelques secondes
 npm run mesure:temps-reel                        # ENF-03 puis ENF-06, ~5 min
 npm run simulateur -- --nettoyer                 # supprime tout ce que le simulateur a créé
@@ -333,6 +339,10 @@ Résultats attendus :
 - mode direct : un bilan toutes les minutes réelles, puis le bilan final (positions, montées et
   descentes hors app, demandes, part des recherches sans taxi en heure de pointe, réservations
   par état, source des ETA) ;
+- 6-0 (`--mode signe` puis `--mode app`, même graine) : après le bilan, `Mesure 6-0` donne pour
+  toutes les demandes, la pointe et hors pointe l'attente moyenne, médiane et p90, le taux
+  d'abandon, puis les taxis pleins vus (signe) ou l'écart à l'ETA (app). Les deux lancements
+  jouent les mêmes demandes ; voir [`docs/rapport/resultats-6-0.md`](docs/rapport/resultats-6-0.md) ;
 - historique : `Historique généré du ... au ... (28 jours, graine 42)`, le nombre de réservations
   par état et par ligne ;
 - mesure : `reçues par le client : 200 / 200`, la médiane et le p95, puis

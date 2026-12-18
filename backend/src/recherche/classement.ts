@@ -28,6 +28,9 @@ export type Exclusion = 'sans-position' | 'position-perimee' | 'autre-ligne' | '
  * Un taxi de la bonne ligne reste candidat si sa position est connue, date de moins de
  * position_retrait_s (60 s), est sur la même ligne que son service et s'il n'a pas encore
  * dépassé le client (EF-39, « le client est devant lui »). Sinon, la raison de l'exclusion.
+ * RM-11 (6-0) : un taxi encore à la station n'est passé ici que pour un client à la station
+ * (filtre SQL de la recherche). Le client est alors à côté du taxi, parfois un peu derrière
+ * le premier point du tracé : le contrôle « déjà passé » ne s'applique pas.
  */
 export function exclusion(
   etat: EtatTaxi | undefined,
@@ -35,11 +38,12 @@ export function exclusion(
   abscisseClient: number,
   maintenant: number,
   seuils: Pick<Seuils, 'position_retrait_s'>,
+  taxiALaStation = false,
 ): Exclusion | null {
   if (!etat) return 'sans-position';
   if (maintenant - etat.lastSeen > seuils.position_retrait_s * 1000) return 'position-perimee';
   if (etat.ligneId !== ligneId) return 'autre-ligne';
-  if (etat.abscisse >= abscisseClient) return 'deja-passe';
+  if (!taxiALaStation && etat.abscisse >= abscisseClient) return 'deja-passe';
   return null;
 }
 
