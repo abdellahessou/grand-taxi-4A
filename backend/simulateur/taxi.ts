@@ -1,7 +1,7 @@
 import type { Socket } from 'socket.io-client';
 import { attendreConnexion, pause } from './api';
 import { Identite, LigneSimulee, ligneRetour } from './comptes';
-import { Contexte } from './contexte';
+import { Contexte, Signeur } from './contexte';
 import { Coord, pointA, projeter } from './geometrie';
 import { attenteStationS, entre, placesGardeesDepart, vitesseKmh } from './modele';
 
@@ -36,7 +36,18 @@ type Cible =
   | { type: 'arret'; abscisse: number; ordre: number; nom: string }
   | { type: 'pec'; abscisse: number; suivie: Suivie }
   | { type: 'depose'; abscisse: number; suivie: Suivie }
-  | { type: 'terminus'; abscisse: number };
+  | { type: 'terminus'; abscisse: number }
+  | { type: 'signe'; abscisse: number; signeur: Signeur }
+  | { type: 'descente'; abscisse: number; passager: PassagerSigne };
+
+/** 6-0, mode signe : client monté sur signe, avec son point de descente. */
+interface PassagerSigne {
+  abscisseDepose: number;
+  nbPlaces: number;
+}
+
+/** 6-0 : montée ou descente d'un client sur signe, durée simulée (hypothèse). */
+const SIGNE_S = 10;
 
 /**
  * Taxi virtuel (EF-46, D13d). Il fait ce que fera l'app chauffeur : service ouvert par l'API,
@@ -51,6 +62,8 @@ export class TaxiSimule {
   private vitesse = 0;
   /** Passagers montés hors app, d'après les appuis +1/−1 acceptés par le serveur (RM-02). */
   private horsApp = 0;
+  /** 6-0, mode signe : clients montés sur signe, déposés à leur destination. */
+  private signes: PassagerSigne[] = [];
   private readonly suivies = new Map<string, Suivie>();
   private arretsFaits = new Set<number>();
   private dernierEnvoi = 0;
@@ -182,9 +195,10 @@ export class TaxiSimule {
   }
 
   /**
-   * À la station (RM-11, hypothèse) : le taxi est invisible dans la recherche. Il attend
-   * 3–5 min en pointe ou 20–30 min en heure creuse (remarques terrain C07), puis se remplit de
-   * passagers hors app : plein hors pointe, 2 places gardées pour l'app en pointe (hypothèse).
+   * À la station : le taxi n'est visible que des clients de la station (RM-11, 6-0), que le
+   * simulateur ne crée pas. Il attend 3–5 min en pointe ou 20–30 min en heure creuse
+   * (remarques terrain C07), puis part plein : l'encadrant a rejeté HR-11, les clients de la
+   * station passent en premier. --places-gardees 2 rejoue le scénario écarté de l'étape 4.
    */
   private async station(): Promise<void> {
     this.abscisse = 0;
@@ -193,7 +207,8 @@ export class TaxiSimule {
       this.ctx.options.attenteStationS ??
       attenteStationS(this.ctx.horloge.minutesDuJour(), this.ctx.rng);
     await this.immobile(attente);
-    const pleinA = 6 - placesGardeesDepart(this.ctx.horloge.minutesDuJour());
+    const pleinA =
+      6 - placesGardeesDepart(this.ctx.horloge.minutesDuJour(), this.ctx.options.placesGardees);
     while (!this.arreter && this.horsApp < pleinA && (await this.places(1))) {
       /* un passager hors app monte, jusqu'au remplissage voulu ou au refus du serveur (409) */
     }
@@ -207,14 +222,22 @@ export class TaxiSimule {
       const pasS = (this.ctx.horloge.pasMs() * this.ctx.horloge.acceleration) / 1000;
       const suivante = this.abscisse + (v / 3.6) * pasS;
       if (suivante < cible.abscisse) {
+        this.passerDevant(this.abscisse, suivante);
         this.abscisse = suivante;
         await this.envoyer(v);
         continue;
       }
       // Le taxi s'arrête exactement sur la cible : la détection (100 m) marche même à ×20.
+      this.passerDevant(
+        this.abscisse,
+        cible.abscisse,
+        cible.type === 'signe' ? cible.signeur : null,
+      );
       this.abscisse = cible.abscisse;
       await this.envoyer(0);
       if (cible.type === 'terminus') return;
+      if (cible.type === 'signe') await this.prendreSigne(cible.signeur);
+      if (cible.type === 'descente') await this.deposerSigne(cible.passager);
       if (cible.type === 'arret') await this.arret(cible.ordre);
       if (cible.type === 'pec') await this.priseEnCharge(cible.suivie);
       if (cible.type === 'depose') await this.depose(cible.suivie);
@@ -241,7 +264,69 @@ export class TaxiSimule {
         });
       }
     }
+    // 6-0, mode signe : le client le plus proche devant le taxi, s'il y a assez de places, et
+    // les clients montés sur signe à déposer.
+    const libres = this.placesLibresSigne();
+    for (const s of this.ctx.bordDeRoute) {
+      if (
+        !s.termine &&
+        s.ligneId === this.ligne.id &&
+        s.abscisse >= this.abscisse &&
+        s.nbPlaces <= libres
+      ) {
+        cibles.push({ type: 'signe', abscisse: s.abscisse, signeur: s });
+      }
+    }
+    for (const p of this.signes) {
+      cibles.push({
+        type: 'descente',
+        abscisse: Math.max(p.abscisseDepose, this.abscisse),
+        passager: p,
+      });
+    }
     return cibles.reduce((a, b) => (b.abscisse < a.abscisse ? b : a));
+  }
+
+  /** Places libres vues de l'extérieur, en mode signe (pas de réservation app). */
+  private placesLibresSigne(): number {
+    return 6 - this.horsApp - this.signes.reduce((n, p) => n + p.nbPlaces, 0);
+  }
+
+  /**
+   * 6-0 : le taxi passe devant les clients qui font signe entre a0 (exclu) et a1 (inclus).
+   * Chacun, sauf celui que le taxi vient prendre, compte un taxi passé sans le prendre.
+   */
+  private passerDevant(a0: number, a1: number, pris: Signeur | null = null): void {
+    for (const s of this.ctx.bordDeRoute) {
+      if (
+        !s.termine &&
+        s !== pris &&
+        s.ligneId === this.ligne.id &&
+        s.abscisse > a0 &&
+        s.abscisse <= a1
+      ) {
+        s.pleinsVus++;
+      }
+    }
+  }
+
+  /** 6-0 : prise d'un client qui fait signe, s'il attend encore et qu'il reste assez de places. */
+  private async prendreSigne(s: Signeur): Promise<void> {
+    if (s.termine || s.nbPlaces > this.placesLibresSigne()) return;
+    s.termine = true; // aucun autre taxi ne s'arrête pour lui
+    s.monter();
+    let montes = 0;
+    while (montes < s.nbPlaces && (await this.places(1, false))) montes++;
+    // Refus du serveur (compteur décalé) : le client monte quand même, compteur corrigé ensuite.
+    this.signes.push({ abscisseDepose: s.abscisseDepose, nbPlaces: montes });
+    await this.immobile(SIGNE_S);
+  }
+
+  /** 6-0 : dépose d'un client monté sur signe. */
+  private async deposerSigne(p: PassagerSigne): Promise<void> {
+    this.signes.splice(this.signes.indexOf(p), 1);
+    for (let i = 0; i < p.nbPlaces; i++) await this.places(-1, false);
+    await this.immobile(SIGNE_S);
   }
 
   /** EF-47 : à un arrêt, 0 à 2 passagers hors app descendent et 0 ou 1 monte. */
@@ -298,6 +383,7 @@ export class TaxiSimule {
     while (this.horsApp > 0 && (await this.places(-1))) {
       /* descente des passagers hors app */
     }
+    for (const p of [...this.signes]) await this.deposerSigne(p);
     const retour = ligneRetour(this.ctx.lignes, this.ligne) ?? this.ligne;
     for (let essai = 0; essai < 30 && !this.arreter; essai++) {
       const r = await this.ctx.api.appel('PATCH', '/services/courant/ligne', this.qui, {
@@ -315,10 +401,10 @@ export class TaxiSimule {
   // ---------------------------------------------------------------- envois
 
   /** RM-02 / EF-18 : un appui +1 ou −1. Renvoie false si le serveur refuse (409). */
-  private async places(delta: 1 | -1): Promise<boolean> {
+  private async places(delta: 1 | -1, horsApp = true): Promise<boolean> {
     const r = await this.ctx.api.appel('PATCH', '/services/courant/places', this.qui, { delta });
     if (r.statut !== 200) return false;
-    this.horsApp += delta;
+    if (horsApp) this.horsApp += delta;
     if (delta === 1) this.ctx.stats.montees++;
     else this.ctx.stats.descentes++;
     return true;

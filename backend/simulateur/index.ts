@@ -13,10 +13,11 @@ import {
   signeur,
   TaxiCree,
 } from './comptes';
-import { Contexte, Horloge, statistiquesVides } from './contexte';
+import { Contexte, Horloge, ResultatDemande, statistiquesVides } from './contexte';
 import { demo } from './demo';
 import { genererHistorique } from './historique';
-import { demandesParHeure, estFerie, generateur, lireHeure, poisson } from './modele';
+import { writeFileSync } from 'node:fs';
+import { ABANDON_S, estFerie, generateur, lireHeure, planifierDemandes, resumer } from './modele';
 import { lireOptions, nombreTaxis, Options } from './options';
 import { TaxiSimule } from './taxi';
 
@@ -71,6 +72,8 @@ async function direct(p: Pool, o: Options): Promise<void> {
     stats: statistiquesVides(),
     presences: new Map(),
     journal: (m) => console.log(`[${hhmm(horloge.minutesDuJour())}] ${m}`),
+    bordDeRoute: [],
+    arrete: false,
   };
 
   // Démarrage en régime établi (4D-2) : une flotte qui part toute de la station au même
@@ -95,7 +98,7 @@ async function direct(p: Pool, o: Options): Promise<void> {
   await Promise.all(clients.map((x) => x.connecter()));
   for (const t of taxis) t.lancer();
   ctx.journal(
-    `${taxis.length} taxis sur ${lignes.length} lignes, ${clients.length} clients, ` +
+    `${taxis.length} taxis sur ${lignes.length} lignes, ${clients.length} clients (${o.client}), ` +
       `×${o.acceleration}, ${o.dureeMin} min réelles (Ctrl+C pour arrêter plus tôt)`,
   );
 
@@ -105,45 +108,54 @@ async function direct(p: Pool, o: Options): Promise<void> {
     arret = true;
   });
 
-  // EF-47 : demandes de Poisson par ligne, au taux de l'heure simulée (pointes HR-7).
+  // EF-47 / 6-0 (D2) : demandes de Poisson par ligne, au taux de l'heure simulée (pointes
+  // HR-7), planifiées d'avance avec leur propre générateur (graine + 1) : deux simulations
+  // jumelles, --mode app et --mode signe, jouent exactement les mêmes demandes.
   const finReelle = Date.now() + o.dureeMin * 60_000;
+  const dureeSimS = o.dureeMin * 60 * o.acceleration;
   // Heure légale = GMT (décret n° 2.26.530) : jour de la semaine en UTC, comme estFerie, quel
   // que soit le fuseau réglé sur le poste.
   const aujourdhui = new Date();
-  const jourSemaine = aujourdhui.getUTCDay();
-  const ferie = estFerie(aujourdhui);
-  let precedent = horloge.ecouleesS();
+  const plan = planifierDemandes(
+    lireHeure(o.heure),
+    dureeSimS,
+    lignes.length,
+    aujourdhui.getUTCDay(),
+    estFerie(aujourdhui),
+    o.absence,
+    generateur(o.graine + 1),
+  );
+  let suivante = 0;
   let prochainBilan = Date.now() + 60_000;
   const demandes: Promise<void>[] = [];
   while (!arret && Date.now() < finReelle) {
-    await pause(1000);
+    await pause(250);
     const maintenant = horloge.ecouleesS();
-    const dt = maintenant - precedent;
-    precedent = maintenant;
-    const taux = demandesParHeure(horloge.minutesDuJour(), jourSemaine, ferie);
-    for (const ligne of lignes) {
-      const n = poisson((taux * dt) / 3600, ctx.rng);
-      for (let k = 0; k < n; k++) {
-        const libres = clients.filter((x) => x.libre);
-        if (libres.length === 0) break;
-        demandes.push(libres[Math.floor(ctx.rng() * libres.length)].demander(ligne));
+    while (suivante < plan.length && plan[suivante].tS <= maintenant) {
+      const d = plan[suivante++];
+      // Premier client libre (pas de tirage : le générateur des taxis n'est pas touché).
+      const libre = clients.find((x) => x.libre);
+      if (!libre) {
+        ctx.stats.perdues++;
+        continue;
       }
+      demandes.push(libre.demander(lignes[d.ligne], d));
     }
     if (Date.now() >= prochainBilan) {
       prochainBilan += 60_000;
       const s = ctx.stats;
+      const servis = s.resultats.filter((r) => r.issue === 'servi').length;
       ctx.journal(
-        `${s.demandes} demandes, ${s.sansTaxi} sans taxi, ` +
-          `${Object.entries(s.etats)
-            .map(([e, n]) => `${e} ${n}`)
-            .join(', ')}`,
+        `${s.demandes} demandes, ${servis} clients montés, ${ctx.bordDeRoute.length} au bord de la route`,
       );
     }
   }
 
-  await Promise.all(demandes);
+  // Fin : plus de relance, annulation des demandes en cours, puis fin des services.
+  ctx.arrete = true;
   await Promise.all(clients.map((x) => x.terminer()));
   await Promise.all(taxis.map((t) => t.terminer()));
+  await Promise.race([Promise.all(demandes), pause(10_000)]);
   await pause(1500);
   clients.forEach((x) => x.fermer());
 
@@ -154,14 +166,83 @@ async function direct(p: Pool, o: Options): Promise<void> {
     `  positions envoyées : ${s.positions} (ignorées par le serveur : ${s.positionsIgnorees})`,
   );
   console.log(`  passagers hors app : ${s.montees} montées, ${s.descentes} descentes`);
-  console.log(`  demandes : ${s.demandes}, sans taxi disponible : ${s.sansTaxi}`);
-  const taux = s.pointe.demandes ? Math.round((100 * s.pointe.sansTaxi) / s.pointe.demandes) : 0;
-  console.log(
-    `  en heure de pointe : ${s.pointe.sansTaxi} sans taxi sur ${s.pointe.demandes} demandes (${taux} %)`,
-  );
-  console.log(`  réservations refusées à la création (409/400) : ${s.creationsRefusees}`);
-  console.log(`  ETA des taxis choisis : osrm ${s.etaSource.osrm}, trace ${s.etaSource.trace}`);
-  for (const [etat, n] of Object.entries(s.etats).sort()) console.log(`  ${etat} : ${n}`);
+  console.log(`  demandes : ${s.demandes} (sans client libre : ${s.perdues})`);
+  if (o.client === 'app') {
+    const taux = s.pointe.demandes ? Math.round((100 * s.pointe.sansTaxi) / s.pointe.demandes) : 0;
+    console.log(
+      `  première recherche sans taxi : ${s.sansTaxi} ; en pointe ${s.pointe.sansTaxi} sur ${s.pointe.demandes} (${taux} %)`,
+    );
+    console.log(`  recherches relancées : ${s.relances}`);
+    console.log(`  réservations refusées à la création (409/400) : ${s.creationsRefusees}`);
+    console.log(`  ETA des taxis choisis : osrm ${s.etaSource.osrm}, trace ${s.etaSource.trace}`);
+    for (const [etat, n] of Object.entries(s.etats).sort()) console.log(`  ${etat} : ${n}`);
+  }
+
+  // 6-0 : mesure sur les demandes faites au moins 30 min avant la fin, pour qu'aucune ne soit
+  // coupée par la fin de la simulation avant un abandon possible.
+  const mesure = s.resultats.filter((r) => r.tS <= dureeSimS - ABANDON_S);
+  const bilan = {
+    mode: o.client,
+    graine: o.graine,
+    taxis: taxis.length,
+    clients: clients.length,
+    placesGardees: o.placesGardees,
+    acceleration: o.acceleration,
+    heure: o.heure,
+    dureeSimMin: Math.round(dureeSimS / 60),
+    demandesPlanifiees: plan.length,
+    perdues: s.perdues,
+    toutes: bilanFenetre(mesure),
+    pointe: bilanFenetre(mesure.filter((r) => r.pointe)),
+    horsPointe: bilanFenetre(mesure.filter((r) => !r.pointe)),
+  };
+  console.log(`\nMesure 6-0 (${o.client}), demandes faites avant les 30 dernières minutes :`);
+  for (const [nom, b] of [
+    ['toutes', bilan.toutes],
+    ['pointe', bilan.pointe],
+    ['hors pointe', bilan.horsPointe],
+  ] as const) {
+    console.log(
+      `  ${nom} : ${b.demandes} demandes, ${b.servis} servis, ${b.abandons} abandons (${b.tauxAbandon} %), ` +
+        `${b.absents} absents ; attente moyenne ${b.attente.moyenneMin} min, médiane ${b.attente.medianeMin}, ` +
+        `p90 ${b.attente.p90Min} (abandons comptés à 30 min : moyenne ${b.attenteAvecAbandons.moyenneMin}, médiane ${b.attenteAvecAbandons.medianeMin})` +
+        (o.client === 'signe'
+          ? ` ; taxis pleins vus : moyenne ${b.pleinsVusMoyenne}`
+          : ` ; écart à l'ETA : médiane ${b.ecartEta.medianeMin} min, p90 ${b.ecartEta.p90Min}`),
+    );
+  }
+  if (o.sortie) {
+    writeFileSync(o.sortie, JSON.stringify({ ...bilan, resultats: s.resultats }, null, 2));
+    console.log(`  bilan écrit dans ${o.sortie}`);
+  }
+}
+
+/** 6-0 : résumé d'un ensemble de demandes (mode app ou signe). */
+function bilanFenetre(r: ResultatDemande[]) {
+  const presents = r.filter((x) => x.issue !== 'absent' && x.issue !== 'interrompu');
+  const servis = r.filter((x) => x.issue === 'servi');
+  const abandons = r.filter((x) => x.issue === 'abandon').length;
+  const vus = r.filter((x) => x.pleinsVus !== undefined).map((x) => x.pleinsVus!);
+  return {
+    demandes: r.length,
+    servis: servis.length,
+    abandons,
+    absents: r.filter((x) => x.issue === 'absent').length,
+    interrompues: r.filter((x) => x.issue === 'interrompu').length,
+    tauxAbandon: presents.length ? Math.round((100 * abandons) / presents.length) : 0,
+    attente: resumer(servis.map((x) => x.attenteS!)),
+    // Calibrage : un abandon compte pour 30 min (borne basse de l'attente qu'il aurait eue).
+    attenteAvecAbandons: resumer([
+      ...servis.map((x) => x.attenteS!),
+      ...Array<number>(abandons).fill(ABANDON_S),
+    ]),
+    pleinsVusMoyenne: vus.length
+      ? Math.round((vus.reduce((a, b) => a + b, 0) / vus.length) * 10) / 10
+      : null,
+    ecartEta: resumer(
+      servis.filter((x) => x.ecartEtaS !== undefined).map((x) => Math.abs(x.ecartEtaS!)),
+    ),
+  };
 }
 
 async function main(): Promise<void> {

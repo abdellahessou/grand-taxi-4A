@@ -41,6 +41,16 @@ describe('options du simulateur', () => {
     expect(() => lireOptions(['--acceptation', '1.5'])).toThrow('entre 0 et 1');
   });
 
+  it('6-0 : mode des clients, places gardées, fichier de sortie', () => {
+    expect(DEFAUTS).toMatchObject({ client: 'app', placesGardees: 0, sortie: null });
+    expect(
+      lireOptions(['--mode', 'signe', '--places-gardees', '2', '--sortie', 'b.json']),
+    ).toMatchObject({ client: 'signe', placesGardees: 2, sortie: 'b.json' });
+    expect(() => lireOptions(['--mode', 'velo'])).toThrow('app ou signe');
+    expect(() => lireOptions(['--places-gardees', '7'])).toThrow('entre 0 et 6');
+    expect(() => lireOptions(['--sortie'])).toThrow('chemin');
+  });
+
   it('formats et option inconnue', () => {
     expect(() => lireOptions(['--heure', '8h'])).toThrow('HH:MM');
     expect(() => lireOptions(['--debut', '02/11/2026'])).toThrow('AAAA-MM-JJ');

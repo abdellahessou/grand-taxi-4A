@@ -66,6 +66,8 @@ export async function demo(p: Pool, o: Options): Promise<number> {
     stats: statistiquesVides(),
     presences: new Map<string, boolean>(),
     journal: log,
+    bordDeRoute: [],
+    arrete: false,
   };
   const taxi = new TaxiSimule(
     0,
