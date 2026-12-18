@@ -106,11 +106,13 @@ Commande : `npm run simulateur -- --acceleration 20 --duree-min 4 --heure 07:30`
 
 À la fin, les 10 services étaient fermés et aucune place réservée ne restait sur un service : les compteurs reviennent à l'équilibre. Les logs de l'API ne contiennent aucune erreur. En revanche, 48 recherches sur 58 (83 %) n'ont trouvé aucun taxi.
 
-### Calibrage : un scénario qui dépend de l'hypothèse HR-11
+### Calibrage HR-11 : un scénario écarté par l'encadrant
 
-Les chiffres de cette partie décrivent un scénario de simulation et non le terrain. Le défaut retenu repose sur l'hypothèse HR-11 du CDC : en heure de pointe, le taxi quitte la station avec 2 places gardées pour l'app au lieu de partir plein. L'étude de terrain ne l'a pas validée. Le scénario dépend aussi des autres hypothèses de `modele.ts` (taux de demande, montées et descentes hors app, attentes).
+Cette partie garde la trace d'un calibrage fait à l'étape 4 sur l'hypothèse HR-11 du CDC : en heure de pointe, le taxi quitte la station avec 2 places gardées pour l'app au lieu de partir plein. L'encadrant a rejeté cette hypothèse : « Non, la priorité est toujours pour les clients de la station. Si le taxi est plein, le client qui n'est pas à la station doit attendre qu'un taxi soit libre sur le trajet pour le commander. » Les essais 5 à 7 décrivent donc un fonctionnement qui n'existe pas à Rabat, et le défaut du simulateur qui en découle (2 places gardées, 12 taxis par ligne) est à reprendre (plan 6-0).
 
-Objectif fixé : moins de 30 % de recherches sans taxi en heure de pointe. Le simulateur compte à part les demandes faites entre 07:30 et 09:30 (HR-7). Sauf mention contraire, chaque essai part de 07:00 (30 min de mise en route), en ×20, avec 30 clients et la graine 42.
+L'objectif « moins de 30 % de recherches sans taxi en heure de pointe » est retiré. Il supposait que l'app pouvait faire baisser ce taux, alors que l'app ne crée aucune place : un taxi plein reste plein, que le client ait l'app ou non. Ce qu'elle apporte au client hors station, c'est l'information. Il sait quels taxis ont une place libre sur son trajet et quand ils arrivent, au lieu de faire signe à des taxis pleins. La part de recherches sans taxi dépend surtout du nombre de places qui se libèrent en route, donc des descentes hors app, et elle ne mesure pas ce que l'app apporte.
+
+Les essais sont gardés tels qu'ils ont été mesurés. Le simulateur compte à part les demandes faites entre 07:30 et 09:30 (HR-7). Sauf mention contraire, chaque essai part de 07:00 (30 min de mise en route), en ×20, avec 30 clients et la graine 42.
 
 | Essai | Taxis | Position au lancement | Départ de la station en pointe | Sans taxi en pointe |
 |---|---|---|---|---|
@@ -120,20 +122,20 @@ Objectif fixé : moins de 30 % de recherches sans taxi en heure de pointe. Le si
 | 4 | 96 (24 par ligne) | point au hasard de la ligne | plein | 41 / 90 (46 %) |
 | 5 | 32 (8 par ligne) | point au hasard de la ligne | 2 places gardées (toute la journée) | 25 / 110 (23 %) |
 | 6 | 32 (8 par ligne) | point au hasard de la ligne | 2 places gardées en pointe seulement | 38 / 110 (35 %) |
-| 7, défaut retenu | 48 (12 par ligne) | point au hasard de la ligne | 2 places gardées en pointe seulement | 18 / 107 (17 %) |
+| 7, défaut de l'étape 4 (écarté) | 48 (12 par ligne) | point au hasard de la ligne | 2 places gardées en pointe seulement | 18 / 107 (17 %) |
 | 7, machine de l'étudiant | 48 (12 par ligne) | point au hasard de la ligne | 2 places gardées en pointe seulement | 19 / 106 (18 %) |
 
 L'essai 1 couvre 07:00 à 09:20 ; seules les demandes de 07:30 à 09:20 comptent dans la dernière colonne.
 
 Sur la machine de l'étudiant, l'essai 7 a été relancé avec `npm run simulateur -- --acceleration 20 --duree-min 8 --heure 07:00` (162 min simulées). Il donne 19 recherches sans taxi sur 106 en pointe (18 %) et 23 sur 115 sur toute la simulation, avec 20 709 positions envoyées (aucune ignorée), 78 réservations TERMINEE, 7 REFUSEE, 4 NON_PRESENTE, 2 ANNULEE, une réservation refusée à la création (409 ou 400) et 92 ETA venant d'OSRM. L'écart avec l'environnement de développement (17 %) vient de ce que la graine fixe seulement les tirages du simulateur : les ETA viennent du vrai OSRM sur la machine de l'étudiant et du serveur de test en développement, et les temps de réponse réels changent l'ordre des événements.
 
-Trois constats :
+Trois constats, valables dans ce scénario :
 
 - Quand tous les taxis partent de la station au même instant, ils roulent ensuite par vagues. Sur l'essai 2, la part de recherches sans taxi passe de 23 % à 80 % d'une tranche de 20 min à l'autre. Le simulateur place donc maintenant chaque taxi à un point tiré au hasard de sa ligne au lancement, avec 3 à 6 places occupées.
 - Avec un départ plein, multiplier les taxis par trois (essais 3 et 4) ne fait baisser la part sans taxi que de 68 % à 46 %. Un taxi qui part plein n'a de place qu'après les descentes aux arrêts, alors que les clients simulés attendent dans la première moitié de la ligne (entre 15 % et 60 % du tracé). Les taxis qui passent devant eux sont donc presque tous pleins.
-- Garder 2 places pour l'app au départ en pointe est ce qui fait vraiment baisser la part sans taxi. C'est le choix retenu (règle `placesGardeesDepart` de `modele.ts`). Il reste une hypothèse (HR-11) : l'étude de terrain doit dire si un chauffeur partirait avec des places vides quand il sait que des clients de l'app l'attendent sur la ligne. Gardées toute la journée (essai 5), ces 2 places suffisent avec 8 taxis par ligne. Gardées seulement en pointe (essais 6 et 7, code livré), elles ne suffisent pas avec 8 taxis : les taxis partis pleins juste avant 07:30 roulent encore au début de la pointe, et entre 07:30 et 07:40 presque toutes les recherches échouent. Avec 12 taxis par ligne, la part tombe à 17 % sur toute la pointe (18 % sur la machine de l'étudiant), et à environ 10 % entre 08:00 et 09:20 (7 sur 72).
+- Garder 2 places pour l'app au départ en pointe faisait baisser la part sans taxi (règle `placesGardeesDepart` de `modele.ts`). L'encadrant a rejeté cette règle (HR-11) : à la station, les clients présents passent en premier et le taxi part plein. Gardées toute la journée (essai 5), ces 2 places suffisent avec 8 taxis par ligne. Gardées seulement en pointe (essais 6 et 7, code livré), elles ne suffisent pas avec 8 taxis : les taxis partis pleins juste avant 07:30 roulent encore au début de la pointe, et entre 07:30 et 07:40 presque toutes les recherches échouent. Avec 12 taxis par ligne, la part tombe à 17 % sur toute la pointe (18 % sur la machine de l'étudiant), et à environ 10 % entre 08:00 et 09:20 (7 sur 72).
 
-Dans ce scénario, le défaut du simulateur est de 12 taxis par ligne (48 sur les 4 lignes), avec 2 places gardées au départ en pointe. EF-46 a été mis à jour en conséquence ; `--taxis` permet une démo plus légère, avec une part de recherches sans taxi plus élevée en pointe. Si l'étude de terrain montre que les chauffeurs partent pleins, ce calibrage est à refaire : avec un départ plein, même 24 taxis par ligne laissent 46 % de recherches sans taxi (essai 4). Les 30 clients peuvent aussi freiner la demande : un client qui a déjà une réservation en cours ne fait pas de nouvelle demande.
+Le code livré à l'étape 4 a pour défaut 12 taxis par ligne (48 sur les 4 lignes), avec 2 places gardées au départ en pointe. Depuis la réponse de l'encadrant, ce calibrage est à refaire avec un départ plein (`placesGardeesDepart` = 0). Avec un départ plein, même 24 taxis par ligne laissent 46 % de recherches sans taxi (essai 4) : ce chiffre décrit le manque de places en pointe, que l'app ne peut pas combler. Le nouveau calibrage cherchera un nombre de taxis réaliste, et la mesure portera sur le temps d'attente du client hors station avec l'app, comparé à celui d'un client qui fait signe au hasard (plan 6-0). Les 30 clients peuvent aussi freiner la demande : un client qui a déjà une réservation en cours ne fait pas de nouvelle demande.
 
 ## 5. Historique pour le module IA (EF-48)
 
