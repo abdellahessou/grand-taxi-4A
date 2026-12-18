@@ -46,6 +46,36 @@ export class Horloge {
   }
 }
 
+/** 6-0 : issue d'une demande planifiée, pour la comparaison app / signe. */
+export interface ResultatDemande {
+  /** Instant de la demande (s simulées depuis le lancement) et heure de pointe ou non. */
+  tS: number;
+  pointe: boolean;
+  issue: 'servi' | 'abandon' | 'absent' | 'interrompu';
+  /** Servi : de la demande à la montée dans le taxi (s simulées). */
+  attenteS?: number;
+  /** Mode signe : taxis passés devant le client sans assez de places. */
+  pleinsVus?: number;
+  /** Mode app : arrivée réelle − ETA annoncée à la réservation (s simulées). */
+  ecartEtaS?: number;
+}
+
+/**
+ * 6-0, mode signe : client qui attend au bord de la ligne et fait signe. Les taxis qui
+ * passent devant lui le prennent s'ils ont assez de places (TaxiSimule), sinon il les compte.
+ */
+export interface Signeur {
+  ligneId: string;
+  abscisse: number;
+  abscisseDepose: number;
+  nbPlaces: number;
+  pleinsVus: number;
+  /** Pris par un taxi ou parti (abandon, fin de simulation) : plus personne ne s'arrête. */
+  termine: boolean;
+  /** Appelé par le taxi qui le prend, à son arrivée devant lui. */
+  monter: () => void;
+}
+
 /** Compteurs affichés à la fin d'une simulation. */
 export interface Statistiques {
   demandes: number;
@@ -59,6 +89,12 @@ export interface Statistiques {
   positionsIgnorees: number;
   montees: number;
   descentes: number;
+  /** 6-0 : une entrée par demande planifiée traitée par un client. */
+  resultats: ResultatDemande[];
+  /** Demandes planifiées sans client libre pour les jouer. */
+  perdues: number;
+  /** Recherches relancées (D3 : toutes les 30 s, jusqu'à 30 min). */
+  relances: number;
 }
 
 export function statistiquesVides(): Statistiques {
@@ -73,6 +109,9 @@ export function statistiquesVides(): Statistiques {
     positionsIgnorees: 0,
     montees: 0,
     descentes: 0,
+    resultats: [],
+    perdues: 0,
+    relances: 0,
   };
 }
 
@@ -87,4 +126,8 @@ export interface Contexte {
   /** Réservation → le client sera-t-il au point de prise en charge ? (tiré par le client) */
   presences: Map<string, boolean>;
   journal: (message: string) => void;
+  /** 6-0, mode signe : clients qui attendent au bord de la route. */
+  bordDeRoute: Signeur[];
+  /** Fin de simulation demandée : les clients ne relancent plus. */
+  arrete: boolean;
 }

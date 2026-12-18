@@ -7,6 +7,8 @@ import {
   generateur,
   lireHeure,
   placesGardeesDepart,
+  planifierDemandes,
+  resumer,
   poisson,
   tirerIssue,
   tirerPlaces,
@@ -63,10 +65,36 @@ describe('heures de pointe HR-7 (hypothèse)', () => {
     }
   });
 
-  it('départ de la station : 2 places gardées pour l’app en pointe, plein sinon (hypothèse)', () => {
-    expect(placesGardeesDepart(lireHeure('08:00'))).toBe(2);
-    expect(placesGardeesDepart(lireHeure('18:30'))).toBe(2);
+  it('départ de la station : plein par défaut (HR-11 rejetée), scénario écarté rejouable', () => {
+    expect(placesGardeesDepart(lireHeure('08:00'))).toBe(0);
     expect(placesGardeesDepart(lireHeure('11:00'))).toBe(0);
+    expect(placesGardeesDepart(lireHeure('08:00'), 2)).toBe(2);
+    expect(placesGardeesDepart(lireHeure('18:30'), 2)).toBe(2);
+    expect(placesGardeesDepart(lireHeure('11:00'), 2)).toBe(0);
+  });
+
+  it('6-0 : planning des demandes reproductible, trié, au taux du modèle', () => {
+    const a = planifierDemandes(lireHeure('07:00'), 3 * 3600, 4, 2, false, 0.05, generateur(43));
+    const b = planifierDemandes(lireHeure('07:00'), 3 * 3600, 4, 2, false, 0.05, generateur(43));
+    expect(a).toEqual(b);
+    expect(a.every((d, i) => i === 0 || a[i - 1].tS <= d.tS)).toBe(true);
+    expect(a.every((d) => d.tS >= 0 && d.tS < 3 * 3600 && d.ligne >= 0 && d.ligne < 4)).toBe(true);
+    // Mardi 07:00–10:00 : 30 min à 4/h puis 2 h de pointe à 12/h puis 30 min à 4/h, par ligne,
+    // soit 28 demandes attendues par ligne, 112 sur 4 lignes.
+    expect(a.length).toBeGreaterThan(80);
+    expect(a.length).toBeLessThan(145);
+    const pointe = a.filter((d) => d.tS >= 1800 && d.tS < 9000).length;
+    expect(pointe / a.length).toBeGreaterThan(0.7);
+  });
+
+  it('6-0 : résumé des attentes en minutes', () => {
+    expect(resumer([])).toEqual({ n: 0, moyenneMin: null, medianeMin: null, p90Min: null });
+    expect(resumer([60, 120, 180, 240, 1200])).toEqual({
+      n: 5,
+      moyenneMin: 6,
+      medianeMin: 3,
+      p90Min: 20,
+    });
   });
 
   it('attente à la station : 3–5 min en pointe, 20–30 min en heure creuse (C07)', () => {

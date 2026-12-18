@@ -38,6 +38,16 @@ describe('exclusion', () => {
     expect(exclusion(etat({ ligneId: 'L2' }), 'L1', 900, T, SEUILS)).toBe('autre-ligne');
     expect(exclusion(etat({ abscisse: 900 }), 'L1', 900, T, SEUILS)).toBe('deja-passe');
   });
+
+  it('RM-11 (6-0) : pas de contrôle « déjà passé » pour un taxi encore à la station', () => {
+    expect(exclusion(etat({ abscisse: 120 }), 'L1', 100, T, SEUILS, true)).toBeNull();
+    expect(exclusion(etat({ abscisse: 120 }), 'L1', 100, T, SEUILS)).toBe('deja-passe');
+    // Les autres exclusions restent valables à la station.
+    expect(exclusion(etat({ lastSeen: T - 60_001 }), 'L1', 100, T, SEUILS, true)).toBe(
+      'position-perimee',
+    );
+    expect(exclusion(undefined, 'L1', 100, T, SEUILS, true)).toBe('sans-position');
+  });
 });
 
 describe('etaParTrace', () => {

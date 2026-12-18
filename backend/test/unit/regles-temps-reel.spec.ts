@@ -4,6 +4,7 @@ import {
   fenetreTaxi,
   actionsSurveillance,
   aQuitteLaStation,
+  clientALaStation,
   AVANCE_MAX_MS,
   besoinEtaApproche,
   raisonIgnorer,
@@ -83,6 +84,14 @@ describe('aQuitteLaStation (D7d)', () => {
   it('au-delà de station_rayon_m seulement', () => {
     expect(aQuitteLaStation(150, SEUILS)).toBe(false);
     expect(aQuitteLaStation(151, SEUILS)).toBe(true);
+  });
+});
+
+describe('clientALaStation (RM-11, 6-0)', () => {
+  it('jusqu’à station_rayon_m inclus, à vol d’oiseau du premier point du tracé', () => {
+    expect(clientALaStation(0, SEUILS)).toBe(true);
+    expect(clientALaStation(150, SEUILS)).toBe(true);
+    expect(clientALaStation(150.5, SEUILS)).toBe(false);
   });
 });
 

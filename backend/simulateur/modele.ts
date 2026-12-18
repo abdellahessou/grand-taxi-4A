@@ -61,14 +61,14 @@ export function attenteStationS(minutes: number, rng: () => number): number {
 }
 
 /**
- * Places laissées libres au départ de la station (choix de l'étudiant en 4D-2, HYPOTHÈSE à
- * valider sur le terrain) : en pointe, le taxi part avec 2 places gardées pour l'app au lieu de
- * partir plein ; hors pointe, il part plein (indication des GeoJSON). Avec un départ toujours
- * plein, une place ne se libère qu'aux descentes en route, et le calibrage a montré que le
- * nombre de taxis seul ne fait pas passer les recherches sans taxi sous 30 % en pointe.
+ * Places laissées libres au départ de la station. 6-0 : le taxi part plein (0 place gardée),
+ * parce que l'encadrant a rejeté HR-11 : « la priorité est toujours pour les clients de la
+ * station ». `gardees` (option --places-gardees) ne sert qu'à rejouer le scénario écarté de
+ * l'étape 4 (2 places gardées en pointe, docs/rapport/resultats-4d.md) ; hors pointe, le taxi
+ * part toujours plein.
  */
-export function placesGardeesDepart(minutes: number): number {
-  return estPointe(minutes) ? 2 : 0;
+export function placesGardeesDepart(minutes: number, gardees = 0): number {
+  return estPointe(minutes) ? gardees : 0;
 }
 
 /**
@@ -212,4 +212,78 @@ export function transitions(
   const fin = arrivee + (trajetM / (entre(rng, 20, 40) / 3.6)) * 1000;
   ajouter('TERMINEE', 'SYSTEME', fin);
   return { liste, termineeLe: fin };
+}
+
+/**
+ * 6-0, D2 : demande planifiée à l'avance, avec son propre générateur, pour que deux
+ * simulations jumelles (--mode app et --mode signe, même graine) voient exactement les mêmes
+ * clients aux mêmes instants. Les positions sont des fractions, converties par le client
+ * selon la longueur de la ligne.
+ */
+export interface DemandePlanifiee {
+  /** Secondes simulées depuis le lancement. */
+  tS: number;
+  /** Indice de la ligne dans la liste des lignes actives. */
+  ligne: number;
+  /** Tirages uniformes (0–1) de la prise en charge et de la dépose. */
+  uPec: number;
+  uDepose: number;
+  nbPlaces: number;
+  /** Le client sera-t-il au point de prise en charge ? (probabilité d'absence) */
+  present: boolean;
+}
+
+/**
+ * EF-47 : planning des demandes de Poisson, minute simulée par minute simulée, au taux de
+ * demandesParHeure (pointes HR-7). Le tirage ne dépend pas de la vitesse de la machine.
+ */
+export function planifierDemandes(
+  debutMinutes: number,
+  dureeS: number,
+  nbLignes: number,
+  jourSemaine: number,
+  ferie: boolean,
+  absence: number,
+  rng: () => number,
+): DemandePlanifiee[] {
+  const plan: DemandePlanifiee[] = [];
+  for (let m = 0; m * 60 < dureeS; m++) {
+    const taux = demandesParHeure((debutMinutes + m) % 1440, jourSemaine, ferie);
+    for (let ligne = 0; ligne < nbLignes; ligne++) {
+      const n = poisson(taux / 60, rng);
+      for (let k = 0; k < n; k++) {
+        plan.push({
+          tS: m * 60 + rng() * 60,
+          ligne,
+          uPec: rng(),
+          uDepose: rng(),
+          nbPlaces: tirerPlaces(rng),
+          present: rng() >= absence,
+        });
+      }
+    }
+  }
+  return plan.filter((d) => d.tS < dureeS).sort((a, b) => a.tS - b.tS);
+}
+
+/** 6-0, D3 : le client relance sa recherche toutes les 30 s et abandonne après 30 min. */
+export const RELANCE_S = 30;
+export const ABANDON_S = 30 * 60;
+
+/** Résumé d'une série d'attentes (en secondes) : moyenne, médiane et p90 en minutes. */
+export function resumer(valeursS: number[]): {
+  n: number;
+  moyenneMin: number | null;
+  medianeMin: number | null;
+  p90Min: number | null;
+} {
+  const min = (s: number | null) => (s === null ? null : Math.round((s / 60) * 10) / 10);
+  const moyenne =
+    valeursS.length === 0 ? null : valeursS.reduce((a, b) => a + b, 0) / valeursS.length;
+  return {
+    n: valeursS.length,
+    moyenneMin: min(moyenne),
+    medianeMin: min(centile(valeursS, 50)),
+    p90Min: min(centile(valeursS, 90)),
+  };
 }
