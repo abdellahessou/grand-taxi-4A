@@ -45,11 +45,13 @@ export interface Options {
 }
 
 /**
- * Calibrage 4D-2 (docs/rapport/resultats-4d.md, section 4) : nombre de taxis par ligne pour
- * qu'en heure de pointe moins de 30 % des recherches restent sans taxi, avec les hypothèses
- * de modele.ts (départ plein de la station, descentes hors app aux arrêts).
+ * Calibrage 6-0 (docs/rapport/resultats-6-0.md) : avec un départ plein de la station, nombre de
+ * taxis par ligne pour lequel un client qui fait signe en milieu de ligne attend en pointe
+ * autant que dans l'étude simulée (15 à 22 min, U06 à U08). 6 et 8 tombent dans la plage ;
+ * 8 est retenu, plus près de son milieu. L'objectif de 4D-2 (moins de 30 % de recherches sans
+ * taxi, 12 taxis par ligne) est retiré : il reposait sur HR-11, rejetée par l'encadrant.
  */
-export const TAXIS_PAR_LIGNE = 12;
+export const TAXIS_PAR_LIGNE = 8;
 
 export const DEFAUTS: Options = {
   mode: 'direct',
