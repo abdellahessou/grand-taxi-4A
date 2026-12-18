@@ -14,6 +14,7 @@ import { DatabaseService } from '../database/database.module';
 import { EtatTaxi, EtatTaxiStore } from '../etat-taxi/etat-taxi.store';
 import { ParametresService, Seuils } from '../parametres/parametres.service';
 import { REDIS } from '../redis/redis.module';
+import { clientALaStation } from '../temps-reel/regles';
 import { COLONNES_SERVICE, ServiceTaxi } from '../services-taxi/services-taxi.service';
 import { CreerReservationDto } from './dto/reservation.dto';
 import {
@@ -491,8 +492,9 @@ export class ReservationsService {
       capacite: number;
       places_occupees: number;
       places_reservees: number;
+      a_la_station: boolean;
     }>(
-      `SELECT ligne_id, capacite, places_occupees, places_reservees
+      `SELECT ligne_id, capacite, places_occupees, places_reservees, a_la_station
          FROM service_taxi WHERE id = $1 AND fin IS NULL FOR UPDATE`,
       [dto.serviceId],
     );
@@ -506,6 +508,7 @@ export class ReservationsService {
       dist_pec: number;
       dist_dep: number;
       corridor: number;
+      dist_station: number;
     }>(
       `WITH p AS (
          SELECT ST_SetSRID(ST_MakePoint($2, $3), 4326) AS pec,
@@ -518,7 +521,9 @@ export class ReservationsService {
               round(d.abscisse_m)::int AS abs_dep,
               c.distance_m AS dist_pec,
               d.distance_m AS dist_dep,
-              (SELECT valeur::int FROM parametre WHERE cle = 'corridor_m') AS corridor
+              (SELECT valeur::int FROM parametre WHERE cle = 'corridor_m') AS corridor,
+              (SELECT ST_Distance(ST_StartPoint(trace)::geography, p.pec::geography)
+                 FROM ligne WHERE id = $1)::float8 AS dist_station
          FROM p
          CROSS JOIN LATERAL projeter_sur_ligne($1, p.pec) c
          CROSS JOIN LATERAL projeter_sur_ligne($1, p.dep, c.abscisse_m) d`,
@@ -547,9 +552,15 @@ export class ReservationsService {
       );
     }
 
+    // RM-11 (6-0) : un client à la station réserve un taxi encore à la station, à côté de lui.
+    // Il peut se trouver un peu derrière le taxi sur le tracé : pas de contrôle « devant le
+    // taxi » dans ce cas. La règle de visibilité elle-même est appliquée par la recherche.
+    const clientStation = service.a_la_station && clientALaStation(geo.dist_station, seuils);
+
     // D8d / EF-39 : le client doit être devant le taxi. Contrôlé seulement si la position du
     // taxi est connue et à jour (moins de position_retrait_s) ; sinon, règle de la partie 4C.
     if (
+      !clientStation &&
       taxi &&
       taxi.ligneId === service.ligne_id &&
       Date.now() - taxi.lastSeen <= seuils.position_retrait_s * 1000 &&

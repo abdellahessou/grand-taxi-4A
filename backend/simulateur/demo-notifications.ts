@@ -104,6 +104,8 @@ async function taxiSimule(p: Pool, api: Api, ligne: LigneSimulee, lignes: LigneS
     stats: statistiquesVides(),
     presences: new Map(),
     journal: log,
+    bordDeRoute: [],
+    arrete: false,
   };
   const taxi = new TaxiSimule(
     0,
