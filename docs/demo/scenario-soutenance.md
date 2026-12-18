@@ -46,4 +46,4 @@ vidéo de la répétition.
 | « Aucun jeton FCM pour le compte DEMO_… » | app pas connectée, ou APK sans google-services.json | se reconnecter ; reconstruire avec `-Installer` |
 | Pas de notification, API sans erreur | FIREBASE_IDENTIFIANTS vide (journal seulement) | remplir `.env`, `docker compose up -d backend` |
 | Pas de son sur « Nouvelle demande » | canal créé avant la copie du son, ou mode silencieux | désinstaller puis réinstaller l'app chauffeur |
-| Le taxi de démo n'est pas trouvé | taxi encore à la station (RM-11, hypothèse) | laisser rouler `trajet-chauffeur.ps1` au-delà de 300 m |
+| Le taxi de démo n'est pas trouvé | taxi encore à la station : il n'est proposé qu'aux clients à moins de 150 m de la station (RM-11) | placer le client à la station, ou laisser rouler `trajet-chauffeur.ps1` au-delà de 300 m |

@@ -19,8 +19,8 @@ Options :
 
 | Option                  | Défaut                    | Effet                                                |
 | ----------------------- | ------------------------- | ---------------------------------------------------- |
-| `--taxis-par-ligne N`   | 12                        | Taxis par ligne active (1 à 25), calibré en 4D-2     |
-| `--taxis N`             | 12 × nombre de lignes     | Nombre total imposé (1 à 100), remplace le précédent |
+| `--taxis-par-ligne N`   | 8                         | Taxis par ligne active (1 à 25), calibré en 6-0      |
+| `--taxis N`             | 8 × nombre de lignes      | Nombre total imposé (1 à 100), remplace le précédent |
 | `--clients N`           | 30                        | Clients virtuels (1 à 500)                           |
 | `--acceleration X`      | 1                         | Facteur de temps, de ×1 à ×20                        |
 | `--duree-min N`         | 30                        | Durée du mode direct, en minutes réelles             |
@@ -32,6 +32,9 @@ Options :
 | `--debut AAAA-MM-JJ`    | aujourd'hui moins N jours | Historique : premier jour                            |
 | `--graine N`            | 42                        | Graine du générateur pseudo-aléatoire                |
 | `--absent`              |                           | Démo : le client ne vient pas (NON_PRESENTE)         |
+| `--mode app\|signe`     | app                       | Clients qui réservent par l'app, ou qui font signe (6-0) |
+| `--places-gardees N`    | 0                         | Places gardées au départ en pointe (2 : scénario HR-11 écarté) |
+| `--sortie fichier.json` |                           | Écrit le bilan et chaque demande en JSON (6-0)       |
 
 `mesure:temps-reel` a ses propres options : `--positions N` (200 par défaut),
 `--taxis-fond N` (10 par défaut), `--coupures N` (5 par défaut) et `--duree-coupure-s N`
@@ -59,8 +62,8 @@ L'API appelée est `API_URL` (par défaut `http://localhost:3000`). `DATABASE_UR
 - Au lancement, chaque taxi part d'un point tiré au hasard de sa ligne, avec 3 à 6 places
   occupées. Une flotte qui partirait toute de la station au même instant roulerait ensuite par
   vagues, et les places libres n'apparaîtraient qu'à certains moments (constaté au calibrage).
-- Un taxi attend à la station, part plein hors pointe et avec 2 places gardées pour l'app en
-  pointe, roule sur le tracé de sa ligne et envoie sa position toutes les 5 s simulées en
+- Un taxi attend à la station puis part plein (6-0 : l'encadrant a rejeté HR-11, les clients de
+  la station passent en premier ; `--places-gardees 2` rejoue le scénario écarté), roule sur le tracé de sa ligne et envoie sa position toutes les 5 s simulées en
   mouvement, toutes les 15 s à l'arrêt (ENF-04, sous le seuil « non à jour » de 20 s d'ENF-05).
   Il ne descend jamais
   sous 1,1 s réelle entre deux positions, car le serveur ignore une position arrivée moins de 1 s
@@ -73,9 +76,22 @@ L'API appelée est `API_URL` (par défaut `http://localhost:3000`). `DATABASE_UR
   en charge après 10 s ; client absent : `POST /reservations/:id/absent` jusqu'à ce que le serveur
   l'accepte (120 s réelles). La dépose est détectée par le serveur.
 - Au terminus, les passagers hors app descendent et le taxi passe sur la ligne retour.
-- Les clients font des demandes selon un processus de Poisson par ligne, au taux de l'heure
-  simulée. Chacun cherche (`POST /recherches`), réserve le premier taxi à jour et suit sa
-  réservation par le WebSocket.
+- Les demandes suivent un processus de Poisson par ligne, au taux de l'heure simulée. Elles sont
+  planifiées au lancement avec leur propre générateur (graine + 1) : deux simulations lancées avec
+  la même graine, l'une en `--mode app`, l'autre en `--mode signe`, jouent les mêmes demandes aux
+  mêmes instants. Chaque demande est confiée au premier client virtuel libre (sinon elle est
+  comptée « sans client libre »).
+- `--mode app` : le client cherche (`POST /recherches`), réserve le premier taxi à jour et suit sa
+  réservation par le WebSocket. Sans taxi, ou après un refus ou une expiration, il relance toutes
+  les 30 s simulées et abandonne après 30 min.
+- `--mode signe` : le client attend au bord de la ligne. Le premier taxi qui passe devant lui avec
+  assez de places s'arrête, le prend (compteur +1 par place) et le dépose à sa destination ; les
+  taxis qui passent sans assez de places sont comptés (« taxis pleins vus »). Il abandonne lui
+  aussi après 30 min.
+- Mesure 6-0 : sur les demandes faites au moins 30 min avant la fin, le bilan donne l'attente
+  (de la demande à la montée) en moyenne, médiane et p90, le taux d'abandon, les taxis pleins vus
+  (signe) et l'écart entre l'ETA annoncée et l'arrivée (app). Les clients absents sont exclus
+  dans les deux modes.
 - À la fin (durée écoulée ou Ctrl+C), les clients annulent ce qui n'est pas à bord, les taxis
   déposent leurs passagers et ferment leur service, puis le bilan s'affiche. Les données restent
   en base jusqu'au prochain lancement ou à `--nettoyer`.
@@ -116,9 +132,9 @@ sont dans `modele.ts` pour être recalibrées.
 | Heures de pointe (HR-7, à confirmer)         | 07:30–09:30 et 17:30–19:30                                                                                            |
 | Vitesse sur la ligne                         | 20–30 km/h en pointe, 25–40 km/h hors pointe                                                                          |
 | Attente à la station (remarques terrain C07) | 3–5 min en pointe, 20–30 min en heure creuse                                                                          |
-| Départ de la station                         | plein hors pointe (indication des GeoJSON) ; 2 places gardées pour l'app en pointe (choix 4D-2, à valider)            |
+| Départ de la station                         | plein (HR-11 rejetée par l'encadrant) ; `--places-gardees` pour rejouer le scénario écarté                            |
 | Démarrage du mode direct                     | chaque taxi à un point au hasard de sa ligne, 3 à 6 places occupées                                                   |
-| Taxis par ligne                              | 12 (calibré : moins de 30 % de recherches sans taxi en pointe, voir `docs/rapport/resultats-4d.md`)                   |
+| Taxis par ligne                              | 8 (calibré en 6-0 sur l'attente au bord de la route de l'étude simulée, voir `docs/rapport/resultats-6-0.md`)         |
 | Arrêt intermédiaire                          | 20 s, 0 à 2 descentes et 0 ou 1 montée hors app                                                                       |
 | Demandes par ligne                           | 4/h de 06:00 à 22:00, 0,5/h la nuit ; ×3 en pointe en semaine ; ×0,6 le samedi ; ×0,4 le dimanche et les jours fériés |
 | Jours fériés                                 | nationaux à date fixe ; fêtes religieuses non couvertes                                                               |
