@@ -1,8 +1,8 @@
-### Parcours 4B (étapes 1 à 19), 4C (20 à 37) et 4D-1 (38 et 39) avec l'extension VS Code « REST Client » (humao.rest-client).
+### Parcours 4B (étapes 1 à 19, mis à jour en 6-A : création du chauffeur par l'ADMIN), 4C (20 à 37) et 4D-1 (38 et 39) avec l'extension VS Code « REST Client » (humao.rest-client).
 ### Prérequis : docker compose up -d, npm run migrer, npm run importer:geojson,
 ### npm run creer:admin -- ADMIN (avec ADMIN_TELEPHONE et ADMIN_MOT_DE_PASSE du .env).
 ### Lancer les requêtes dans l'ordre : chacune réutilise la réponse des précédentes.
-### Changer @chauffeurTel, @clientTel et @immat si on relance le parcours (sinon 409 ou véhicule existant).
+### Changer @chauffeurTel, @cin, @clientTel et @immat si on relance le parcours (sinon 409 ou véhicule existant).
 ### /auth est limité à 5 requêtes par minute (D9a) : si une étape /auth renvoie 429, attendre une minute.
 ### Le mot de passe admin n'est pas dans ce fichier. Il est lu depuis l'environnement REST Client
 ### « dev », défini dans .vscode/settings.json (dossier ignoré par git) :
@@ -18,6 +18,7 @@
 @clientTel = 0622000001
 @immat = 12345-A-1
 @agrement = AG-RABAT-0001
+@cin = ZZ100001
 
 ### 1. Santé (public)
 GET {{api}}/sante
@@ -29,60 +30,61 @@ Content-Type: application/json
 
 { "telephone": "{{adminTel}}", "motDePasse": "{{adminMdp}}" }
 
-### 3. Inscription chauffeur (EF-14) : chauffeur, agrément et véhicule EN_ATTENTE
-# @name chauffeur
-POST {{api}}/auth/inscription/chauffeur
+### 3. Création du chauffeur par l'ADMIN (EF-50, RM-19) : 201. Chauffeur, agrément et véhicule
+### sont VALIDE (D1 a). Le mot de passe temporaire n'est renvoyé qu'ici (D5 a) ; il part aussi par SMS
+### (adaptateur « journal » en développement : il s'affiche dans les logs de l'API).
+### Identité et pièces fictives. CIN : une ou deux lettres puis un à six chiffres (RM-21).
+# @name creation
+POST {{api}}/admin/chauffeurs
+Authorization: Bearer {{admin.response.body.jetons.acces}}
 Content-Type: application/json
 
 {
+  "prenom": "Ahmed",
+  "nom": "Test",
+  "cin": "{{cin}}",
   "telephone": "{{chauffeurTel}}",
-  "motDePasse": "motdepasse-chauffeur",
-  "numeroPermis": "P-123456",
+  "permisConfiance": { "numero": "PC-123456", "dateFin": "2029-06-30" },
   "agrement": {
     "numero": "{{agrement}}",
-    "titulaireNom": "Ahmed Titulaire",
+    "titulaireNom": "Titulaire Test",
     "dateFin": "2030-12-31",
     "ville": "Rabat"
   },
   "vehicule": { "immatriculation": "{{immat}}", "numeroTaxi": "42" }
 }
 
-### 4. Liste des lignes (connecté)
+### 4. Première connexion avec le mot de passe temporaire (RM-20) : doitChangerMotDePasse = true
+# @name chauffeurTemp
+POST {{api}}/auth/connexion
+Content-Type: application/json
+
+{ "telephone": "{{chauffeurTel}}", "motDePasse": "{{creation.response.body.motDePasseTemporaire}}" }
+
+### 5. Tant que le mot de passe n'est pas changé, les autres routes sont refusées (403, code MOT_DE_PASSE_A_CHANGER)
+GET {{api}}/lignes
+Authorization: Bearer {{chauffeurTemp.response.body.jetons.acces}}
+
+### 6. Changement du mot de passe (D4 a, D9 a) : nouvelle paire de jetons, sans l'indicateur
+# @name chauffeur
+PATCH {{api}}/moi/mot-de-passe
+Authorization: Bearer {{chauffeurTemp.response.body.jetons.acces}}
+Content-Type: application/json
+
+{ "ancien": "{{creation.response.body.motDePasseTemporaire}}", "nouveau": "motdepasse-chauffeur" }
+
+### 7. Liste des lignes (connecté)
 # @name lignes
 GET {{api}}/lignes
 Authorization: Bearer {{chauffeur.response.body.jetons.acces}}
 
-### 5. Démarrage refusé : rien n'est encore validé (403)
-POST {{api}}/services
+### 8. Profil du chauffeur (EF-56), en lecture seule : identité, note, véhicule, fin des pièces (sans CIN)
+GET {{api}}/moi
 Authorization: Bearer {{chauffeur.response.body.jetons.acces}}
-Content-Type: application/json
 
-{ "vehiculeId": "{{chauffeur.response.body.vehicule.id}}", "ligneId": "{{lignes.response.body.$[0].id}}", "placesLibres": 3 }
-
-### 6. Dossiers en attente (ADMIN)
-GET {{api}}/admin/chauffeurs?statut=EN_ATTENTE
+### 9. Pièces qui arrivent à échéance dans les 30 jours (RM-22, ADMIN)
+GET {{api}}/admin/echeances
 Authorization: Bearer {{admin.response.body.jetons.acces}}
-
-### 7. Validation du chauffeur
-PATCH {{api}}/admin/chauffeurs/{{chauffeur.response.body.chauffeur.id}}/statut
-Authorization: Bearer {{admin.response.body.jetons.acces}}
-Content-Type: application/json
-
-{ "statut": "VALIDE" }
-
-### 8. Validation du véhicule
-PATCH {{api}}/admin/vehicules/{{chauffeur.response.body.vehicule.id}}/statut
-Authorization: Bearer {{admin.response.body.jetons.acces}}
-Content-Type: application/json
-
-{ "statut": "VALIDE" }
-
-### 9. Validation de l'agrément
-PATCH {{api}}/admin/agrements/{{chauffeur.response.body.agrement.id}}/statut
-Authorization: Bearer {{admin.response.body.jetons.acces}}
-Content-Type: application/json
-
-{ "statut": "VALIDE" }
 
 ### 10. Démarrage du service (EF-15) : 201, placesOccupees = 6 - 3
 # @name service
@@ -90,7 +92,7 @@ POST {{api}}/services
 Authorization: Bearer {{chauffeur.response.body.jetons.acces}}
 Content-Type: application/json
 
-{ "vehiculeId": "{{chauffeur.response.body.vehicule.id}}", "ligneId": "{{lignes.response.body.$[0].id}}", "placesLibres": 3 }
+{ "vehiculeId": "{{creation.response.body.vehicule.id}}", "ligneId": "{{lignes.response.body.$[0].id}}", "placesLibres": 3 }
 
 ### 11. Service en cours
 GET {{api}}/services/courant
@@ -125,7 +127,7 @@ Content-Type: application/json
 { "refreshToken": "{{chauffeur.response.body.jetons.refresh}}" }
 
 ### 17. Suspension du chauffeur (ADMIN ou SUPPORT)
-PATCH {{api}}/admin/utilisateurs/{{chauffeur.response.body.utilisateur.id}}/suspension
+PATCH {{api}}/admin/utilisateurs/{{creation.response.body.chauffeur.utilisateurId}}/suspension
 Authorization: Bearer {{admin.response.body.jetons.acces}}
 Content-Type: application/json
 
@@ -138,7 +140,7 @@ Content-Type: application/json
 { "telephone": "{{chauffeurTel}}", "motDePasse": "motdepasse-chauffeur" }
 
 ### 19. Levée de la suspension
-PATCH {{api}}/admin/utilisateurs/{{chauffeur.response.body.utilisateur.id}}/suspension
+PATCH {{api}}/admin/utilisateurs/{{creation.response.body.chauffeur.utilisateurId}}/suspension
 Authorization: Bearer {{admin.response.body.jetons.acces}}
 Content-Type: application/json
 
@@ -162,19 +164,19 @@ POST {{api}}/services
 Authorization: Bearer {{chauffeur2.response.body.jetons.acces}}
 Content-Type: application/json
 
-{ "vehiculeId": "{{chauffeur.response.body.vehicule.id}}", "ligneId": "{{lignes.response.body.$[0].id}}", "placesLibres": 3 }
+{ "vehiculeId": "{{creation.response.body.vehicule.id}}", "ligneId": "{{lignes.response.body.$[0].id}}", "placesLibres": 3 }
 
 ### 22. Détail de cette ligne : les arrêts 2 et 4 servent de prise en charge et de dépose
 # @name ligne0
 GET {{api}}/lignes/{{lignes.response.body.$[0].id}}
 Authorization: Bearer {{chauffeur2.response.body.jetons.acces}}
 
-### 23. Inscription d'un client (EF-01)
+### 23. Inscription d'un client (EF-01, EF-49, EF-60) : prénom seul (option B) et consentement obligatoires
 # @name client
 POST {{api}}/auth/inscription
 Content-Type: application/json
 
-{ "telephone": "{{clientTel}}", "motDePasse": "motdepasse-client" }
+{ "telephone": "{{clientTel}}", "motDePasse": "motdepasse-client", "prenom": "Salma", "consentement": true }
 
 ### 24. Demande de 2 places (EF-05) : 201 DEMANDEE, placesReservees = 2, échéance dans 30 s
 # @name resa
