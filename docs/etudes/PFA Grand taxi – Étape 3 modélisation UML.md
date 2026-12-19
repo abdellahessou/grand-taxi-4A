@@ -204,7 +204,7 @@ Le modèle sépare deux choses : les données durables dans PostgreSQL + PostGIS
 | Table | Contenu | Pourquoi |
 | --- | --- | --- |
 | `utilisateur` | Téléphone, mot de passe haché, rôle (CLIENT, CHAUFFEUR, ADMIN, SUPPORT), suspendu | Un seul compte par personne, le rôle alimente le JWT |
-| `chauffeur` | Permis, statut de validation, note moyenne | Profil propre au chauffeur |
+| `chauffeur` | Numéro du permis de confiance (colonne `numero_permis`, décision D3 du 19/12/2026), statut de validation, note moyenne | Profil propre au chauffeur |
 | `titulaire_agrement`, `agrement`, `vehicule` | Qui détient l'agrément, à quel véhicule il est attaché | RM-14 : le titulaire n'est souvent pas le chauffeur (C01, C05, C07) |
 | `chauffeur_vehicule` | Lien entre un chauffeur et un véhicule qu'il conduit, avec la date du lien (migration 006) | Association n–n : un véhicule peut être conduit par plusieurs chauffeurs et un chauffeur peut changer de véhicule. Le démarrage d'un service exige ce lien |
 | `ville`, `ligne`, `arret` | Tracé `LineString` par sens, tarifs jour et nuit, arrêts avec leur abscisse le long du tracé | M4 : un tracé par sens ; import direct des GeoJSON |
