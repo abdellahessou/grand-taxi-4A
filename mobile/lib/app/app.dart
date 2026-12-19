@@ -5,16 +5,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../auth/page_connexion.dart';
+import '../auth/page_mot_de_passe.dart';
 import '../auth/session.dart';
 import '../chauffeur/page_demande.dart';
 import '../chauffeur/page_en_route.dart';
+import '../chauffeur/page_historique.dart';
 import '../chauffeur/page_prise_en_charge.dart';
+import '../chauffeur/page_profil.dart';
 import '../chauffeur/page_service.dart';
 import '../chauffeur/service_courant.dart';
 import '../client/page_attente.dart';
+import '../client/page_confidentialite.dart';
 import '../client/page_fin.dart';
 import '../client/page_historique.dart';
+import '../client/page_inscription.dart';
 import '../client/page_places.dart';
+import '../client/page_profil.dart';
 import '../client/page_recherche.dart';
 import '../client/page_suivi.dart';
 import '../client/page_taxis.dart';
@@ -31,6 +37,9 @@ import '../client/widgets.dart';
 /// Écrans imposés par l'état de la réservation du client (5B). Hors réservation active, ces
 /// écrans ne sont pas accessibles.
 const _ecransReservation = {'/attente', '/suivi', '/fin'};
+
+/// 6-A : écrans de l'app client ouverts sans session.
+const _ecransSansCompte = {'/inscription', '/confidentialite'};
 
 String? _ecranImpose(EtatReservationCourante e) {
   final r = e.reservation;
@@ -60,10 +69,15 @@ final routeurProvider = Provider<GoRouter>((ref) {
     refreshListenable: rafraichir,
     redirect: (context, etat) {
       final session = ref.read(sessionProvider);
-      final versConnexion = etat.matchedLocation == '/connexion';
+      final lieu = etat.matchedLocation;
+      // 6-A : inscription et confidentialité s'ouvrent sans compte (app client seulement).
+      final versConnexion = lieu == '/connexion' || (client && _ecransSansCompte.contains(lieu));
       return switch (session) {
-        SessionChargement() => etat.matchedLocation == '/chargement' ? null : '/chargement',
+        SessionChargement() => lieu == '/chargement' ? null : '/chargement',
         SessionDeconnectee() => versConnexion ? null : '/connexion',
+        // RM-20 / EF-51 (D4 a) : avec un mot de passe temporaire, seul son changement.
+        SessionConnectee(:final utilisateur) when utilisateur.motDePasseTemporaire =>
+          lieu == '/mot-de-passe' ? null : '/mot-de-passe',
         SessionConnectee() when client => _redirectionClient(ref, etat.matchedLocation),
         SessionConnectee() => _redirectionChauffeur(ref, etat.matchedLocation),
       };
@@ -77,6 +91,11 @@ final routeurProvider = Provider<GoRouter>((ref) {
             GoRoute(path: 'taxis', builder: (_, _) => const PageTaxis()),
             GoRoute(path: 'places', builder: (_, _) => const PagePlaces()),
             GoRoute(
+              path: 'profil',
+              builder: (_, _) => const PageProfilClient(),
+              routes: [GoRoute(path: 'mot-de-passe', builder: (_, _) => const PageMotDePasse())],
+            ),
+            GoRoute(
               path: 'historique',
               builder: (_, _) => const PageHistorique(),
               routes: [
@@ -89,7 +108,28 @@ final routeurProvider = Provider<GoRouter>((ref) {
           ],
         )
       else ...[
-        GoRoute(path: '/', builder: (_, _) => const PageService()),
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const PageService(),
+          // EF-56 à EF-58 (6-A), D8 a : sous l'écran 1, donc seulement hors service.
+          routes: [
+            GoRoute(
+              path: 'profil',
+              builder: (_, _) => const PageProfilChauffeur(),
+              routes: [GoRoute(path: 'mot-de-passe', builder: (_, _) => const PageMotDePasse())],
+            ),
+            GoRoute(
+              path: 'historique',
+              builder: (_, _) => const PageHistoriqueChauffeur(),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  builder: (_, e) => PageDetailService(id: e.pathParameters['id']!),
+                ),
+              ],
+            ),
+          ],
+        ),
         GoRoute(path: '/route', builder: (_, _) => const PageEnRoute()),
         GoRoute(path: '/demande', builder: (_, _) => const PageDemande()),
         GoRoute(path: '/prise-en-charge', builder: (_, _) => const PagePriseEnCharge()),
@@ -101,7 +141,10 @@ final routeurProvider = Provider<GoRouter>((ref) {
           builder: (_, _) => PageSuivi(tuiles: tuiles),
         ),
         GoRoute(path: '/fin', builder: (_, _) => const PageFin()),
+        GoRoute(path: '/inscription', builder: (_, _) => const PageInscription()),
+        GoRoute(path: '/confidentialite', builder: (_, _) => const PageConfidentialite()),
       ],
+      GoRoute(path: '/mot-de-passe', builder: (_, _) => const PageMotDePasse(obligatoire: true)),
       GoRoute(path: '/connexion', builder: (_, _) => const PageConnexion()),
       GoRoute(
         path: '/chargement',
@@ -121,7 +164,11 @@ String? _redirectionClient(Ref ref, String lieu) {
   if (!e.chargee) return lieu == '/chargement' ? null : '/chargement';
   final impose = _ecranImpose(e);
   if (impose != null) return lieu == impose ? null : impose;
-  if (_ecransReservation.contains(lieu) || lieu == '/connexion' || lieu == '/chargement') {
+  if (_ecransReservation.contains(lieu) ||
+      lieu == '/connexion' ||
+      lieu == '/chargement' ||
+      lieu == '/mot-de-passe' ||
+      lieu == '/inscription') {
     // Refusée ou expirée : retour à la liste des taxis, actualisée (EF-06).
     final finale = e.finale?.etat;
     final versListe =
@@ -143,8 +190,13 @@ String? ecranChauffeur(EtatChauffeur e) {
   return '/route';
 }
 
+/// D8 a (6-A) : profil et historique, sous « / », ne s'ouvrent que hors service.
+const _ecransHorsService = {'/profil', '/profil/mot-de-passe', '/historique'};
+
 String? _redirectionChauffeur(Ref ref, String lieu) {
   final impose = ecranChauffeur(ref.read(serviceCourantProvider));
+  final horsService = _ecransHorsService.contains(lieu) || lieu.startsWith('/historique/');
+  if (impose == '/' && horsService) return null;
   return lieu == impose ? null : impose;
 }
 

@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../auth/session.dart';
 import '../carte/carte_lignes.dart';
 import '../carte/lignes_depot.dart';
 import '../config/themes.dart';
@@ -125,11 +124,13 @@ class _PageRechercheState extends ConsumerState<PageRecherche> {
             icon: const Icon(Icons.history),
             onPressed: () => context.push('/historique'),
           ),
+          // EF-55 (6-A) : la déconnexion passe dans le profil, faute de place dans la barre
+          // sur un téléphone de 411 dp de large.
           IconButton(
-            key: const Key('bouton-deconnexion'),
-            tooltip: t.boutonDeconnexion,
-            icon: const Icon(Icons.logout),
-            onPressed: () => ref.read(sessionProvider.notifier).deconnecter(),
+            key: const Key('bouton-profil'),
+            tooltip: t.profilTitre,
+            icon: const Icon(Icons.person_outline),
+            onPressed: () => context.push('/profil'),
           ),
         ],
       ),

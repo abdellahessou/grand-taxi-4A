@@ -175,7 +175,7 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
   @override
   EtatChauffeur build() {
     final chauffeur = ref.watch(saveurProvider) == Saveur.chauffeur;
-    final connecte = ref.watch(sessionProvider.select((s) => s is SessionConnectee));
+    final connecte = ref.watch(sessionProvider.select((s) => s.active));
     if (!chauffeur || !connecte) return const EtatChauffeur(charge: true);
 
     final tempsReel = ref.watch(tempsReelProvider);

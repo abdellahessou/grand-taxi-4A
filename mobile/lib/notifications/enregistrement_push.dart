@@ -29,7 +29,7 @@ final enregistrementPushProvider = Provider<EnregistrementPush>((ref) {
     unawaited(e._fermer());
   });
   ref.listen<EtatSession>(sessionProvider, (_, s) {
-    if (s is SessionConnectee) unawaited(e._enregistrer());
+    if (s.active) unawaited(e._enregistrer());
   }, fireImmediately: true);
   return e;
 });
@@ -69,7 +69,7 @@ class EnregistrementPush {
   }
 
   Future<void> _relire() async {
-    if (_ref.read(sessionProvider) is! SessionConnectee) return;
+    if (!_ref.read(sessionProvider).active) return;
     if (_ref.read(saveurProvider) == Saveur.client) {
       await _ref.read(reservationCouranteProvider.notifier).recharger();
     } else {

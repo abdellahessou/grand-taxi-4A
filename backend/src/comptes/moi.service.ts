@@ -91,11 +91,25 @@ export class MoiService {
     ancien: string,
     nouveau: string,
   ): Promise<{ jetons: Jetons }> {
-    const r = await this.db.query<{ telephone: string; mot_de_passe_hash: string }>(
-      'SELECT telephone, mot_de_passe_hash FROM utilisateur WHERE id = $1 AND supprime_le IS NULL',
+    const r = await this.db.query<{
+      telephone: string;
+      mot_de_passe_hash: string;
+      temporaire_expire: boolean;
+    }>(
+      `SELECT telephone, mot_de_passe_hash,
+              (mot_de_passe_temporaire AND mdp_temporaire_expire_le < now()) AS temporaire_expire
+         FROM utilisateur WHERE id = $1 AND supprime_le IS NULL`,
       [u.id],
     );
     if (r.rows.length === 0) throw new NotFoundException('Compte introuvable');
+    // D6 a : une session ouverte avec le mot de passe temporaire ne prolonge pas ses 72 h.
+    if (r.rows[0].temporaire_expire) {
+      throw new UnauthorizedException({
+        statusCode: 401,
+        code: 'MOT_DE_PASSE_TEMPORAIRE_EXPIRE',
+        message: 'Mot de passe temporaire expiré : contactez le support pour en obtenir un autre',
+      });
+    }
     if (!(await verifierMotDePasse(ancien, r.rows[0].mot_de_passe_hash))) {
       throw new UnauthorizedException('Mot de passe actuel incorrect');
     }
