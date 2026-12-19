@@ -78,3 +78,10 @@ tr.choisie td { background: #eef4fb; }
 .villes { padding-left: 1.2rem; }
 .import { margin: 0.5rem 0 1rem; }
 .historique ol { margin: 0.5rem 0 0; }
+
+/* 6-A : formulaire de création d'un chauffeur et mot de passe temporaire. */
+.formulaire fieldset { border: 1px solid var(--bord); border-radius: 8px; margin: 0 0 1rem; padding: 0.75rem 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; }
+.formulaire legend { font-weight: 600; padding: 0 0.3rem; }
+.mdp-temporaire { border-color: var(--accent); }
+.mdp-temporaire .mdp code { font-size: 1.4rem; letter-spacing: 0.1em; user-select: all; }
+.pastille.ECHU { background: #fbe9e7; color: var(--erreur); }

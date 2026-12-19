@@ -9,14 +9,15 @@ describe('connexion et menu selon le rôle (HR-9)', () => {
   it("connexion puis menu de l'administrateur, page Chauffeurs en accueil", async () => {
     const sim = new ApiSimulee()
       .sur('POST /auth/connexion', { utilisateur: ADMIN, jetons: { acces: 'a', refresh: 'r' } })
-      .sur('GET /admin/chauffeurs?statut=EN_ATTENTE', []);
+      .sur('GET /admin/chauffeurs', []);
     rendreApp(new ClientApi(sim.fetch, stockageMemoire()));
     await userEvent.type(screen.getByLabelText('Téléphone'), '0600000001');
     await userEvent.type(screen.getByLabelText('Mot de passe'), 'secret');
     await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
     expect(await screen.findByRole('heading', { name: 'Chauffeurs' })).toBeInTheDocument();
     const menu = within(screen.getByRole('navigation', { name: 'Menu principal' }));
-    expect(menu.getAllByRole('link')).toHaveLength(8);
+    // 6-A : 9 entrées avec les échéances.
+    expect(menu.getAllByRole('link')).toHaveLength(9);
   });
 
   it('le support ne voit que la modération et ne peut pas ouvrir une page ADMIN', async () => {
