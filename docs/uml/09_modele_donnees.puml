@@ -54,6 +54,11 @@ class Chauffeur {
   statut : StatutValidation
   {field} note_moyenne : numeric(2,1)
 }
+note right of Chauffeur
+  numero_permis = numéro du
+  permis de confiance (D3, 19/12/2026),
+  pas du permis de conduire
+end note
 
 class TitulaireAgrement {
   id : UUID <<PK>>
