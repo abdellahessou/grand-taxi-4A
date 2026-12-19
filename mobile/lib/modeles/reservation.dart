@@ -74,6 +74,7 @@ class Reservation {
     required this.ligneNom,
     required this.noteChauffeur,
     required this.noteDonnee,
+    this.prenomClient,
     this.transitions = const [],
   });
 
@@ -103,6 +104,7 @@ class Reservation {
       ligneNom: lireChamp<String>(json, 'ligneNom'),
       noteChauffeur: lireDoubleOuNul(json, 'noteChauffeur'),
       noteDonnee: (json['noteDonnee'] as num?)?.toInt(),
+      prenomClient: json['prenomClient'] as String?,
       transitions: transitions == null
           ? const []
           : lireListe(
@@ -130,6 +132,10 @@ class Reservation {
   final String ligneNom;
   final double? noteChauffeur;
   final int? noteDonnee;
+
+  /// Option B (6-A) : prénom du client, envoyé par l'API de l'acceptation à la dépose
+  /// seulement (ACCEPTEE, EN_APPROCHE, A_BORD) ; null avant et après.
+  final String? prenomClient;
   final List<TransitionReservation> transitions;
 
   /// D2 (a) : durée totale de la demande, calculée avec deux heures du serveur.
@@ -152,6 +158,7 @@ class Reservation {
     ligneNom: ligneNom,
     noteChauffeur: noteChauffeur,
     noteDonnee: noteDonnee ?? this.noteDonnee,
+    prenomClient: prenomClient,
     transitions: transitions,
   );
 }

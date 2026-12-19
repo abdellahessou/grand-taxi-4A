@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../auth/session.dart';
@@ -59,6 +60,15 @@ class _PageServiceState extends ConsumerState<PageService> {
                       t.chServiceTitre,
                       style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800),
                     ),
+                  ),
+                  // EF-56 / EF-57 (6-A), D8 a : profil et historique depuis cet écran
+                  // seulement, c'est-à-dire hors service.
+                  IconButton(
+                    key: const Key('bouton-profil'),
+                    tooltip: t.profilTitre,
+                    iconSize: 32,
+                    icon: const Icon(Icons.person_outline),
+                    onPressed: () => context.push('/profil'),
                   ),
                   IconButton(
                     key: const Key('bouton-deconnexion'),

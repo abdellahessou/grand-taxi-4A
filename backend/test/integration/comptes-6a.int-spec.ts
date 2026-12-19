@@ -384,6 +384,23 @@ describe('mot de passe temporaire (RM-20, D4 a, D6 a)', () => {
     expect(r.body.code).toBe('MOT_DE_PASSE_TEMPORAIRE_EXPIRE');
   });
 
+  it('expire aussi pour une session ouverte avant l’échéance : changement refusé (401)', async () => {
+    const c = await creerChauffeur();
+    const cx = await http()
+      .post('/auth/connexion')
+      .send({ telephone: c.dossier.telephone, motDePasse: c.motDePasseTemporaire });
+    await pool.query(
+      "UPDATE utilisateur SET mdp_temporaire_expire_le = now() - interval '1 minute' WHERE id = $1",
+      [c.chauffeur.utilisateurId],
+    );
+    const r = await http()
+      .patch('/moi/mot-de-passe')
+      .set(bearer(cx.body.jetons.acces))
+      .send({ ancien: c.motDePasseTemporaire, nouveau: MDP });
+    expect(r.status).toBe(401);
+    expect(r.body.code).toBe('MOT_DE_PASSE_TEMPORAIRE_EXPIRE');
+  });
+
   it('le support le régénère pour un chauffeur : ancien mot de passe et sessions révoqués (EF-59)', async () => {
     const c = await chauffeurActif();
     const r = await http()

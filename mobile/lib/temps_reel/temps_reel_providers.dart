@@ -10,7 +10,7 @@ final fabriquePriseSocketProvider = Provider<FabriquePriseSocket>((ref) => prise
 /// Le client temps réel vit tant que l'utilisateur est connecté : il démarre à la
 /// connexion et s'arrête à la déconnexion (ou à la perte de session).
 final tempsReelProvider = Provider<ClientTempsReel?>((ref) {
-  final connecte = ref.watch(sessionProvider.select((s) => s is SessionConnectee));
+  final connecte = ref.watch(sessionProvider.select((s) => s.active));
   if (!connecte) return null;
   final client = ClientTempsReel(
     url: ref.watch(configurationProvider).apiUrl,
