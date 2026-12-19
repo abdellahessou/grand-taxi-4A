@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JetonsService } from './jetons.service';
-import { CLE_PUBLIC, CLE_ROLES } from './decorateurs';
+import { CLE_MDP_TEMPORAIRE, CLE_PUBLIC, CLE_ROLES } from './decorateurs';
 import { Role, UtilisateurConnecte } from './types';
 
 interface RequeteAuth {
@@ -42,6 +42,21 @@ export class JwtGarde implements CanActivate {
       throw new UnauthorizedException("Jeton d'accès manquant");
     }
     req.utilisateur = await this.jetons.verifierAcces(jeton);
+    // RM-20 / EF-51 (D4 a) : avec un mot de passe temporaire, seul son remplacement est permis.
+    // La déconnexion est publique, elle reste donc possible.
+    if (req.utilisateur.mdpTemp) {
+      const permis = this.reflector.getAllAndOverride<boolean>(CLE_MDP_TEMPORAIRE, [
+        ctx.getHandler(),
+        ctx.getClass(),
+      ]);
+      if (!permis) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          code: 'MOT_DE_PASSE_A_CHANGER',
+          message: 'Changez votre mot de passe temporaire avant de continuer',
+        });
+      }
+    }
     return true;
   }
 }

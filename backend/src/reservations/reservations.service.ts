@@ -55,6 +55,12 @@ export interface Reservation {
   noteChauffeur: number | null;
   /** Note donnée par le client (EF-11), null tant qu'il n'a pas noté. */
   noteDonnee: number | null;
+  /**
+   * Option B (6-A) : prénom du client, pour que le chauffeur l'appelle à la prise en charge.
+   * Renseigné seulement de l'acceptation à la dépose (ACCEPTEE, EN_APPROCHE, A_BORD), null
+   * avant et après : la règle est appliquée ici, une fois pour toutes les routes et le temps réel.
+   */
+  prenomClient: string | null;
 }
 
 export interface TransitionHistorique {
@@ -90,7 +96,9 @@ const COLONNES = `r.id, r.service_id AS "serviceId", r.client_id AS "clientId",
     WHERE s.id = r.service_id) AS "ligneNom",
   (SELECT ch.note_moyenne::float FROM service_taxi s JOIN chauffeur ch ON ch.id = s.chauffeur_id
     WHERE s.id = r.service_id) AS "noteChauffeur",
-  (SELECT e.note FROM evaluation e WHERE e.reservation_id = r.id) AS "noteDonnee"`;
+  (SELECT e.note FROM evaluation e WHERE e.reservation_id = r.id) AS "noteDonnee",
+  CASE WHEN r.etat IN ('ACCEPTEE', 'EN_APPROCHE', 'A_BORD')
+       THEN (SELECT u.prenom FROM utilisateur u WHERE u.id = r.client_id) END AS "prenomClient"`;
 
 /** Route REST → événement de la machine à états, avec le rôle qui a le droit de le déclencher. */
 const ROLE_EVENEMENT: Partial<Record<Evenement, 'CLIENT' | 'CHAUFFEUR'>> = {

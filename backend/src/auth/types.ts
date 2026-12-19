@@ -5,6 +5,12 @@ export const ROLES: Role[] = ['CLIENT', 'CHAUFFEUR', 'ADMIN', 'SUPPORT'];
 export interface UtilisateurConnecte {
   id: string;
   role: Role;
+  /**
+   * RM-20 / EF-51 (D4 a) : vrai tant que l'utilisateur n'a pas remplacé son mot de passe
+   * temporaire. La garde globale ne laisse alors passer que les routes marquées
+   * @PermisAvecMotDePasseTemporaire().
+   */
+  mdpTemp?: boolean;
 }
 
 export interface Jetons {

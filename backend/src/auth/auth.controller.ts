@@ -2,7 +2,7 @@ import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { Public } from './decorateurs';
-import { IdentifiantsDto, InscriptionChauffeurDto, RefreshDto } from './dto/auth.dto';
+import { IdentifiantsDto, InscriptionClientDto, RefreshDto } from './dto/auth.dto';
 
 /** D9a : 5 requêtes par minute et par adresse IP sur toutes les routes /auth (force brute). */
 @Public()
@@ -11,14 +11,10 @@ import { IdentifiantsDto, InscriptionChauffeurDto, RefreshDto } from './dto/auth
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  /** EF-49. Pas de route d'inscription chauffeur : le compte est créé par un ADMIN (RM-19). */
   @Post('inscription')
-  inscrire(@Body() dto: IdentifiantsDto) {
+  inscrire(@Body() dto: InscriptionClientDto) {
     return this.auth.inscrireClient(dto);
-  }
-
-  @Post('inscription/chauffeur')
-  inscrireChauffeur(@Body() dto: InscriptionChauffeurDto) {
-    return this.auth.inscrireChauffeur(dto);
   }
 
   @Post('connexion')

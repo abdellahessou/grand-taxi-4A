@@ -4,6 +4,7 @@ import configuration, { validerEnvironnement } from './config/configuration';
 import { AuthModule } from './auth/auth.module';
 import { BackofficeModule } from './backoffice/backoffice.module';
 import { ChauffeursModule } from './chauffeurs/chauffeurs.module';
+import { ComptesModule } from './comptes/comptes.module';
 import { DatabaseModule } from './database/database.module';
 import { EtatTaxiModule } from './etat-taxi/etat-taxi.store';
 import { LignesModule } from './lignes/lignes.module';
@@ -15,6 +16,7 @@ import { RedisModule } from './redis/redis.module';
 import { ReservationsModule } from './reservations/reservations.module';
 import { SanteController } from './sante/sante.controller';
 import { ServicesTaxiModule } from './services-taxi/services-taxi.module';
+import { SmsModule } from './sms/sms';
 import { TempsReelModule } from './temps-reel/temps-reel.module';
 
 @Module({
@@ -34,6 +36,9 @@ import { TempsReelModule } from './temps-reel/temps-reel.module';
     EtatTaxiModule,
     OsrmModule,
     AuthModule,
+    // 6-A : SMS (adaptateur journal) et comptes (profil, mots de passe temporaires).
+    SmsModule,
+    ComptesModule,
     ChauffeursModule,
     LignesModule,
     ServicesTaxiModule,

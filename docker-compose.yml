@@ -71,6 +71,8 @@ services:
       # 5E (D1 a) : notifications FCM si FIREBASE_IDENTIFIANTS est rempli dans .env. La clé reste
       # sur le poste (secrets/, hors Git) : montée en lecture seule, jamais copiée dans l'image.
       FIREBASE_IDENTIFIANTS: ${FIREBASE_IDENTIFIANTS:+/run/secrets/grandtaxi/firebase-admin.json}
+      # 6-A (EF-52) : SMS écrits dans le journal de l'API (seul adaptateur en V1).
+      SMS_ADAPTATEUR: ${SMS_ADAPTATEUR:-journal}
     volumes:
       - ./secrets:/run/secrets/grandtaxi:ro
     ports:

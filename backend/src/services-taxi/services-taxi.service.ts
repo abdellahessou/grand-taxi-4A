@@ -37,6 +37,46 @@ export const COLONNES_SERVICE = `id, vehicule_id AS "vehiculeId", ligne_id AS "l
   capacite - places_occupees - places_reservees AS "placesLibres",
   a_la_station AS "aLaStation", debut, fin`;
 
+/** EF-57 (6-A) : un service passé, vu par le chauffeur dans son historique. */
+export interface ServicePasse {
+  id: string;
+  debut: string;
+  fin: string;
+  dureeS: number;
+  ligne: { id: string; nom: string; sens: string };
+  numeroTaxi: string;
+  /** Réservations faites via l'app et arrivées à TERMINEE. */
+  courses: number;
+  /** Places de ces réservations (les passagers hors app ne sont pas comptés). */
+  places: number;
+}
+
+/** EF-58 (6-A) : réservations d'un service passé, avec leur état final. Aucune donnée du client. */
+export interface DetailServicePasse extends ServicePasse {
+  reservations: {
+    id: string;
+    demandeeLe: string;
+    nbPlaces: number;
+    etat: string;
+    motifAnnulation: string | null;
+    trajetCroise: boolean;
+    termineeLe: string | null;
+  }[];
+}
+
+const SELECT_SERVICE_PASSE = `SELECT s.id, s.debut, s.fin,
+       extract(epoch FROM s.fin - s.debut)::int AS "dureeS",
+       json_build_object('id', l.id, 'nom', l.nom, 'sens', l.sens) AS ligne,
+       v.numero_taxi AS "numeroTaxi",
+       (SELECT count(*)::int FROM reservation r
+         WHERE r.service_id = s.id AND r.etat = 'TERMINEE') AS courses,
+       (SELECT COALESCE(sum(r.nb_places), 0)::int FROM reservation r
+         WHERE r.service_id = s.id AND r.etat = 'TERMINEE') AS places
+  FROM service_taxi s
+  JOIN chauffeur ch ON ch.id = s.chauffeur_id
+  JOIN ligne l ON l.id = s.ligne_id
+  JOIN vehicule v ON v.id = s.vehicule_id`;
+
 // États où une réservation engage encore le taxi (index reservation_une_active_par_client).
 const ETATS_ACTIFS = `('DEMANDEE', 'ACCEPTEE', 'EN_APPROCHE', 'A_BORD')`;
 
@@ -239,6 +279,44 @@ export class ServicesTaxiService {
       );
       return r.rows[0];
     });
+  }
+
+  /** EF-57 : services terminés du chauffeur, du plus récent au plus ancien, paginés. */
+  async historique(
+    utilisateurId: string,
+    page: number,
+    taille: number,
+  ): Promise<{ elements: ServicePasse[]; page: number; taille: number; total: number }> {
+    const r = await this.db.query<ServicePasse>(
+      `${SELECT_SERVICE_PASSE}
+        WHERE ch.utilisateur_id = $1 AND s.fin IS NOT NULL
+        ORDER BY s.debut DESC
+        LIMIT $2 OFFSET $3`,
+      [utilisateurId, taille, (page - 1) * taille],
+    );
+    const total = await this.db.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM service_taxi s JOIN chauffeur ch ON ch.id = s.chauffeur_id
+        WHERE ch.utilisateur_id = $1 AND s.fin IS NOT NULL`,
+      [utilisateurId],
+    );
+    return { elements: r.rows, page, taille, total: total.rows[0].n };
+  }
+
+  /** EF-58 : détail d'un service terminé ; 404 si ce n'est pas un service du chauffeur (D6c). */
+  async detailPasse(utilisateurId: string, id: string): Promise<DetailServicePasse> {
+    const r = await this.db.query<ServicePasse>(
+      `${SELECT_SERVICE_PASSE} WHERE s.id = $1 AND ch.utilisateur_id = $2 AND s.fin IS NOT NULL`,
+      [id, utilisateurId],
+    );
+    if (r.rows.length === 0) throw new NotFoundException('Service introuvable');
+    const resa = await this.db.query<DetailServicePasse['reservations'][number]>(
+      `SELECT id, demandee_le AS "demandeeLe", nb_places AS "nbPlaces", etat,
+              motif_annulation AS "motifAnnulation", trajet_croise AS "trajetCroise",
+              terminee_le AS "termineeLe"
+         FROM reservation WHERE service_id = $1 ORDER BY demandee_le`,
+      [id],
+    );
+    return { ...r.rows[0], reservations: resa.rows };
   }
 
   private async chauffeurValide(c: PoolClient, utilisateurId: string): Promise<string> {

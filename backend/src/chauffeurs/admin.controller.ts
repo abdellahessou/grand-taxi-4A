@@ -1,12 +1,52 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { Roles, UtilisateurCourant } from '../auth/decorateurs';
 import type { UtilisateurConnecte } from '../auth/types';
 import { AdminService } from './admin.service';
+import { CreationChauffeurService } from './creation-chauffeur.service';
+import { CreationChauffeurDto } from './dto/creation.dto';
 import { FiltreChauffeursDto, StatutDto, SuspensionDto } from './dto/admin.dto';
 
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly creation: CreationChauffeurService,
+  ) {}
+
+  /** EF-50 / RM-19 : remplace l'ancienne route publique POST /auth/inscription/chauffeur. */
+  @Roles('ADMIN')
+  @Post('chauffeurs')
+  creer(@Body() dto: CreationChauffeurDto) {
+    return this.creation.creer(dto);
+  }
+
+  /** EF-54 / RM-22 : permis et agréments à échéance (30 jours) ou expirés. */
+  @Roles('ADMIN')
+  @Get('echeances')
+  echeances() {
+    return this.admin.echeances();
+  }
+
+  /** EF-59 / RM-20 : mot de passe oublié, traité par le support. */
+  @Roles('ADMIN', 'SUPPORT')
+  @Post('utilisateurs/:id/mot-de-passe-temporaire')
+  @HttpCode(200)
+  reinitialiser(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UtilisateurCourant() u: UtilisateurConnecte,
+  ) {
+    return this.admin.reinitialiserMotDePasse(id, u.id);
+  }
 
   @Roles('ADMIN')
   @Get('chauffeurs')

@@ -16,6 +16,10 @@ export interface Seuils {
   avertissement_position_s: number;
   annulation_systeme_s: number;
   terminus_distance_m: number;
+  /** RM-22 (6-A, migration 016) : alerte d'échéance, en jours. */
+  alerte_echeance_j: number;
+  /** D6 a (6-A, migration 016) : validité d'un mot de passe temporaire, en heures. */
+  mdp_temporaire_duree_h: number;
 }
 
 const DUREE_CACHE_MS = 5_000;
