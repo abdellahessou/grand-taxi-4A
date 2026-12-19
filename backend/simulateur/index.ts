@@ -115,7 +115,11 @@ async function direct(p: Pool, o: Options): Promise<void> {
   const dureeSimS = o.dureeMin * 60 * o.acceleration;
   // Heure légale = GMT (décret n° 2.26.530) : jour de la semaine en UTC, comme estFerie, quel
   // que soit le fuseau réglé sur le poste.
-  const aujourdhui = new Date();
+  // --date rejoue un jour donné (6-0 : mesure du vendredi 18/12/2026, avec pointes).
+  const aujourdhui = o.date ? new Date(`${o.date}T12:00:00Z`) : new Date();
+  console.log(
+    `  jour simulé : ${aujourdhui.toISOString().slice(0, 10)} (jour ${aujourdhui.getUTCDay()}, férié : ${estFerie(aujourdhui) ? 'oui' : 'non'})`,
+  );
   const plan = planifierDemandes(
     lireHeure(o.heure),
     dureeSimS,
@@ -210,6 +214,17 @@ async function direct(p: Pool, o: Options): Promise<void> {
           ? ` ; taxis pleins vus : moyenne ${b.pleinsVusMoyenne}`
           : ` ; écart à l'ETA : médiane ${b.ecartEta.medianeMin} min, p90 ${b.ecartEta.p90Min}`),
     );
+    const d = b.decomposition;
+    if (d) {
+      console.log(
+        `    décomposition (servis, moyennes) : recherche ${d.rechercheMin} min, ` +
+          `réservations échouées ${d.echecsMin} min, acceptation ${d.acceptationMin} min, ` +
+          `approche ${d.approcheMin} min ; ${d.servisAvecEchec} servis sur ${b.servis} après au moins un échec ; ` +
+          `${d.recherchesMoyennes} recherches par demande (${d.recherchesVidesMoyennes} vides) ; ` +
+          `échecs : ${d.refusees} refusées, ${d.expirees} expirées, ${d.annulees} annulées, ` +
+          `${d.creationsRefusees} refusées à la création`,
+      );
+    }
   }
   if (o.sortie) {
     writeFileSync(o.sortie, JSON.stringify({ ...bilan, resultats: s.resultats }, null, 2));
@@ -242,6 +257,44 @@ function bilanFenetre(r: ResultatDemande[]) {
     ecartEta: resumer(
       servis.filter((x) => x.ecartEtaS !== undefined).map((x) => Math.abs(x.ecartEtaS!)),
     ),
+    decomposition: decomposer(r),
+  };
+}
+
+/**
+ * 6-0 : décomposition de l'attente en mode app. Les durées sont des moyennes sur les clients
+ * servis (leur somme redonne l'attente moyenne) ; les compteurs portent sur tous les présents.
+ */
+function decomposer(r: ResultatDemande[]) {
+  const avec = r.filter((x) => x.decomposition && x.issue !== 'absent' && x.issue !== 'interrompu');
+  if (avec.length === 0) return null;
+  const servis = avec.filter(
+    (x) => x.issue === 'servi' && x.decomposition!.approcheS !== undefined,
+  );
+  const moyMin = (f: (x: ResultatDemande) => number, l: ResultatDemande[]) =>
+    l.length ? Math.round((l.reduce((a, x) => a + f(x), 0) / l.length / 60) * 10) / 10 : null;
+  const somme = (f: (x: ResultatDemande) => number) => avec.reduce((a, x) => a + f(x), 0);
+  const moy = (f: (x: ResultatDemande) => number) => Math.round((somme(f) / avec.length) * 10) / 10;
+  return {
+    presents: avec.length,
+    rechercheMin: moyMin((x) => x.decomposition!.rechercheS!, servis),
+    echecsMin: moyMin((x) => x.decomposition!.tempsEchecsS, servis),
+    acceptationMin: moyMin((x) => x.decomposition!.acceptationS!, servis),
+    approcheMin: moyMin((x) => x.decomposition!.approcheS!, servis),
+    servisAvecEchec: servis.filter(
+      (x) =>
+        x.decomposition!.creationsRefusees +
+          x.decomposition!.echecs.REFUSEE +
+          x.decomposition!.echecs.EXPIREE +
+          x.decomposition!.echecs.ANNULEE >
+        0,
+    ).length,
+    recherchesMoyennes: moy((x) => x.decomposition!.recherches),
+    recherchesVidesMoyennes: moy((x) => x.decomposition!.recherchesVides),
+    refusees: somme((x) => x.decomposition!.echecs.REFUSEE),
+    expirees: somme((x) => x.decomposition!.echecs.EXPIREE),
+    annulees: somme((x) => x.decomposition!.echecs.ANNULEE),
+    creationsRefusees: somme((x) => x.decomposition!.creationsRefusees),
   };
 }
 
