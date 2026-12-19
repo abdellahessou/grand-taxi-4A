@@ -22,7 +22,7 @@ Le diagramme `09_modele_donnees.puml` a été mis à jour avec ces colonnes. Il 
 | Partie | Commande | Résultat |
 |---|---|---|
 | API, tests unitaires | `npm test` | 286 réussis |
-| API, tests d'intégration | `npm run test:int` | 13 suites, 183 réussis, dont 26 pour 6-A et 1 sur les adaptateurs des tests |
+| API, tests d'intégration | `npm run test:int` | 13 suites, 185 réussis, dont 28 pour 6-A et 1 sur les adaptateurs des tests |
 | API, concurrence sur les places | `npm run test:concurrence` | 1 réussi |
 | Back-office | `npm test` (vitest), `tsc`, eslint, build | 26 réussis, sans erreur |
 | Apps Flutter | `flutter analyze`, `flutter test` | aucune remarque, 87 réussis, dont 8 pour 6-A |
@@ -33,6 +33,7 @@ Les tests d'intégration de 6-A tournent sur une vraie base PostgreSQL et un vra
 - qu'un mot de passe temporaire expiré (72 h) bloque la connexion, et aussi le changement dans une session ouverte avant l'échéance ;
 - que le CIN est renvoyé en entier à l'ADMIN, masqué au SUPPORT (`AB12****`) et absent des réponses aux apps ;
 - qu'un téléphone ou un CIN déjà pris donne 409 sans créer de véhicule ni d'agrément ;
+- que deux créations lancées en même temps sur le même agrément donnent un seul agrément, un seul véhicule et deux liens chauffeur–véhicule si l'immatriculation est la même, et une création plus un 409 (sans compte créé pour le second) si elle diffère. Chaque cas est rejoué 5 fois ;
 - que la suppression d'un compte client efface l'identité, garde les réservations et libère le numéro ;
 - que l'historique d'un chauffeur ne montre jamais les services d'un autre chauffeur.
 
@@ -48,6 +49,6 @@ Les images de `01_cas_utilisation_apps`, `02_cas_utilisation_backoffice` et `09_
 - Les SMS ne partent pas vraiment : l'adaptateur `journal` écrit le message dans le journal de l'API. Un fournisseur réel est une extension. Le code de confirmation du téléphone est reporté (D10).
 - La règle « profil et historique hors service » (D8) est appliquée par l'app chauffeur, pas par l'API.
 - Les durées de conservation affichées dans l'app sont l'hypothèse HR-15, à faire confirmer par l'encadrant avant la soutenance.
-- La création simultanée de deux chauffeurs avec le même CIN ou le même téléphone n'a pas de test de concurrence dédié. Elle est protégée par des verrous consultatifs PostgreSQL et par les index uniques.
+- La création simultanée de deux chauffeurs avec le même CIN ou le même téléphone n'a pas de test de concurrence dédié : ce cas repose sur les index uniques. Le test simultané porte sur l'agrément partagé, protégé par les verrous consultatifs.
 - Les tests d'intégration ne passent jamais par FCM : `test/support/env-test.ts` vide `FIREBASE_IDENTIFIANTS`, même si le `.env` du poste la remplit, et un test le vérifie. Le chemin FCM réel n'est donc mesuré que par la démo de 5E (ENF-07).
 - Les écrans n'ont pas été vérifiés à la main sur l'émulateur dans cette partie : seuls les tests de widgets les couvrent.
