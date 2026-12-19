@@ -214,6 +214,17 @@ RM-09 et RM-16 seront mis en œuvre ensemble en S11–S12, parce qu'ils touchent
 | RM-13 | Le chauffeur déclare sa ligne au début du service et peut la changer en un geste, sauf si une réservation est en cours | C05 change de ligne selon l'affluence | Retenue |
 | RM-14 | Le back-office distingue le titulaire de l'agrément, le véhicule et le chauffeur | 3 chauffeurs sur 4 louent l'agrément (C01, C05, C07) | Retenue ; plusieurs chauffeurs par véhicule reste ouvert |
 
+### Comptes et données personnelles
+
+Ces règles viennent d'une décision du 19/12/2026, prise après l'étape 6-0. Elles ne s'appuient pas sur l'étude de terrain : ce sont des choix de conception, à présenter comme tels.
+
+| ID | Règle | Justification et sources | Statut |
+| --- | --- | --- | --- |
+| RM-19 | Un compte chauffeur n'est créé que dans le back-office, par un ADMIN, après vérification des pièces. Il n'existe pas d'inscription dans l'app chauffeur. Le formulaire porte le nom, le prénom, le numéro de CIN, le numéro et la date de fin du permis de confiance, le numéro de taxi, le véhicule (immatriculation, agrément ; relié au véhicule existant s'il est déjà connu) et le téléphone, qui sert d'identifiant de connexion. Le compte est validé dès sa création. Le numéro du permis de confiance est stocké dans la colonne existante `chauffeur.numero_permis` (décision D3 du plan 6-A) : cette colonne ne contient pas le numéro du permis de conduire. Le profil est en lecture seule dans l'app, sauf le mot de passe : toute correction passe par le support | Un chauffeur non vérifié ne doit jamais recevoir de demande ; la vérification des pièces se fait hors de l'app, au bureau. Supprime aussi une route publique d'inscription qui créait des comptes en attente | Décision du 19/12/2026 |
+| RM-20 | Un mot de passe temporaire est généré dans le back-office, à la création d'un compte chauffeur (ADMIN) ou quand un utilisateur a oublié son mot de passe (SUPPORT). Il est envoyé par SMS et doit être changé à la connexion suivante. En V1, l'envoi passe par une interface d'envoi de SMS avec un adaptateur « journal », comme les notifications ; un vrai fournisseur de SMS est une extension | Pas de récupération du mot de passe par courriel : le compte n'a qu'un téléphone. Le support peut vérifier l'identité par téléphone | Décision du 19/12/2026 |
+| RM-21 | Le numéro de CIN est une donnée sensible au sens de la loi 09-08. Il est visible en entier pour l'ADMIN seulement, masqué pour le SUPPORT (ex. AB12****), et n'est jamais envoyé aux apps mobiles. La page de confidentialité le cite | Minimisation (loi 09-08) : le support n'a pas besoin du numéro complet pour traiter un signalement | Décision du 19/12/2026 |
+| RM-22 | Le back-office affiche une alerte 30 jours avant la date de fin d'un permis de confiance ou d'un agrément, et tant que la pièce reste expirée. Ce qui se passe à l'expiration (simple alerte ou blocage du démarrage du service) n'est pas tranché (HR-14) | Un taxi dont l'agrément a expiré ne devrait pas être proposé aux clients | Décision du 19/12/2026 pour l'alerte ; effet de l'expiration ouvert |
+
 ## 4. Cahier des charges : contexte, objectifs, acteurs, périmètre
 
 ### 4.1 Contexte
@@ -236,8 +247,8 @@ Le grand taxi intra-ville de Rabat est un transport collectif : jusqu'à 6 passa
 | --- | --- | --- |
 | Client | Humain, app Flutter | Cherche un taxi sur son trajet, réserve 1 à 6 places, suit le taxi, note le chauffeur |
 | Chauffeur | Humain, app Flutter (flavor chauffeur) | Déclare sa ligne et ses places, accepte ou refuse, corrige son compteur, dépose les clients |
-| Administrateur | Humain, back-office web | Valide chauffeurs, véhicules et agréments, gère les villes et les lignes, consulte les statistiques |
-| Support / modération | Humain, back-office web (droits réduits) | Traite les signalements, suspend un compte, masque une évaluation |
+| Administrateur | Humain, back-office web | Crée les comptes chauffeurs après vérification des pièces (RM-19), valide véhicules et agréments, gère les villes et les lignes, consulte les statistiques |
+| Support / modération | Humain, back-office web (droits réduits) | Traite les signalements, suspend un compte, masque une évaluation, génère un mot de passe temporaire pour un utilisateur qui a oublié le sien (RM-20) ; voit le CIN masqué (RM-21) |
 | Système | Non humain | Fait expirer les demandes, garantit les places, diffuse les positions, envoie les notifications, détecte approche et dépose |
 | Simulateur | Non humain, outil de test | Fait rouler des taxis et crée des demandes virtuelles sur les lignes réelles |
 
@@ -249,9 +260,9 @@ Le découpage est celui de l'étape 1, mis à jour avec les règles de la partie
 | --- | --- |
 | Noyau | Cycle de vie complet de la réservation (avec Non présenté, validé par l'encadrant) ; garantie des places et test de concurrence ; compteur corrigeable par le chauffeur ; position en temps réel (WebSocket + Redis) avec reconnexion simple ; appariement V1 en règles PostGIS sur la même ligne ; app client (géolocalisation, trajet, liste, réservation, suivi) ; app chauffeur (ligne, places, Accepter / Refuser, carte, dépose) ; JWT par rôle ; simulateur sur les 2 lignes |
 | Important mais simplifiable | Back-office minimal ; notifications push sur 3 événements ; appariement V2 à poids fixes ; trajet croisé simple (RM-09) ; historique et note de 1 à 5 ; gestion simple de la perte de réseau ; navigation par app externe ; module IA simple ; docker-compose et CI minimale ; modération minimale |
-| Extensions | Paiement mobile ; trajets croisés avancés (correspondances, détours en milieu de ligne) ; réservation à l'avance ; acceptation automatique ou vocale côté chauffeur ; navigation externe vers le point de prise en charge (EF-24) ; météo dans le modèle IA ; plusieurs villes peuplées ; mode hors ligne complet ; partage du trajet avec un proche |
+| Extensions | Paiement mobile ; trajets croisés avancés (correspondances, détours en milieu de ligne) ; réservation à l'avance ; acceptation automatique ou vocale côté chauffeur ; navigation externe vers le point de prise en charge (EF-24) ; météo dans le modèle IA ; plusieurs villes peuplées ; mode hors ligne complet ; envoi de SMS par un vrai fournisseur (RM-20) ; code de confirmation du téléphone par SMS à l'inscription |
 
-Le partage du trajet avec un proche est demandé dans les scénarios (U02, U14) mais n'est pas dans le sujet : il est classé en extension.
+Le partage du trajet avec un proche est demandé dans les scénarios (U02, U14) mais n'est pas dans le sujet. D'abord classé en extension, il passe en priorité 2 le 19/12/2026 (EF-64) : l'étape 6-0 a montré que l'app n'apporte pas de gain de temps d'attente, mais une place garantie, des taxis pleins évités et une ETA fiable, et le partage du trajet rend cet apport visible. Les exigences ajoutées le 19/12/2026 ont leur propre priorité (partie 5, fin) ; le tableau ci-dessus reste celui validé par l'encadrant (Q7).
 
 ## 5. Cahier des charges : exigences fonctionnelles
 
@@ -279,7 +290,7 @@ Niveau : N = noyau, S = important mais simplifiable, E = extension. La dernière
 
 | ID | Exigence | Niveau | Origine |
 | --- | --- | --- | --- |
-| EF-14 | Le chauffeur crée un compte et dépose les pièces du véhicule et de l'agrément pour validation | S | RM-14 |
+| EF-14 | Le chauffeur ne s'inscrit pas dans l'app. Son compte est créé dans le back-office par un administrateur, après vérification des pièces (EF-50). Il se connecte avec son téléphone et le mot de passe temporaire reçu, qu'il doit changer à la première connexion (EF-51) | S | RM-14, RM-19, RM-20. Modifiée le 19/12/2026 : l'ancienne version (le chauffeur crée son compte et dépose ses pièces) et la route publique POST /auth/inscription/chauffeur sont abandonnées |
 | EF-15 | Le chauffeur démarre son service en choisissant sa ligne et son nombre de places libres | N | RM-13 |
 | EF-16 | Le chauffeur reçoit chaque demande avec une alerte sonore et deux gros boutons Accepter / Refuser | N | C01, C02 |
 | EF-17 | Le chauffeur accepte ou refuse une demande en un appui | N | RM-15 |
@@ -297,7 +308,7 @@ Niveau : N = noyau, S = important mais simplifiable, E = extension. La dernière
 
 | ID | Exigence | Niveau | Origine |
 | --- | --- | --- | --- |
-| EF-27 | L'administrateur valide ou refuse un chauffeur, un véhicule et un agrément, en distinguant le titulaire de l'agrément du chauffeur | S | RM-14 |
+| EF-27 | L'administrateur valide ou refuse un véhicule et un agrément, en distinguant le titulaire de l'agrément du chauffeur. Le compte chauffeur, lui, est validé dès sa création (RM-19) ; l'administrateur peut ensuite le suspendre | S | RM-14, RM-19 |
 | EF-28 | L'administrateur gère les villes et les lignes, avec import d'un fichier GeoJSON par ligne et par sens | S | M4 |
 | EF-29 | L'administrateur modifie les seuils : délai d'expiration, corridor, marche maximale, déviation, attente du client absent. Chaque changement garde qui l'a fait et quand. En 5D : délai d'expiration, corridor et attente du client absent, dans des bornes (HR-13) ; marche maximale et déviation (RM-16) arrivent en S11–S12. Aucun seuil de détour : l'encadrant a répondu que le taxi ne fait aucun détour pour un client (RM-09) ; la clé detour_max_s est retirée (migration 015) | S | RM-04, RM-07, RM-09, RM-16 |
 | EF-30 | L'administrateur consulte les statistiques : réservations par ligne et par créneau, taux d'expiration et de refus, prévision de demande | S | Sujet |
@@ -335,6 +346,54 @@ Niveau : N = noyau, S = important mais simplifiable, E = extension. La dernière
 | EF-47 | Le simulateur crée des demandes de clients avec des pics le matin et à la sortie des bureaux, et des passagers hors app | N | Sujet ; Q5 |
 | EF-48 | Le simulateur produit un historique de réservations utilisable par le module IA | S | Sujet |
 
+### Exigences ajoutées le 19/12/2026
+
+Ces exigences s'ajoutent après l'étape 6-0. Leur priorité dit quand elles sont traitées : P1 = partie 6-A (comptes et profils), P2 = étape 6, P3 = seulement s'il reste du temps avant S13. La répartition réelle sur S11–S12, et ce qui est reporté, est donnée dans le plan de l'étape 6.
+
+#### Priorité 1 (partie 6-A)
+
+| ID | Exigence | Priorité | Origine |
+| --- | --- | --- | --- |
+| EF-49 | Le client s'inscrit dans l'app : téléphone au format marocain (06 ou 07, avec ou sans +212), mot de passe saisi deux fois avec les règles affichées pendant la saisie, case de consentement à cocher (EF-60), puis connexion automatique. Précise EF-01 | P1 | EF-01 ; loi 09-08 |
+| EF-50 | L'administrateur crée un compte chauffeur dans le back-office, avec le formulaire de RM-19, et relie le chauffeur au véhicule existant s'il est déjà connu. POST /admin/chauffeurs (ADMIN seulement) remplace la route publique POST /auth/inscription/chauffeur, qui est retirée | P1 | RM-14, RM-19 |
+| EF-51 | Un utilisateur qui se connecte avec un mot de passe temporaire doit le changer avant toute autre action | P1 | RM-20 |
+| EF-52 | Le système envoie les SMS (mot de passe temporaire ; code de confirmation du téléphone, voir partie 4.4) par une interface d'envoi. En V1, l'adaptateur « journal » écrit le message dans les logs au lieu de l'envoyer | P1 | RM-20 |
+| EF-53 | Le numéro de CIN est affiché en entier à l'ADMIN, masqué au SUPPORT (ex. AB12****), et jamais renvoyé aux apps mobiles | P1 | RM-21 ; loi 09-08 |
+| EF-54 | Le back-office signale les permis de confiance et les agréments qui expirent dans les 30 jours ou ont déjà expiré | P1 | RM-22 |
+| EF-55 | Le client consulte son profil (téléphone, date d'inscription, nombre de courses), change son mot de passe, se déconnecte et supprime son compte | P1 | Loi 09-08 (droit de suppression) ; décision du 19/12/2026 |
+| EF-56 | Le chauffeur consulte son profil en lecture seule : nom, téléphone, note moyenne, nombre de courses, véhicule (numéro de taxi, immatriculation), dates de fin du permis de confiance et de l'agrément. Il peut changer son mot de passe et se déconnecter. Toute correction passe par le support. Le profil n'est accessible qu'à l'arrêt | P1 | RM-19 ; ENF-09 |
+| EF-57 | Le chauffeur consulte la liste de ses services passés : date, ligne, durée, nombre de courses faites via l'app, places | P1 | EF-44 ; décision du 19/12/2026 |
+| EF-58 | Le chauffeur ouvre le détail d'un service passé : ses réservations et leur état final | P1 | EF-44 ; décision du 19/12/2026 |
+| EF-59 | Un utilisateur qui a oublié son mot de passe contacte le support, qui génère un mot de passe temporaire dans le back-office ; il le change à la connexion suivante (EF-51) | P1 | RM-20 |
+| EF-60 | L'inscription demande un consentement explicite. Une page de confidentialité, lisible sans compte, dit quelles données sont gardées, combien de temps (HR-15) et quels sont les droits de l'utilisateur (accès, rectification, opposition, suppression), en citant la loi 09-08 et la CNDP | P1 | Loi 09-08 ; RM-21 |
+| EF-61 | Avant chaque demande d'autorisation du système (localisation, notifications), l'app affiche un écran qui explique à quoi elle sert. Si l'autorisation est refusée, l'app explique ce qui ne marchera pas et comment l'activer | P1 | ENF-12 ; décision du 19/12/2026 |
+| EF-62 | Chaque écran des deux apps et du back-office prévoit un état vide (aucune donnée) et un état d'erreur réseau, avec un bouton pour réessayer | P1 | ENF-06 ; décision du 19/12/2026 |
+
+#### Priorité 2 (étape 6)
+
+| ID | Exigence | Priorité | Origine |
+| --- | --- | --- | --- |
+| EF-63 | Le client enregistre des lieux favoris (Maison, Travail) et les choisit comme destination en un appui | P2 | Décision du 19/12/2026 |
+| EF-64 | Le client partage son trajet en direct par un lien, valable jusqu'à la fin de la course | P2 | U02, U14 ; résultat de 6-0 |
+| EF-65 | À l'arrivée du taxi, l'app client affiche son numéro et son immatriculation pour que le client l'identifie | P2 | Résultat de 6-0 |
+| EF-66 | Le client dispose d'un bouton d'urgence qui appelle le 19 ou le 15 | P2 | Décision du 19/12/2026 ; sécurité du client |
+| EF-67 | Le chauffeur voit le résumé de sa journée : courses, places, recettes estimées. Les recettes sont une estimation, à partir du tarif indicatif (HR-2, HR-16) | P2 | Décision du 19/12/2026 |
+| EF-68 | Le chauffeur met son service en pause ; son taxi est retiré de la recherche jusqu'à la reprise | P2 | Décision du 19/12/2026 |
+| EF-69 | Le chauffeur signale un client | P2 | Décision du 19/12/2026 ; symétrique de EF-12 |
+| EF-70 | Le back-office affiche une carte en direct des taxis en service, avec leurs places libres | P2 | Résultat de 6-0 |
+| EF-71 | L'administrateur déclare un tronçon fermé (travaux, incendie) ; la déclaration est prise en compte par la détection de la déviation imposée | P2 | RM-16 |
+| EF-72 | L'administrateur modifie les tarifs de jour et de nuit de chaque ligne | P2 | RM-12 |
+| EF-73 | L'administrateur crée les comptes du support dans le back-office | P2 | Décision du 19/12/2026 ; remplace le script creer:admin pour le rôle SUPPORT |
+| EF-74 | L'administrateur exporte les statistiques en CSV | P2 | EF-30 |
+
+#### Priorité 3 (seulement s'il reste du temps avant S13)
+
+| ID | Exigence | Priorité | Origine |
+| --- | --- | --- | --- |
+| EF-75 | Les apps existent en arabe, avec une mise en page de droite à gauche | P3 | ENF-15 ; U03, U05 |
+| EF-76 | Le back-office tient un journal d'audit des actions des administrateurs et du support | P3 | Décision du 19/12/2026 ; RM-21 |
+| EF-77 | La base de données est sauvegardée chaque jour | P3 | Décision du 19/12/2026 |
+
 ## 6. Cahier des charges : exigences non fonctionnelles, contraintes, hypothèses restantes
 
 ### 6.1 Exigences non fonctionnelles
@@ -357,7 +416,7 @@ Les valeurs cibles sont des objectifs de départ, à mesurer avec le simulateur 
 | ENF-12 | Vie privée | Position du client | Envoyée seulement pendant une recherche ou une réservation active ; pas de suivi en arrière-plan hors réservation | U10 (localisation permanente) |
 | ENF-13 | Déploiement | Lancement de l'ensemble | Une seule commande docker compose | Sujet |
 | ENF-14 | Qualité | Tests automatisés | Chaque règle de RM-01 à RM-09 a au moins un test | Partie 3 |
-| ENF-15 | Langue | Langue de l'interface | Français en V1 ; arabe en extension | U03, U05 parlent darija ; à confirmer |
+| ENF-15 | Langue | Langue de l'interface | Français en V1 ; arabe en priorité 3 (EF-75) | U03, U05 parlent darija ; à confirmer |
 
 ### 6.2 Contraintes
 
@@ -367,7 +426,7 @@ Les valeurs cibles sont des objectifs de départ, à mesurer avec le simulateur 
 - Pas de flotte réelle : toute démonstration passe par le simulateur.
 - Paiement en espèces à bord, hors de l'app.
 - Sécurité au volant : l'usage du téléphone en conduisant est encadré par le code de la route. La règle exacte et ses conséquences pour l'app chauffeur sont à vérifier (C04 craint un contrôle).
-- Données personnelles : le traitement des positions et des numéros de téléphone relève de la loi marocaine 09-08. Pour un PFA sans mise en production, il suffit d'appliquer la minimisation (ENF-12) et de le mentionner dans le rapport.
+- Données personnelles : le traitement des positions, des numéros de téléphone et, depuis RM-19, du numéro de CIN relève de la loi marocaine 09-08. Le projet applique la minimisation (ENF-12, RM-21), recueille un consentement à l'inscription et publie une page de confidentialité (EF-60). La déclaration à la CNDP n'est pas faite pour un PFA sans mise en production ; elle serait nécessaire avant toute mise en service.
 
 ### 6.3 Hypothèses restantes
 
@@ -386,6 +445,10 @@ Les valeurs cibles sont des objectifs de départ, à mesurer avec le simulateur 
 | HR-11 | En heure de pointe (HR-7), le taxi quitte la station avec 2 places gardées pour l'app au lieu de partir plein | Rejetée par l'encadrant : « Non, la priorité est toujours pour les clients de la station. Si le taxi est plein, le client qui n'est pas à la station doit attendre qu'un taxi soit libre sur le trajet pour le commander. » Le simulateur doit partir plein par défaut et son calibrage est à refaire (resultats-4d.md, plan 6-0) |
 | HR-12 | Emplacement des deux arrêts « Avenue Moulay Hassan » : 1 322 m sur Bab Chellah → Hay Riad (avant 1 600 m) et 8 787 m sur Hay Riad → Bab Chellah (avant 8 892 m). Le tracé passe deux fois près de chacun, et la règle du premier passage (partie 5B-bis) a choisi le premier | Sur place, noter de quel côté de l'avenue les taxis s'arrêtent, puis corriger l'abscisse si besoin |
 | HR-13 | Bornes des seuils modifiables dans le back-office (EF-29) : délai d'expiration de la demande entre 15 et 120 s, corridor entre 100 et 800 m, attente avant « client absent » entre 60 et 600 s. Le détour du taxi n'est pas paramétrable : l'encadrant a tranché, aucun détour (RM-09) | Demander aux chauffeurs combien de temps ils mettent à répondre et combien de temps ils attendent un client ; mesurer avec le simulateur l'effet du corridor sur le nombre de taxis proposés |
+| HR-14 | Effet de l'expiration d'un permis de confiance ou d'un agrément (RM-22) : simple alerte, ou refus du démarrage du service | À trancher avec l'encadrant ; la réglementation des grands taxis peut l'imposer |
+| HR-15 | Durées de conservation citées dans la page de confidentialité (D13 du plan 6-A) : compte gardé tant qu'il existe ; après suppression, données d'identité effacées tout de suite et réservations anonymisées gardées 24 mois ; positions des taxis jamais conservées (Redis seulement) ; CIN gardé tant que le compte chauffeur existe ; logs gardés 30 jours. Ce sont des hypothèses, sans appui du terrain ni d'un texte | À faire confirmer par l'encadrant avant la soutenance ; la page de confidentialité les présente comme provisoires jusque-là |
+| HR-16 | Les recettes estimées du résumé de la journée (EF-67) se calculent avec le tarif par place indicatif (HR-2) | Vérifier le tarif ; dire dans l'app que c'est une estimation |
+| HR-17 | Procédure du support pour vérifier l'identité de quelqu'un qui a oublié son mot de passe (EF-59) | Hors du système ; à décrire dans le rapport (par exemple rappel sur le numéro du compte) |
 
 ## 7. Points soumis à l'encadrant
 
