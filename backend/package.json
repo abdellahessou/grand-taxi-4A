@@ -24,6 +24,7 @@
     "charge:preparer": "tsx --env-file-if-exists=../.env scripts/preparer-charge.ts",
     "charge:k6": "docker run --rm -v ./charge:/scripts --add-host=host.docker.internal:host-gateway grafana/k6:2.4.0 run /scripts/reservation.js",
     "simulateur": "tsx --env-file-if-exists=../.env simulateur/index.ts",
+    "simulateur:paires": "tsx simulateur/paires.ts",
     "mesure:temps-reel": "tsx --env-file-if-exists=../.env simulateur/mesure-temps-reel.ts",
     "demo:notifications": "tsx --env-file-if-exists=../.env simulateur/demo-notifications.ts",
     "mesure:enf07": "tsx --env-file-if-exists=../.env simulateur/demo-notifications.ts --enf07",
