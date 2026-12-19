@@ -687,3 +687,67 @@ describe('suppression du compte client (EF-55, D7 a)', () => {
     expect(r.status).toBe(403);
   });
 });
+
+describe('créations simultanées sur le même agrément (EF-50, verrous consultatifs)', () => {
+  /** Deux dossiers différents (téléphone, CIN, permis) qui partagent le même agrément. */
+  function paire(memeImmatriculation: boolean) {
+    const a = dossier();
+    const b = dossier();
+    b.agrement = { ...a.agrement };
+    if (memeImmatriculation) b.vehicule = { ...a.vehicule };
+    return [a, b];
+  }
+
+  async function lancerEnMemeTemps(dossiers: ReturnType<typeof dossier>[]) {
+    const reponses = await Promise.all(
+      dossiers.map((d) => http().post('/admin/chauffeurs').set(bearer(admin)).send(d)),
+    );
+    for (const r of reponses) {
+      if (r.status === 201) utilisateursCrees.push(r.body.chauffeur.utilisateurId);
+    }
+    return reponses;
+  }
+
+  async function compter(numeroAgrement: string) {
+    const r = await pool.query<{ agrements: number; vehicules: number; liens: number }>(
+      `SELECT (SELECT count(*) FROM agrement WHERE numero = $1)::int AS agrements,
+              (SELECT count(*) FROM vehicule v JOIN agrement a ON a.id = v.agrement_id
+                WHERE a.numero = $1)::int AS vehicules,
+              (SELECT count(*) FROM chauffeur_vehicule cv
+                 JOIN vehicule v ON v.id = cv.vehicule_id
+                 JOIN agrement a ON a.id = v.agrement_id WHERE a.numero = $1)::int AS liens`,
+      [numeroAgrement.toUpperCase()],
+    );
+    return r.rows[0];
+  }
+
+  it('même immatriculation : un seul agrément, un seul véhicule, deux chauffeurs reliés', async () => {
+    for (let essai = 0; essai < 5; essai++) {
+      const [a, b] = paire(true);
+      const reponses = await lancerEnMemeTemps([a, b]);
+      expect(reponses.map((r) => r.status)).toEqual([201, 201]);
+      // Les deux réponses désignent le même véhicule ; une seule l'a créé.
+      expect(reponses[0].body.vehicule.id).toBe(reponses[1].body.vehicule.id);
+      expect(reponses.filter((r) => r.body.vehicule.existant).length).toBe(1);
+      expect(reponses.filter((r) => r.body.agrement.existant).length).toBe(1);
+      expect(await compter(a.agrement.numero)).toEqual({ agrements: 1, vehicules: 1, liens: 2 });
+    }
+  });
+
+  it('immatriculations différentes : une création, un 409, rien de créé pour le second', async () => {
+    for (let essai = 0; essai < 5; essai++) {
+      const [a, b] = paire(false);
+      const reponses = await lancerEnMemeTemps([a, b]);
+      expect(reponses.map((r) => r.status).sort()).toEqual([201, 409]);
+      const refus = reponses.find((r) => r.status === 409)!;
+      expect(refus.body.message).toMatch(/autre véhicule/);
+      expect(await compter(a.agrement.numero)).toEqual({ agrements: 1, vehicules: 1, liens: 1 });
+      // La transaction du refus est annulée : son téléphone n'a pas de compte.
+      const perdant = reponses[0].status === 409 ? a : b;
+      const u = await pool.query('SELECT 1 FROM utilisateur WHERE telephone = $1', [
+        international(perdant.telephone),
+      ]);
+      expect(u.rows).toHaveLength(0);
+    }
+  });
+});
