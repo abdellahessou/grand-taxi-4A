@@ -14,6 +14,7 @@ ioredis, @nestjs/jwt) : aucune dépendance ajoutée.
 | `npm run simulateur -- --historique`      | Historique de réservations écrit en base (EF-48)            |
 | `npm run simulateur -- --nettoyer`        | Supprime tout ce que le simulateur a créé                   |
 | `npm run mesure:temps-reel`               | Mesures ENF-03 et ENF-06 (D14d)                             |
+| `npm run simulateur:paires -- a.json s.json` | Comparaison par paires app / signe (6-0)                 |
 
 Options :
 
@@ -30,6 +31,7 @@ Options :
 | `--attente-station-s N` | modèle                    | Attente imposée à la station, en secondes simulées   |
 | `--jours N`             | 28                        | Historique : nombre de jours                         |
 | `--debut AAAA-MM-JJ`    | aujourd'hui moins N jours | Historique : premier jour                            |
+| `--date AAAA-MM-JJ`     | aujourd'hui               | Mode direct : jour simulé (semaine, fériés, pointes) |
 | `--graine N`            | 42                        | Graine du générateur pseudo-aléatoire                |
 | `--absent`              |                           | Démo : le client ne vient pas (NON_PRESENTE)         |
 | `--mode app\|signe`     | app                       | Clients qui réservent par l'app, ou qui font signe (6-0) |

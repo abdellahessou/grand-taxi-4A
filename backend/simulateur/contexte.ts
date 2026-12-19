@@ -58,6 +58,30 @@ export interface ResultatDemande {
   pleinsVus?: number;
   /** Mode app : arrivée réelle − ETA annoncée à la réservation (s simulées). */
   ecartEtaS?: number;
+  /** Mode app : décomposition de l'attente (6-0, confirmation à ×5). */
+  decomposition?: DecompositionApp;
+}
+
+/**
+ * 6-0 : où passe l'attente d'un client de l'app. Pour un client servi,
+ * rechercheS + tempsEchecsS + acceptationS + approcheS = attenteS (s simulées).
+ */
+export interface DecompositionApp {
+  /** Appels POST /recherches, dont ceux qui n'ont rendu aucun taxi à jour. */
+  recherches: number;
+  recherchesVides: number;
+  /** Réservations refusées dès la création (409 : places prises ou taxi passé ; 400). */
+  creationsRefusees: number;
+  /** Réservations créées puis terminées sans montée, avant la relance. */
+  echecs: { REFUSEE: number; EXPIREE: number; ANNULEE: number };
+  /** Temps passé dans ces réservations, de leur création à leur fin. */
+  tempsEchecsS: number;
+  /** Première recherche → création de la réservation finale, hors tempsEchecsS. */
+  rechercheS?: number;
+  /** Réservation finale : création → acceptation par le chauffeur. */
+  acceptationS?: number;
+  /** Réservation finale : acceptation → À bord (approche du taxi et prise en charge). */
+  approcheS?: number;
 }
 
 /**

@@ -27,6 +27,11 @@ export interface Options {
   /** Mode historique : nombre de jours et premier jour (AAAA-MM-JJ). */
   jours: number;
   debut: string | null;
+  /**
+   * Mode direct : jour simulé (AAAA-MM-JJ), qui fixe le jour de la semaine et les fériés du
+   * taux de demande. Par défaut aujourd'hui : un samedi n'a pas de pointe (modele.ts).
+   */
+  date: string | null;
   /** Probabilité qu'un chauffeur simulé accepte une demande. */
   acceptation: number;
   /** Probabilité qu'un client simulé soit absent au point de prise en charge. */
@@ -63,6 +68,7 @@ export const DEFAUTS: Options = {
   heure: '08:00',
   jours: 28,
   debut: null,
+  date: null,
   acceptation: 0.9,
   absence: 0.05,
   absent: false,
@@ -124,6 +130,10 @@ export function lireOptions(argv: string[]): Options {
       case '--debut':
         o.debut = suivant() ?? '';
         if (!/^\d{4}-\d{2}-\d{2}$/.test(o.debut)) throw new Error('--debut attend AAAA-MM-JJ');
+        break;
+      case '--date':
+        o.date = suivant() ?? '';
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(o.date)) throw new Error('--date attend AAAA-MM-JJ');
         break;
       case '--acceptation':
         o.acceptation = nombre('acceptation', suivant(), 0, 1);
