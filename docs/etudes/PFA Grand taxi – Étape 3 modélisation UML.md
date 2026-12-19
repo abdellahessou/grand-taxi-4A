@@ -37,16 +37,18 @@ Il y a deux diagrammes, un pour les apps mobiles et un pour le back-office, parc
 | « Proposer les lignes croisées » étend « Rechercher un taxi » | Il n'intervient que si une autre ligne partage un tronçon avec le trajet (RM-09), et il est simplifiable |
 | « Marquer le client absent » étend « Confirmer la prise en charge » | Condition d'extension : client absent après 2 min (RM-07) ; cas marqué « à valider » tant que l'encadrant n'a pas accepté l'état Non présenté |
 | L'authentification n'est pas un cas inclus partout | Une note le précise ; trente flèches « include » vers S'authentifier n'apporteraient rien |
+| Pas de cas « S'inscrire » côté chauffeur (mise à jour du 19/12/2026) | Le compte chauffeur est créé dans le back-office par un ADMIN (RM-19). « Créer un compte chauffeur » inclut « Relier ou créer le véhicule et l'agrément » et « Générer un mot de passe temporaire », qui inclut lui-même « Envoyer un SMS », exécuté par le Système |
+| « Réinitialiser le mot de passe » est un cas du Support | Le support le déclenche quand un utilisateur a oublié son mot de passe (EF-59) ; l'Administrateur en hérite par généralisation |
 
 ### Cas d'utilisation retenus
 
 | Acteur | Cas d'utilisation | Exigences |
 | --- | --- | --- |
-| Client | Rechercher un taxi sur son trajet ; Réserver 1 à 6 places ; Suivre le taxi ; Annuler ; Consulter l'historique ; Noter le chauffeur ; Signaler un chauffeur | EF-01 à EF-13 |
-| Chauffeur | Démarrer / terminer le service ; Répondre à une demande ; Corriger le compteur ; Confirmer la prise en charge ; Marquer le client absent ; Confirmer la dépose ; Changer de ligne ; Envoyer sa position | EF-14 à EF-26 |
-| Administrateur | Valider chauffeur, véhicule, agrément ; Gérer villes et lignes (import GeoJSON) ; Paramétrer les seuils ; Consulter statistiques et prévision | EF-27 à EF-30 |
-| Support | Traiter un signalement ; Suspendre un compte ; Masquer une évaluation ; Voir les annulations répétées | EF-31 à EF-34 |
-| Système | Faire expirer une demande ; Détecter l'approche et la dépose ; Prévoir la demande | EF-37, EF-42, EF-45 |
+| Client | Rechercher un taxi sur son trajet ; Réserver 1 à 6 places ; Suivre le taxi ; Annuler ; Consulter l'historique ; Noter le chauffeur ; Signaler un chauffeur ; S'inscrire ; Gérer son profil ; Supprimer son compte ; Lire la page de confidentialité | EF-01 à EF-13, EF-49, EF-55, EF-60 |
+| Chauffeur | Démarrer / terminer le service ; Répondre à une demande ; Corriger le compteur ; Confirmer la prise en charge ; Marquer le client absent ; Confirmer la dépose ; Changer de ligne ; Envoyer sa position ; Changer le mot de passe temporaire ; Consulter son profil ; Consulter l'historique des services et le détail d'un service | EF-14 à EF-26, EF-51, EF-56 à EF-58 |
+| Administrateur | Créer un compte chauffeur (avec véhicule, agrément et mot de passe temporaire) ; Valider véhicule et agrément ; Voir les échéances à 30 jours ; Gérer villes et lignes (import GeoJSON) ; Paramétrer les seuils ; Consulter statistiques et prévision | EF-27 à EF-30, EF-50, EF-54 |
+| Support | Traiter un signalement ; Suspendre un compte ; Masquer une évaluation ; Voir les annulations répétées ; Réinitialiser le mot de passe d'un utilisateur | EF-31 à EF-34, EF-59 |
+| Système | Faire expirer une demande ; Détecter l'approche et la dépose ; Prévoir la demande ; Envoyer un SMS | EF-37, EF-42, EF-45, EF-52 |
 
 L'envoi de la position est rattaché au chauffeur, même s'il est automatique : c'est son app qui l'émet, et c'est lui qui l'arrête en terminant son service.
 
