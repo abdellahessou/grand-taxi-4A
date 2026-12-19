@@ -7,7 +7,8 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { configurerApp } from '../../src/app.setup';
 import { JetonsService } from '../../src/auth/jetons.service';
-import { JournalNotificateur } from '../../src/notifications/notificateur';
+import { JournalNotificateur, Notificateur } from '../../src/notifications/notificateur';
+import { Sms, SmsJournal } from '../../src/sms/sms';
 import { REDIS } from '../../src/redis/redis.module';
 import { Compte, Fixtures, Points } from '../support/fixtures';
 
@@ -78,6 +79,16 @@ afterAll(async () => {
     await app?.close();
     await pool?.end();
   }
+});
+
+describe('adaptateurs des tests (6-A)', () => {
+  it('utilise le journal, jamais FCM ni un vrai SMS, même si le .env remplit FIREBASE_IDENTIFIANTS', () => {
+    // Forcé à vide par test/support/env-test.ts, avant le .env.
+    expect(process.env.FIREBASE_IDENTIFIANTS).toBe('');
+    expect(app.get(Notificateur)).toBeInstanceOf(JournalNotificateur);
+    expect(app.get(Notificateur)).toBe(journal);
+    expect(app.get(Sms)).toBeInstanceOf(SmsJournal);
+  });
 });
 
 describe('DELETE /appareils/:jeton (déconnexion)', () => {

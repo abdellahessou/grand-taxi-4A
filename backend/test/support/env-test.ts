@@ -17,3 +17,12 @@ process.env.REDIS_URL = verifierUrlRedisTest(process.env.TEST_REDIS_URL).toStrin
  * OsrmService.durees remplacé).
  */
 process.env.OSRM_URL = '';
+
+/*
+ * 6-A : les tests n'envoient jamais de vraie notification push, même si le .env du poste
+ * remplit FIREBASE_IDENTIFIANTS (clé de développement). Sans cette ligne, l'API prenait FCM au
+ * lieu du journal, et les suites qui lisent le journal (notifications-5e, temps-reel-4d)
+ * échouaient. Chaîne vide pour la même raison qu'OSRM_URL. Vérifié par « adaptateurs des
+ * tests » dans notifications-5e.int-spec.ts.
+ */
+process.env.FIREBASE_IDENTIFIANTS = '';
