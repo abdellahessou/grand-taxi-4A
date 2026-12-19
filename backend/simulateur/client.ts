@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Socket } from 'socket.io-client';
 import { attendreConnexion } from './api';
 import { Identite, LigneSimulee } from './comptes';
-import { Contexte, ResultatDemande, Signeur } from './contexte';
+import { Contexte, DecompositionApp, ResultatDemande, Signeur } from './contexte';
 import { pointA } from './geometrie';
 import { ABANDON_S, DemandePlanifiee, estPointe, RELANCE_S } from './modele';
 import { ETATS_TERMINAUX, ReservationApi } from './taxi';
@@ -37,6 +37,8 @@ export class ClientSimule {
   private enDemande = false;
   private finSuivi: ((fin: FinSuivi) => void) | null = null;
   private signeur: Signeur | null = null;
+  /** 6-0 : instant (s simulées) où la réservation suivie a quitté DEMANDEE (acceptation). */
+  private accepteeA: number | null = null;
 
   constructor(
     readonly numero: number,
@@ -62,6 +64,11 @@ export class ClientSimule {
       this.reservation = null;
       this.finSuivi?.(r.etat);
     } else {
+      // Premier état après DEMANDEE (ACCEPTEE, ou EN_APPROCHE si l'événement ACCEPTEE a été
+      // fusionné) : instant de l'acceptation pour la décomposition de l'attente.
+      if (r.etat !== 'DEMANDEE' && this.accepteeA === null) {
+        this.accepteeA = this.ctx.horloge.ecouleesS();
+      }
       this.reservation = { ...this.reservation, etat: r.etat };
       if (r.etat === 'A_BORD') this.finSuivi?.('A_BORD');
     }
@@ -112,6 +119,14 @@ export class ClientSimule {
     const position = pointA(ligne.trace, ligne.cumul, aPec);
     const destination = pointA(ligne.trace, ligne.cumul, aDep);
     const debut = horloge.ecouleesS();
+    const dec: DecompositionApp = {
+      recherches: 0,
+      recherchesVides: 0,
+      creationsRefusees: 0,
+      echecs: { REFUSEE: 0, EXPIREE: 0, ANNULEE: 0 },
+      tempsEchecsS: 0,
+    };
+    resultat.decomposition = dec;
     for (let essai = 0; !this.ctx.arrete; essai++) {
       if (essai > 0) {
         if (horloge.ecouleesS() - debut + RELANCE_S > ABANDON_S) {
@@ -128,10 +143,12 @@ export class ClientSimule {
         nbPlaces: d.nbPlaces,
       });
       if (rech.statut !== 200) throw new Error(`POST /recherches → ${rech.statut}`);
+      dec.recherches++;
       // ENF-05 : un taxi grisé (« non à jour ») n'est pas choisi ; même ligne d'abord.
       const ajour = rech.corps.candidats.filter((c) => !c.nonAJour);
       const choix = ajour.find((c) => c.ligneId === ligne.id) ?? ajour[0];
       if (!choix) {
+        dec.recherchesVides++;
         // Compteur historique (4D) : première recherche sans taxi.
         if (essai === 0) {
           stats.sansTaxi++;
@@ -151,10 +168,12 @@ export class ClientSimule {
       if (r.statut !== 201) {
         // 409 (places prises entre la recherche et la réservation, taxi passé) ou 400.
         stats.creationsRefusees++;
+        dec.creationsRefusees++;
         this.finSuivi = null;
         continue;
       }
       const reserveA = horloge.ecouleesS();
+      this.accepteeA = null;
       this.ctx.presences.set(r.corps.id, d.present);
       this.reservation = r.corps;
       const issue = await fin;
@@ -164,6 +183,10 @@ export class ClientSimule {
         resultat.issue = 'servi';
         resultat.attenteS = maintenant - debut;
         resultat.ecartEtaS = maintenant - reserveA - choix.etaS;
+        const accepteeA = this.accepteeA ?? maintenant;
+        dec.rechercheS = reserveA - debut - dec.tempsEchecsS;
+        dec.acceptationS = accepteeA - reserveA;
+        dec.approcheS = maintenant - accepteeA;
         return;
       }
       if (issue === 'NON_PRESENTE') {
@@ -171,6 +194,8 @@ export class ClientSimule {
         return;
       }
       // REFUSEE, EXPIREE, ANNULEE (abandon du chauffeur, fin de simulation) : on relance.
+      dec.tempsEchecsS += horloge.ecouleesS() - reserveA;
+      if (issue === 'REFUSEE' || issue === 'EXPIREE' || issue === 'ANNULEE') dec.echecs[issue]++;
     }
   }
 
