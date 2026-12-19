@@ -562,6 +562,12 @@ PostGIS) et `TEST_REDIS_URL` (base Redis 1). Avant les tests, Jest crée la base
 applique les migrations et importe les lignes. Il refuse de démarrer si le nom de la base ne finit
 pas par `_test` ou si la base Redis est la 0.
 
+**Pas de vrai push ni d'OSRM pendant les tests.** `test/support/env-test.ts` force `OSRM_URL` et
+`FIREBASE_IDENTIFIANTS` à vide pour `test:int` et `test:concurrence`, même si le `.env` du poste les
+remplit : l'API écrit alors les notifications et les SMS dans son journal, que les tests relisent.
+Le test « adaptateurs des tests » (`notifications-5e.int-spec.ts`) vérifie que le notificateur et
+l'adaptateur SMS sont bien ceux du journal.
+
 Les tests d'intégration vérifient que la base refuse une surréservation, un compteur négatif, un
 second service ouvert et une seconde réservation active. Ceux de l'API (`api-4b.int-spec.ts`,
 `reservations-4c.int-spec.ts`) passent par HTTP : authentification, rôles, service, cycle de vie

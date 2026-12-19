@@ -22,7 +22,7 @@ Le diagramme `09_modele_donnees.puml` a été mis à jour avec ces colonnes. Il 
 | Partie | Commande | Résultat |
 |---|---|---|
 | API, tests unitaires | `npm test` | 286 réussis |
-| API, tests d'intégration | `npm run test:int` (avec `FIREBASE_IDENTIFIANTS` vide, voir 5) | 13 suites, 182 réussis, dont 26 pour 6-A |
+| API, tests d'intégration | `npm run test:int` | 13 suites, 183 réussis, dont 26 pour 6-A et 1 sur les adaptateurs des tests |
 | API, concurrence sur les places | `npm run test:concurrence` | 1 réussi |
 | Back-office | `npm test` (vitest), `tsc`, eslint, build | 26 réussis, sans erreur |
 | Apps Flutter | `flutter analyze`, `flutter test` | aucune remarque, 87 réussis, dont 8 pour 6-A |
@@ -44,10 +44,10 @@ Les images de `01_cas_utilisation_apps`, `02_cas_utilisation_backoffice` et `09_
 
 ## 5. Limites connues
 
-- Après une suspension ou une suppression, un jeton d'accès déjà émis reste valable 15 min au plus. Les refresh tokens sont révoqués tout de suite. On garde la limite acceptée en 4B, qui évite de lire la base à chaque requête.
+- Suspension et suppression de compte ont la même limite : un jeton d'accès déjà émis reste valable 15 min au plus après l'action, car l'API vérifie la signature du jeton sans relire la base. Les refresh tokens sont révoqués tout de suite, donc la session ne peut pas être prolongée. C'est la limite déjà acceptée en 4B pour la suspension ; la suppression (D7) en hérite. Un compte supprimé ne peut plus se reconnecter : son téléphone et son mot de passe sont effacés.
 - Les SMS ne partent pas vraiment : l'adaptateur `journal` écrit le message dans le journal de l'API. Un fournisseur réel est une extension. Le code de confirmation du téléphone est reporté (D10).
 - La règle « profil et historique hors service » (D8) est appliquée par l'app chauffeur, pas par l'API.
 - Les durées de conservation affichées dans l'app sont l'hypothèse HR-15, à faire confirmer par l'encadrant avant la soutenance.
 - La création simultanée de deux chauffeurs avec le même CIN ou le même téléphone n'a pas de test de concurrence dédié. Elle est protégée par des verrous consultatifs PostgreSQL et par les index uniques.
-- Sur le poste de l'étudiant, `FIREBASE_IDENTIFIANTS` est rempli dans `.env`. Les suites d'intégration `notifications-5e` et `temps-reel-4d` échouent alors, avec ou sans les changements de 6-A. Elles passent avec la variable vide.
+- Les tests d'intégration ne passent jamais par FCM : `test/support/env-test.ts` vide `FIREBASE_IDENTIFIANTS`, même si le `.env` du poste la remplit, et un test le vérifie. Le chemin FCM réel n'est donc mesuré que par la démo de 5E (ENF-07).
 - Les écrans n'ont pas été vérifiés à la main sur l'émulateur dans cette partie : seuls les tests de widgets les couvrent.
