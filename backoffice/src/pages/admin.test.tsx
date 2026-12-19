@@ -15,7 +15,11 @@ const DOSSIER: ChauffeurDossier = {
   id: 'ch-1',
   utilisateurId: 'u-ch',
   telephone: '0622222222',
+  prenom: null,
+  nom: null,
+  cin: null,
   numeroPermis: 'P-1',
+  permisFin: null,
   statut: 'EN_ATTENTE',
   suspendu: false,
   vehicules: [
@@ -33,7 +37,7 @@ const DOSSIER: ChauffeurDossier = {
 describe('Chauffeurs (EF-27)', () => {
   it('valide séparément le chauffeur et le véhicule', async () => {
     const sim = new ApiSimulee()
-      .sur('GET /admin/chauffeurs?statut=EN_ATTENTE', [DOSSIER])
+      .sur('GET /admin/chauffeurs', [DOSSIER])
       .sur('PATCH /admin/chauffeurs/ch-1/statut', { id: 'ch-1', statut: 'VALIDE' })
       .sur('PATCH /admin/vehicules/v-1/statut', { id: 'v-1', statut: 'REFUSE' });
     rendreApp(clientConnecte(sim, ADMIN), '/chauffeurs');

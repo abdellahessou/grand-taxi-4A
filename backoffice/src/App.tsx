@@ -9,6 +9,7 @@ import { MENU, menuPour } from './mise-en-page/menu';
 import { PageAnnulations } from './pages/Annulations';
 import { PageChauffeurs } from './pages/Chauffeurs';
 import { PageComptes } from './pages/Comptes';
+import { PageEcheances } from './pages/Echeances';
 import { PageEvaluations } from './pages/Evaluations';
 import { PageLignes } from './pages/Lignes';
 import { PageParametres } from './pages/Parametres';
@@ -21,6 +22,7 @@ const PageStatistiques = lazy(() =>
 
 const PAGES: Record<string, React.ComponentType> = {
   '/chauffeurs': PageChauffeurs,
+  '/echeances': PageEcheances,
   '/lignes': PageLignes,
   '/parametres': PageParametres,
   '/statistiques': PageStatistiques,
