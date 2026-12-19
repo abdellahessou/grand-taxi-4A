@@ -1,84 +1,41 @@
-import { Type } from 'class-transformer';
-import {
-  IsDateString,
-  IsInt,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-  MinLength,
-  ValidateNested,
-} from 'class-validator';
+import { Equals, IsBoolean, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
+import { MDP_LONGUEUR_MAX, MDP_LONGUEUR_MIN } from '../mot-de-passe';
 
+/** Connexion : la longueur n'est pas revérifiée ici (un mauvais mot de passe donne 401). */
 export class IdentifiantsDto {
   @IsString()
   @MaxLength(25)
   telephone!: string;
 
   @IsString()
-  @MinLength(8)
-  @MaxLength(128)
+  @MinLength(1)
+  @MaxLength(MDP_LONGUEUR_MAX)
   motDePasse!: string;
 }
 
-export class AgrementDto {
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(40)
-  numero!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(120)
-  titulaireNom!: string;
-
-  @IsOptional()
+/**
+ * EF-49 (6-A). La confirmation du mot de passe reste dans l'app : elle protège d'une faute de
+ * frappe, le serveur n'a rien à vérifier de plus. Option B : prénom seul, obligatoire.
+ */
+export class InscriptionClientDto {
   @IsString()
   @MaxLength(25)
-  titulaireTelephone?: string;
+  telephone!: string;
 
-  @IsDateString()
-  dateFin!: string;
+  @IsString()
+  @MinLength(MDP_LONGUEUR_MIN)
+  @MaxLength(MDP_LONGUEUR_MAX)
+  motDePasse!: string;
 
   @IsString()
   @IsNotEmpty()
-  ville!: string;
-}
+  @MaxLength(50)
+  prenom!: string;
 
-export class VehiculeDto {
-  @IsString()
-  @Matches(/^[0-9A-Za-z\- |]{3,20}$/)
-  immatriculation!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(10)
-  numeroTaxi!: string;
-
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(6)
-  capacite?: number;
-}
-
-/** EF-14 avec D8a : seulement des numéros, pas de pièces jointes. */
-export class InscriptionChauffeurDto extends IdentifiantsDto {
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(30)
-  numeroPermis!: string;
-
-  @ValidateNested()
-  @Type(() => AgrementDto)
-  agrement!: AgrementDto;
-
-  @ValidateNested()
-  @Type(() => VehiculeDto)
-  vehicule!: VehiculeDto;
+  /** EF-60 : la case doit être cochée ; false ou absent donne 400. */
+  @IsBoolean()
+  @Equals(true, { message: 'Le consentement est obligatoire pour créer un compte' })
+  consentement!: boolean;
 }
 
 export class RefreshDto {

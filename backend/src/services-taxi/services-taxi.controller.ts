@@ -1,7 +1,22 @@
-import { Body, Controller, Get, HttpCode, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { Roles, UtilisateurCourant } from '../auth/decorateurs';
 import type { UtilisateurConnecte } from '../auth/types';
-import { ChangerLigneDto, CorrigerPlacesDto, DemarrerServiceDto } from './dto/service.dto';
+import {
+  ChangerLigneDto,
+  CorrigerPlacesDto,
+  DemarrerServiceDto,
+  PageServicesDto,
+} from './dto/service.dto';
 import { ServicesTaxiService } from './services-taxi.service';
 
 @Roles('CHAUFFEUR')
@@ -40,5 +55,20 @@ export class ServicesTaxiController {
   @HttpCode(200)
   terminer(@UtilisateurCourant() u: UtilisateurConnecte) {
     return this.services.terminer(u.id);
+  }
+
+  /** EF-57 (6-A) : historique paginé, 20 services par page par défaut, 50 au plus. */
+  @Get()
+  historique(@UtilisateurCourant() u: UtilisateurConnecte, @Query() q: PageServicesDto) {
+    return this.services.historique(u.id, q.page ?? 1, q.taille ?? 20);
+  }
+
+  /**
+   * EF-58 (6-A). Déclarée en dernier et avec ParseUUIDPipe : « courant » et « vehicules » ne
+   * sont jamais pris pour un identifiant.
+   */
+  @Get(':id')
+  detail(@UtilisateurCourant() u: UtilisateurConnecte, @Param('id', ParseUUIDPipe) id: string) {
+    return this.services.detailPasse(u.id, id);
   }
 }

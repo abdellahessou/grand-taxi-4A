@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Role } from '../auth/types';
+import { masquerCin } from '../commun/cin';
 import { DatabaseService } from '../database/database.module';
 import { ParametresService } from '../parametres/parametres.service';
 import { recalculerNoteMoyenne } from '../reservations/apres-course.service';
@@ -68,18 +70,26 @@ export class BackofficeService {
     private readonly parametres: ParametresService,
   ) {}
 
-  /** EF-32 : comptes, filtrés par une partie du téléphone et le rôle. 50 au plus. */
-  async utilisateurs(telephone?: string, role?: string) {
-    const r = await this.db.query(
-      `SELECT id, telephone, role, suspendu, cree_le AS "creeLe"
-         FROM utilisateur
-        WHERE ($1::text IS NULL OR telephone LIKE '%' || $1 || '%')
-          AND ($2::role IS NULL OR role = $2)
-        ORDER BY cree_le DESC
+  /**
+   * EF-32 : comptes, filtrés par une partie du téléphone et le rôle. 50 au plus. Les comptes
+   * supprimés (anonymisés, D7 a) n'apparaissent plus. 6-A : prénom, nom, et CIN des chauffeurs
+   * en entier pour l'ADMIN, masqué pour le SUPPORT (RM-21, EF-53). Le masquage se fait ici,
+   * côté serveur : le CIN complet n'est jamais envoyé au navigateur du support.
+   */
+  async utilisateurs(telephone: string | undefined, role: string | undefined, lecteur: Role) {
+    const r = await this.db.query<{ cin: string | null }>(
+      `SELECT u.id, u.telephone, u.role, u.prenom, u.nom, u.suspendu, u.cree_le AS "creeLe",
+              u.mot_de_passe_temporaire AS "motDePasseTemporaire", c.cin
+         FROM utilisateur u
+         LEFT JOIN chauffeur c ON c.utilisateur_id = u.id
+        WHERE ($1::text IS NULL OR u.telephone LIKE '%' || $1 || '%')
+          AND ($2::role IS NULL OR u.role = $2)
+          AND u.supprime_le IS NULL
+        ORDER BY u.cree_le DESC
         LIMIT 50`,
       [telephone || null, role ?? null],
     );
-    return r.rows;
+    return r.rows.map((u) => ({ ...u, cin: lecteur === 'ADMIN' ? u.cin : masquerCin(u.cin) }));
   }
 
   /** EF-31 : signalements, les plus récents d'abord, avec l'auteur et le chauffeur visé. */
