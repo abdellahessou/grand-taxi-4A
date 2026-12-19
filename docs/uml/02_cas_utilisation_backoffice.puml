@@ -1,5 +1,6 @@
 @startuml cas_utilisation_backoffice
 ' Cas d'utilisation : back-office et traitements du système
+' P1 = exigence ajoutée le 19/12/2026, partie 6-A (CDC, partie 5, fin)
 left to right direction
 skinparam packageStyle rectangle
 
@@ -10,11 +11,16 @@ actor "Système" as SYS <<système>>
 ADM --|> SUP
 
 rectangle "Back-office" {
-  usecase "Valider un chauffeur (S)" as UC30
+  usecase "Créer un compte chauffeur\n(pièces vérifiées, validé\nà la création) (P1)" as UC30
+  usecase "Relier ou créer le véhicule\net l'agrément (P1)" as UC37
+  usecase "Générer un mot de passe\ntemporaire (P1)" as UC38
+  usecase "Voir les permis et agréments\nqui expirent sous 30 jours (P1)" as UC39
+  usecase "Réinitialiser le mot de passe\nd'un utilisateur (P1)" as UC44
+  usecase "Envoyer un SMS\n(adaptateur journal) (P1)" as UC51
   usecase "Valider un véhicule\net un agrément (S)" as UC31
   usecase "Gérer les villes\net les lignes (S)" as UC32
   usecase "Importer un tracé\nGeoJSON (S)" as UC33
-  usecase "Paramétrer les seuils\n(expiration, corridor, détour) (S)" as UC34
+  usecase "Paramétrer les seuils\n(expiration, corridor, attente) (S)" as UC34
   usecase "Consulter les statistiques (S)" as UC35
   usecase "Consulter la prévision\nde demande (S)" as UC36
   usecase "Traiter un signalement (S)" as UC40
@@ -29,17 +35,25 @@ ADM --> UC31
 ADM --> UC32
 ADM --> UC34
 ADM --> UC35
+ADM --> UC39
 
 SUP --> UC40
 SUP --> UC41
 SUP --> UC42
 SUP --> UC43
+SUP --> UC44
 
 UC33 ..> UC32 : <<extend>>
 UC36 ..> UC35 : <<extend>>
 UC40 ..> UC41 : <<extend>>
+UC30 ..> UC37 : <<include>>
+UC30 ..> UC38 : <<include>>
+UC44 ..> UC38 : <<include>>
+UC38 ..> UC51 : <<include>>
 
 UC50 <-- SYS
+UC51 <-- SYS
 
 note "L'administrateur hérite des droits\ndu support (généralisation)." as N1
+note "CIN : en entier pour l'ADMIN,\nmasqué pour le SUPPORT (AB12****),\njamais dans les apps (RM-21)." as N2
 @enduml

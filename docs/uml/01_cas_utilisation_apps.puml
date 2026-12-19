@@ -1,6 +1,7 @@
 @startuml cas_utilisation_apps
 ' Cas d'utilisation : app client et app chauffeur
 ' N = noyau, S = simplifiable (voir CDC, partie 4.4)
+' P1 = exigence ajoutée le 19/12/2026, partie 6-A (CDC, partie 5, fin)
 left to right direction
 skinparam packageStyle rectangle
 
@@ -22,6 +23,10 @@ rectangle "Plateforme Grand Taxi" {
     usecase "Consulter l'historique (S)" as UC06
     usecase "Noter le chauffeur (S)" as UC07
     usecase "Signaler un chauffeur (S)" as UC08
+    usecase "S'inscrire\n(téléphone, consentement) (P1)" as UC09
+    usecase "Gérer son profil\n(mot de passe, déconnexion) (P1)" as UC23
+    usecase "Supprimer son compte (P1)" as UC24
+    usecase "Lire la page\nde confidentialité (P1)" as UC27
   }
   package "App chauffeur" {
     usecase "Démarrer / terminer\nle service (N)" as UC10
@@ -32,6 +37,10 @@ rectangle "Plateforme Grand Taxi" {
     usecase "Confirmer la dépose (N)" as UC15
     usecase "Changer de ligne (S)" as UC16
     usecase "Envoyer sa position (N)" as UC17
+    usecase "Changer le mot de passe\ntemporaire (P1)" as UC18
+    usecase "Consulter son profil\n(lecture seule) (P1)" as UC19
+    usecase "Consulter l'historique\ndes services (P1)" as UC25
+    usecase "Voir le détail\nd'un service (P1)" as UC26
   }
   usecase "Bloquer les places\ndans une transaction (N)" as UC20
   usecase "Faire expirer\nune demande (N)" as UC21
@@ -45,6 +54,9 @@ C --> UC05
 C --> UC06
 C --> UC07
 C --> UC08
+C --> UC09
+C --> UC23
+C --> UC27
 
 CH --> UC10
 CH --> UC11
@@ -53,13 +65,20 @@ CH --> UC13
 CH --> UC15
 CH --> UC16
 CH --> UC17
+CH --> UC18
+CH --> UC19
+CH --> UC25
 
 UC02 ..> UC01 : <<extend>>
 UC03 ..> UC20 : <<include>>
 UC14 ..> UC13 : <<extend>>\n[client absent après 2 min]
+UC24 ..> UC23 : <<extend>>
+UC27 ..> UC09 : <<extend>>\n[lien de la case\nde consentement]
+UC26 ..> UC25 : <<extend>>
 
 UC21 <-- SYS
 UC22 <-- SYS
 
-note "Tous les cas d'utilisation\nexigent une authentification\n(JWT par rôle)." as N1
+note "Tous les cas d'utilisation\nexigent une authentification\n(JWT par rôle), sauf S'inscrire\net la page de confidentialité." as N1
+note "Pas d'inscription dans l'app chauffeur :\nle compte est créé dans le back-office\npar un ADMIN (RM-19). Profil et historique\nseulement à l'arrêt (ENF-09)." as N2
 @enduml
