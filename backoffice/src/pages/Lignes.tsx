@@ -1,16 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useState, type ChangeEvent } from 'react';
-import type { LigneDetail, LigneResume, Ville } from '../api/types';
+import { useState, type ChangeEvent } from 'react';
+import { Link } from 'react-router';
+import type { LigneResume, Ville } from '../api/types';
 import { useApi } from '../auth/session';
-import { Etat, ErreurAction } from '../commun/Etat';
-
-// Leaflet n'est chargé qu'à l'ouverture de cet écran.
-const CarteLigne = lazy(() => import('./CarteLigne').then((m) => ({ default: m.CarteLigne })));
+import { Etat } from '../commun/Etat';
+import { DetailLigne } from './DetailLigne';
+import { ServicesOuverts } from './ServicesOuverts';
 
 /**
  * EF-28 : villes et lignes. Une ligne s'importe en GeoJSON (même format que le script
  * importer:lignes) ; la ville nommée dans le fichier doit déjà exister (sinon 400).
  * Désactiver une ligne la retire des recherches sans perdre son historique.
+ * 6-B : fiche de la ligne choisie (DetailLigne) et lien vers ses statistiques. Un réimport ou
+ * une désactivation avec des services ouverts est refusé (409) avec la liste des taxis.
  */
 export function PageLignes() {
   const api = useApi();
@@ -22,15 +24,11 @@ export function PageLignes() {
     queryKey: ['lignes'],
     queryFn: () => api.get<LigneResume[]>('/lignes'),
   });
-  const detail = useQuery({
-    queryKey: ['ligne', choisie],
-    queryFn: () => api.get<LigneDetail>(`/lignes/${choisie}`),
-    enabled: choisie !== null,
-  });
   const rafraichir = () => {
     void qc.invalidateQueries({ queryKey: ['lignes'] });
     void qc.invalidateQueries({ queryKey: ['villes'] });
     void qc.invalidateQueries({ queryKey: ['ligne'] });
+    void qc.invalidateQueries({ queryKey: ['tarifs'] });
   };
   const activer = useMutation({
     mutationFn: (v: { id: string; active: boolean }) =>
@@ -75,7 +73,7 @@ export function PageLignes() {
         <input type="file" accept=".geojson,.json,application/geo+json" onChange={choisirFichier} />
       </label>
       {message && <p role="status">{message}</p>}
-      <ErreurAction erreur={importer.error ?? activer.error} />
+      <ServicesOuverts erreur={importer.error ?? activer.error} />
       <Etat chargement={lignes.isPending} erreur={lignes.error}>
         <table>
           <thead>
@@ -104,7 +102,7 @@ export function PageLignes() {
                   {l.tarifDh} DH{l.tarifNuitDh !== null ? ` · nuit ${l.tarifNuitDh} DH` : ''}
                 </td>
                 <td>{l.active ? 'Active' : 'Inactive'}</td>
-                <td>
+                <td className="actions">
                   <button
                     type="button"
                     className="secondaire"
@@ -112,20 +110,16 @@ export function PageLignes() {
                   >
                     {l.active ? 'Désactiver' : 'Activer'}
                   </button>
+                  <Link to={`/statistiques?ligneId=${l.id}`} aria-label={`Statistiques de ${l.nom}`}>
+                    Statistiques
+                  </Link>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </Etat>
-      {detail.data && (
-        <Suspense fallback={<p className="discret">Chargement de la carte…</p>}>
-          <h2>
-            {detail.data.nom} · {detail.data.arrets.length} arrêts
-          </h2>
-          <CarteLigne ligne={detail.data} />
-        </Suspense>
-      )}
+      {choisie && <DetailLigne key={choisie} id={choisie} onSupprimee={() => setChoisie(null)} />}
     </section>
   );
 }

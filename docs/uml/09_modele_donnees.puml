@@ -130,6 +130,19 @@ class Ligne {
   {field} tarif_dh : numeric(5,2)
   {field} tarif_nuit_dh : numeric(5,2)
   active : boolean
+  modifie_par : UUID <<FK>> [0..1]
+  modifie_le : timestamptz [0..1]
+}
+
+class TarifLigneHistorique {
+  id : bigint <<PK>>
+  ligne_id : UUID <<FK>>
+  {field} ancien_jour_dh : numeric(5,2)
+  {field} ancien_nuit_dh : numeric(5,2) [0..1]
+  {field} nouveau_jour_dh : numeric(5,2)
+  {field} nouveau_nuit_dh : numeric(5,2) [0..1]
+  modifie_par : UUID <<FK>> [0..1]
+  modifie_le : timestamptz
 }
 
 class Arret {
@@ -176,6 +189,8 @@ class Reservation {
   demandee_le : timestamptz
   expire_le : timestamptz
   terminee_le : timestamptz
+  {field} tarif_place_dh : numeric(5,2)
+  tarif_nuit : boolean
   --
   {field} UNIQUE (client_id) WHERE etat IN (DEMANDEE, ACCEPTEE, EN_APPROCHE, A_BORD)
   {field} CHECK ((etat = 'ANNULEE') = (motif_annulation IS NOT NULL))
@@ -241,6 +256,7 @@ Vehicule "1" -- "*" ChauffeurVehicule
 Ville "1" -- "*" Agrement
 Ville "1" -- "*" Ligne
 Ligne "1" *-- "*" Arret
+Ligne "1" *-- "*" TarifLigneHistorique
 Chauffeur "1" -- "*" ServiceTaxi
 Vehicule "1" -- "*" ServiceTaxi
 Ligne "1" -- "*" ServiceTaxi

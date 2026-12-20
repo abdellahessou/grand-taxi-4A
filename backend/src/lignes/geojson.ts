@@ -12,6 +12,8 @@ export interface LigneImport {
   sens: 'ALLER' | 'RETOUR';
   ville: string;
   tarifDh: number;
+  /** 6-B : propriété facultative tarif_nuit_dh (écrite par l'export GET /admin/lignes/:id/geojson). */
+  tarifNuitDh?: number;
   coordonnees: [number, number][];
   arrets: { nom: string; ordre: number; lon: number; lat: number }[];
 }
@@ -53,6 +55,13 @@ export function analyserGeojson(donnees: unknown, fichier = 'GeoJSON'): LigneImp
   ) {
     throw new Error(`${fichier} : propriétés ligne, ville et tarif_dh obligatoires sur le tracé`);
   }
+  if (
+    p.tarif_nuit_dh !== undefined &&
+    p.tarif_nuit_dh !== null &&
+    typeof p.tarif_nuit_dh !== 'number'
+  ) {
+    throw new Error(`${fichier} : tarif_nuit_dh doit être un nombre`);
+  }
   const coords = traces[0].geometry.coordinates;
   if (!Array.isArray(coords) || coords.length < 2 || !coords.every(estPosition)) {
     throw new Error(`${fichier} : coordonnées du tracé invalides`);
@@ -81,6 +90,7 @@ export function analyserGeojson(donnees: unknown, fichier = 'GeoJSON'): LigneImp
     sens,
     ville: p.ville,
     tarifDh: p.tarif_dh,
+    ...(typeof p.tarif_nuit_dh === 'number' ? { tarifNuitDh: p.tarif_nuit_dh } : {}),
     coordonnees: coords.map((c) => [c[0], c[1]] as [number, number]),
     arrets,
   };
@@ -113,16 +123,24 @@ export async function obtenirVille(client: PoolClient, nom: string, bbox: Bbox):
   return r.rows[0].id;
 }
 
-/** Crée ou remplace une ligne (clé : ville + nom) et ses arrêts. Renvoie son id et si elle est nouvelle. */
+/**
+ * Crée ou remplace une ligne (clé : ville + nom, sans tenir compte de la casse) et ses arrêts.
+ * Renvoie son id et si elle est nouvelle.
+ * 6-B : seule une nouvelle ligne prend les tarifs du fichier (tarif_dh, tarif_nuit_dh
+ * facultatif). Pour une ligne existante, l'import remplace le sens, le tracé et les arrêts mais
+ * ne touche pas aux tarifs : ils se modifient dans le back-office (EF-72), avec leur historique.
+ * Un réimport ne peut donc pas écraser un tarif changé par l'administrateur.
+ */
 export async function enregistrerLigne(
   client: PoolClient,
   villeId: string,
   l: LigneImport,
+  auteur: string | null = null,
 ): Promise<{ id: string; cree: boolean }> {
   const geojson = JSON.stringify({ type: 'LineString', coordinates: l.coordonnees });
   // La longueur se calcule en geography pour obtenir des mètres réels (et non des degrés).
   const existante = await client.query<{ id: string }>(
-    'SELECT id FROM ligne WHERE ville_id = $1 AND nom = $2',
+    'SELECT id FROM ligne WHERE ville_id = $1 AND lower(nom) = lower($2) FOR UPDATE',
     [villeId, l.nom],
   );
   let ligneId: string;
@@ -132,18 +150,21 @@ export async function enregistrerLigne(
       `UPDATE ligne
           SET sens = $2, trace = ST_SetSRID(ST_GeomFromGeoJSON($3), 4326),
               longueur_m = round(ST_Length(ST_SetSRID(ST_GeomFromGeoJSON($3), 4326)::geography)),
-              tarif_dh = $4, tarif_nuit_dh = NULL
+              -- Le script d'import (auteur NULL) ne compte pas comme une modification du
+              -- back-office : modifie_par et modifie_le ne changent qu'avec un auteur.
+              modifie_par = COALESCE($4, modifie_par),
+              modifie_le = CASE WHEN $4::uuid IS NULL THEN modifie_le ELSE now() END
         WHERE id = $1`,
-      [ligneId, l.sens, geojson, l.tarifDh],
+      [ligneId, l.sens, geojson, auteur],
     );
     await client.query('DELETE FROM arret WHERE ligne_id = $1', [ligneId]);
   } else {
     const r = await client.query<{ id: string }>(
       `INSERT INTO ligne (ville_id, nom, sens, trace, longueur_m, tarif_dh, tarif_nuit_dh)
        VALUES ($1, $2, $3, ST_SetSRID(ST_GeomFromGeoJSON($4), 4326),
-               round(ST_Length(ST_SetSRID(ST_GeomFromGeoJSON($4), 4326)::geography)), $5, NULL)
+               round(ST_Length(ST_SetSRID(ST_GeomFromGeoJSON($4), 4326)::geography)), $5, $6)
        RETURNING id`,
-      [villeId, l.nom, l.sens, geojson, l.tarifDh],
+      [villeId, l.nom, l.sens, geojson, l.tarifDh, l.tarifNuitDh ?? null],
     );
     ligneId = r.rows[0].id;
   }

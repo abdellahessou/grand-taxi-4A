@@ -44,7 +44,44 @@ export interface LigneResume {
 
 export interface LigneDetail extends LigneResume {
   trace: { type: 'LineString'; coordinates: [number, number][] };
-  arrets: { id: string; nom: string; ordre: number; position: { type: 'Point'; coordinates: [number, number] } }[];
+  arrets: {
+    id: string;
+    nom: string;
+    ordre: number;
+    abscisseM?: number;
+    position: { type: 'Point'; coordinates: [number, number] };
+  }[];
+  /** 6-B : dernière modification depuis le back-office (téléphone de l'auteur). */
+  modification?: { par: string | null; le: string | null };
+}
+
+/** EF-72 (6-B) : un changement de tarif d'une ligne. */
+export interface ChangementTarif {
+  id: number;
+  ancienJourDh: number;
+  ancienNuitDh: number | null;
+  nouveauJourDh: number;
+  nouveauNuitDh: number | null;
+  modifiePar: string | null;
+  modifieLe: string;
+}
+
+/** 6-B : service ouvert renvoyé avec un 409 SERVICES_OUVERTS. */
+export interface ServiceOuvert {
+  serviceId: string;
+  numeroTaxi: string;
+  telephoneChauffeur: string | null;
+  debut: string;
+}
+
+/** 6-B : GET /moi pour l'ADMIN et le SUPPORT. */
+export interface Profil {
+  id: string;
+  role: 'CLIENT' | 'CHAUFFEUR' | 'ADMIN' | 'SUPPORT';
+  telephone: string;
+  prenom: string | null;
+  nom: string | null;
+  creeLe: string;
 }
 
 export interface Ville {
