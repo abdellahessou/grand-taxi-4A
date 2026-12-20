@@ -50,6 +50,13 @@ describe('analyserGeojson', () => {
     expect(l.coordonnees).toHaveLength(3);
   });
 
+  it('6-B : lit le tarif de nuit facultatif, refuse un tarif de nuit qui n’est pas un nombre', () => {
+    expect(analyserGeojson(collection([])).tarifNuitDh).toBeUndefined();
+    expect(analyserGeojson(collection([], { tarif_nuit_dh: 9 })).tarifNuitDh).toBe(9);
+    expect(analyserGeojson(collection([], { tarif_nuit_dh: null })).tarifNuitDh).toBeUndefined();
+    expect(() => analyserGeojson(collection([], { tarif_nuit_dh: '9' }))).toThrow(/tarif_nuit_dh/);
+  });
+
   it('refuse un sens inconnu', () => {
     expect(() => analyserGeojson(collection([], { sens: 'circulaire' }))).toThrow(/sens/);
   });

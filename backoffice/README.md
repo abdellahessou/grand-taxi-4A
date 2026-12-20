@@ -24,13 +24,14 @@ refresh token est révoqué aussitôt.
 | Écran | ADMIN | SUPPORT | Réf. |
 |---|---|---|---|
 | Chauffeurs : validation du chauffeur, du véhicule et de l'agrément | oui | | EF-27 |
-| Lignes et villes : carte OpenStreetMap, import GeoJSON, activation | oui | | EF-28 |
+| Lignes et villes : carte OpenStreetMap, import GeoJSON, activation ; fiche d'une ligne (6-B) : tarifs et historique, renommage de la ligne et des arrêts, suppression, export GeoJSON, lien vers les statistiques | oui | | EF-28, EF-72, EF-80 à EF-83 |
 | Paramètres : 3 seuils bornés, dernière modification (qui, quand) | oui | | EF-29 |
 | Statistiques : demandes par ligne et par heure, taux d'expiration et de refus | oui | | EF-30 |
 | Signalements : historique de la course, suspension, traité ou classé | oui | oui | EF-31 |
 | Comptes : recherche par téléphone, suspension | oui | oui | EF-32 |
 | Évaluations : masquer ou réafficher | oui | oui | EF-33 |
 | Annulations répétées (seuil en hypothèse) | oui | oui | EF-34 |
+| Mon profil (6-B) : téléphone, rôle, date de création, mot de passe, déconnexion | oui | oui | EF-78 |
 
 Le menu suit le rôle, mais la sécurité reste dans l'API : une route hors du rôle répond 403.
 Les heures affichées sont celles de Rabat, c'est-à-dire UTC depuis le 20/09/2026.

@@ -21,6 +21,8 @@ export const MENU: EntreeMenu[] = [
   { chemin: '/comptes', libelle: 'Comptes', roles: ['ADMIN', 'SUPPORT'] },
   { chemin: '/evaluations', libelle: 'Évaluations', roles: ['ADMIN', 'SUPPORT'] },
   { chemin: '/annulations', libelle: 'Annulations répétées', roles: ['ADMIN', 'SUPPORT'] },
+  // 6-B : en dernier, pour que la première entrée reste la page d'accueil du rôle.
+  { chemin: '/profil', libelle: 'Mon profil', roles: ['ADMIN', 'SUPPORT'] },
 ];
 
 export const menuPour = (role: Role) => MENU.filter((e) => e.roles.includes(role));
