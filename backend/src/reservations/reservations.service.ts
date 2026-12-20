@@ -49,6 +49,14 @@ export interface Reservation {
   demandeeLe: string;
   expireLe: string;
   termineeLe: string | null;
+  /**
+   * 6-B : prix figé à la création (trigger reservation_figer_tarif, migration 017). Tarif par
+   * place, tarif de nuit appliqué ou non (HR-18), et total = nbPlaces × tarifPlaceDh. Pour les
+   * réservations antérieures à 6-B, prix reconstitué avec le tarif de la ligne en 6-B (D2).
+   */
+  tarifPlaceDh: number;
+  tarifNuit: boolean;
+  montantDh: number;
   /** A3 (5B) : de quoi afficher les écrans attente, suivi, fin et historique après un redémarrage. */
   numeroTaxi: string;
   ligneNom: string;
@@ -90,6 +98,8 @@ const COLONNES = `r.id, r.service_id AS "serviceId", r.client_id AS "clientId",
   r.abscisse_pec_m AS "abscissePecM", r.abscisse_depose_m AS "abscisseDeposeM",
   r.trajet_croise AS "trajetCroise", r.demandee_le AS "demandeeLe", r.expire_le AS "expireLe",
   r.terminee_le AS "termineeLe",
+  r.tarif_place_dh::float AS "tarifPlaceDh", r.tarif_nuit AS "tarifNuit",
+  (r.nb_places * r.tarif_place_dh)::float AS "montantDh",
   (SELECT v.numero_taxi FROM service_taxi s JOIN vehicule v ON v.id = s.vehicule_id
     WHERE s.id = r.service_id) AS "numeroTaxi",
   (SELECT l.nom FROM service_taxi s JOIN ligne l ON l.id = s.ligne_id

@@ -13,6 +13,12 @@ export interface Utilisateur {
   id: string;
   telephone: string;
   role: Role;
+  /**
+   * P5 (6-B) : vrai tant que le mot de passe temporaire n'a pas été remplacé (EF-51). Seul
+   * l'écran de changement est alors montré : l'API refuse tout le reste (403
+   * MOT_DE_PASSE_A_CHANGER).
+   */
+  doitChangerMotDePasse?: boolean;
 }
 
 interface Jetons {
@@ -24,6 +30,10 @@ export class ErreurApi extends Error {
   constructor(
     message: string,
     readonly statut: number | null,
+    /** 6-B : code métier de l'API (SERVICES_OUVERTS, LIGNE_UTILISEE, MOT_DE_PASSE_A_CHANGER…). */
+    readonly code?: string,
+    /** 6-B : corps complet de la réponse d'erreur (liste des services ouverts, par exemple). */
+    readonly corps?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'ErreurApi';
@@ -48,16 +58,17 @@ interface SessionGardee {
   utilisateur: Utilisateur;
 }
 
-/** Message d'une réponse d'erreur NestJS ({ message: string | string[] }). */
-async function messageErreur(r: Response): Promise<string> {
+/** Erreur construite à partir d'une réponse NestJS ({ message: string | string[], code? }). */
+async function erreurDe(r: Response): Promise<ErreurApi> {
+  let corps: { message?: string | string[]; code?: string } | undefined;
   try {
-    const corps = (await r.json()) as { message?: string | string[] };
-    if (Array.isArray(corps.message)) return corps.message.join(' · ');
-    if (corps.message) return corps.message;
+    corps = (await r.json()) as typeof corps;
   } catch {
     // Corps vide ou non JSON.
   }
-  return `Erreur ${r.status}`;
+  const m = corps?.message;
+  const message = Array.isArray(m) ? m.join(' · ') : m || `Erreur ${r.status}`;
+  return new ErreurApi(message, r.status, corps?.code, corps as Record<string, unknown> | undefined);
 }
 
 export class ClientApi {
@@ -66,6 +77,13 @@ export class ClientApi {
   private enCours: Promise<boolean> | null = null;
   utilisateur: Utilisateur | null = null;
   private ecouteurs = new Set<() => void>();
+  private ecouteursMdp = new Set<() => void>();
+
+  /** P5 : prévient quand l'API exige le changement du mot de passe temporaire. */
+  ecouterMotDePasseAChanger(f: () => void): () => void {
+    this.ecouteursMdp.add(f);
+    return () => this.ecouteursMdp.delete(f);
+  }
 
   /** Prévient quand la session est perdue (refresh refusé) ; renvoie de quoi se désabonner. */
   ecouterSessionPerdue(f: () => void): () => void {
@@ -155,7 +173,14 @@ export class ClientApi {
         throw new ErreurApi('Session expirée : reconnectez-vous', 401);
       }
     }
-    if (!r.ok) throw new ErreurApi(await messageErreur(r), r.status);
+    if (!r.ok) {
+      const e = await erreurDe(r);
+      if (e.code === 'MOT_DE_PASSE_A_CHANGER' && this.utilisateur) {
+        this.garderUtilisateur({ ...this.utilisateur, doitChangerMotDePasse: true });
+        this.ecouteursMdp.forEach((f) => f());
+      }
+      throw e;
+    }
     const texte = await r.text();
     return (texte ? JSON.parse(texte) : null) as T;
   }
@@ -163,6 +188,29 @@ export class ClientApi {
   get = <T>(chemin: string) => this.requete<T>('GET', chemin);
   post = <T>(chemin: string, corps?: unknown) => this.requete<T>('POST', chemin, corps);
   patch = <T>(chemin: string, corps: unknown) => this.requete<T>('PATCH', chemin, corps);
+  put = <T>(chemin: string, corps: unknown) => this.requete<T>('PUT', chemin, corps);
+  supprimer = <T>(chemin: string) => this.requete<T>('DELETE', chemin);
+
+  /** Met à jour l'utilisateur gardé (sessionStorage) sans toucher aux jetons. */
+  private garderUtilisateur(u: Utilisateur) {
+    this.utilisateur = u;
+    if (this.refresh) {
+      this.stockage.ecrire(JSON.stringify({ refresh: this.refresh, utilisateur: u } satisfies SessionGardee));
+    }
+  }
+
+  /**
+   * 6-B : PATCH /moi/mot-de-passe. L'API révoque tous les refresh tokens du compte et renvoie
+   * une nouvelle paire de jetons : elle remplace l'ancienne, sinon le prochain rafraîchissement
+   * échouerait et la session serait perdue. Le drapeau du mot de passe temporaire tombe.
+   */
+  async changerMotDePasse(ancien: string, nouveau: string): Promise<Utilisateur> {
+    const r = await this.requete<{ jetons: Jetons }>('PATCH', '/moi/mot-de-passe', { ancien, nouveau });
+    const { doitChangerMotDePasse: _leve, ...u } = this.utilisateur!;
+    void _leve;
+    this.garder(r.jetons, u);
+    return u;
+  }
 
   /**
    * Connexion réservée à ADMIN et SUPPORT. Un autre rôle est refusé et son refresh révoqué
@@ -170,8 +218,12 @@ export class ClientApi {
    */
   async connecter(telephone: string, motDePasse: string): Promise<Utilisateur> {
     const r = await this.envoyer('POST', '/auth/connexion', { telephone, motDePasse });
-    if (!r.ok) throw new ErreurApi(await messageErreur(r), r.status);
-    const corps = (await r.json()) as { utilisateur: Utilisateur; jetons: Jetons };
+    if (!r.ok) throw await erreurDe(r);
+    const corps = (await r.json()) as {
+      utilisateur: Utilisateur;
+      jetons: Jetons;
+      doitChangerMotDePasse?: boolean;
+    };
     if (corps.utilisateur.role !== 'ADMIN' && corps.utilisateur.role !== 'SUPPORT') {
       await this.envoyer('POST', '/auth/deconnexion', { refreshToken: corps.jetons.refresh }).catch(() => undefined);
       throw new ErreurApi(
@@ -179,8 +231,11 @@ export class ClientApi {
         403,
       );
     }
-    this.garder(corps.jetons, corps.utilisateur);
-    return corps.utilisateur;
+    const u: Utilisateur = corps.doitChangerMotDePasse
+      ? { ...corps.utilisateur, doitChangerMotDePasse: true }
+      : corps.utilisateur;
+    this.garder(corps.jetons, u);
+    return u;
   }
 
   async deconnecter(): Promise<void> {

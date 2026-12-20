@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   Bar,
   BarChart,
@@ -33,7 +34,12 @@ export function PageStatistiques() {
   const api = useApi();
   const [du, setDu] = useState(jourUtc(-6));
   const [au, setAu] = useState(jourUtc());
-  const [ligneId, setLigneId] = useState('');
+  // 6-B : le filtre de ligne vit dans l'URL (?ligneId=…), pour le lien « Statistiques » de
+  // l'écran des lignes et pour une adresse partageable.
+  const [params, setParams] = useSearchParams();
+  const ligneId = params.get('ligneId') ?? '';
+  const setLigneId = (id: string) =>
+    setParams(id ? { ligneId: id } : {}, { replace: true });
   const lignes = useQuery({ queryKey: ['lignes'], queryFn: () => api.get<LigneResume[]>('/lignes') });
   const q = useQuery({
     queryKey: ['statistiques', du, au, ligneId],

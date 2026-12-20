@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, Suspense, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import type { ClientApi, Role } from './api/client';
+import { PageMotDePasseImpose } from './auth/MotDePasseImpose';
 import { PageConnexion } from './auth/PageConnexion';
 import { FournisseurSession, useSession } from './auth/session';
 import { Cadre } from './mise-en-page/Cadre';
@@ -13,6 +14,7 @@ import { PageEcheances } from './pages/Echeances';
 import { PageEvaluations } from './pages/Evaluations';
 import { PageLignes } from './pages/Lignes';
 import { PageParametres } from './pages/Parametres';
+import { PageProfil } from './pages/Profil';
 import { PageSignalements } from './pages/Signalements';
 
 // recharts pèse lourd : il n'est chargé qu'à l'ouverture des statistiques.
@@ -30,6 +32,7 @@ const PAGES: Record<string, React.ComponentType> = {
   '/comptes': PageComptes,
   '/evaluations': PageEvaluations,
   '/annulations': PageAnnulations,
+  '/profil': PageProfil,
 };
 
 /** Première page du rôle : la validation des chauffeurs pour l'admin, les signalements pour le support. */
@@ -38,6 +41,7 @@ const accueil = (role: Role) => menuPour(role)[0]?.chemin ?? '/';
 function Routage() {
   const { utilisateur } = useSession();
   if (!utilisateur) return <PageConnexion />;
+  if (utilisateur.doitChangerMotDePasse) return <PageMotDePasseImpose />;
   const permises = new Set(menuPour(utilisateur.role).map((e) => e.chemin));
   return (
     <Routes>

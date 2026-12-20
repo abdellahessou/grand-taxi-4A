@@ -386,6 +386,19 @@ Ces exigences s'ajoutent après l'étape 6-0. Leur priorité dit quand elles son
 | EF-73 | L'administrateur crée les comptes du support dans le back-office | P2 | Décision du 19/12/2026 ; remplace le script creer:admin pour le rôle SUPPORT |
 | EF-74 | L'administrateur exporte les statistiques en CSV | P2 | EF-30 |
 
+#### Partie 6-B (ajoutées le 20/12/2026, back-office des lignes)
+
+| ID | Exigence | Priorité | Origine |
+| --- | --- | --- | --- |
+| EF-78 | L'ADMIN et le SUPPORT consultent leur profil (téléphone, rôle, date de création), changent leur mot de passe et se déconnectent ; un compte avec un mot de passe temporaire ne voit que l'écran de changement | P2 | EF-51, EF-55 ; plan 6-B |
+| EF-79 | Chaque réservation garde le tarif par place en vigueur à sa création (jour ou nuit, HR-18) ; l'historique montre le prix payé à l'époque, même après un changement de tarif | P2 | EF-72 ; décision D2 du plan 6-B |
+| EF-80 | L'administrateur renomme une ligne et un arrêt | P2 | EF-28 ; plan 6-B |
+| EF-81 | La désactivation d'une ligne, et le réimport de son GeoJSON, sont refusés tant qu'un service est ouvert dessus ; la réponse liste les taxis concernés | P2 | EF-28 ; plan 6-B (P1) |
+| EF-82 | L'administrateur supprime une ligne qui n'a jamais servi ; une ligne déjà utilisée peut seulement être désactivée | P2 | EF-28 ; plan 6-B |
+| EF-83 | L'administrateur télécharge une ligne au format GeoJSON de l'import | P2 | EF-28 ; plan 6-B (P2) |
+
+Reportés après RM-09 et RM-16 (décision du 20/12/2026) : remplacement du tracé d'une ligne avec aperçu, et ajout d'une ville.
+
 #### Priorité 3 (seulement s'il reste du temps avant S13)
 
 | ID | Exigence | Priorité | Origine |
@@ -449,6 +462,8 @@ Les valeurs cibles sont des objectifs de départ, à mesurer avec le simulateur 
 | HR-15 | Durées de conservation citées dans la page de confidentialité (D13 du plan 6-A) : compte gardé tant qu'il existe ; après suppression, données d'identité effacées tout de suite et réservations anonymisées gardées 24 mois ; positions des taxis jamais conservées (Redis seulement) ; CIN gardé tant que le compte chauffeur existe ; logs gardés 30 jours. Ce sont des hypothèses, sans appui du terrain ni d'un texte | À faire confirmer par l'encadrant avant la soutenance ; la page de confidentialité les présente comme provisoires jusque-là |
 | HR-16 | Les recettes estimées du résumé de la journée (EF-67) se calculent avec le tarif par place indicatif (HR-2) | Vérifier le tarif ; dire dans l'app que c'est une estimation |
 | HR-17 | Procédure du support pour vérifier l'identité de quelqu'un qui a oublié son mot de passe (EF-59) | Hors du système ; à décrire dans le rapport (par exemple rappel sur le numéro du compte) |
+| HR-18 | Le tarif de nuit s'applique de 20 h à 6 h, heure de Rabat (= UTC, décision de 4D). Paramètres `nuit_debut_h` et `nuit_fin_h` (partie 6-B, D1) | Demander aux chauffeurs ou aux autorités à quelle heure commence la majoration ; changer les deux paramètres si besoin |
+| HR-19 | Sur un trajet croisé (RM-09), le client paie le tarif de la ligne du taxi dans lequel il monte (cohérent avec H3 : un tarif par place quel que soit le point de descente) | À faire confirmer par l'encadrant avec RM-09 |
 
 ## 7. Points soumis à l'encadrant
 
