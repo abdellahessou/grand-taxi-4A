@@ -1129,6 +1129,354 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Mon taxi'**
   String get chPointTaxi;
+
+  /// No description provided for @lienInscription.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pas encore de compte ? S\'inscrire'**
+  String get lienInscription;
+
+  /// No description provided for @connexionChauffeurAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre compte est créé par l\'administration. Connectez-vous avec le mot de passe temporaire reçu par SMS.'**
+  String get connexionChauffeurAide;
+
+  /// No description provided for @inscriptionTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Créer un compte'**
+  String get inscriptionTitre;
+
+  /// No description provided for @champPrenom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prénom'**
+  String get champPrenom;
+
+  /// No description provided for @prenomAide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le chauffeur l\'utilisera pour vous appeler à la prise en charge.'**
+  String get prenomAide;
+
+  /// No description provided for @prenomRequis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Saisissez votre prénom'**
+  String get prenomRequis;
+
+  /// No description provided for @consentementCase.
+  ///
+  /// In fr, this message translates to:
+  /// **'J\'ai lu la page de confidentialité et j\'accepte le traitement de mes données.'**
+  String get consentementCase;
+
+  /// No description provided for @consentementRequis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cochez cette case pour créer votre compte.'**
+  String get consentementRequis;
+
+  /// No description provided for @confidentialiteLien.
+  ///
+  /// In fr, this message translates to:
+  /// **'Lire la page de confidentialité'**
+  String get confidentialiteLien;
+
+  /// No description provided for @inscriptionBouton.
+  ///
+  /// In fr, this message translates to:
+  /// **'Créer mon compte'**
+  String get inscriptionBouton;
+
+  /// No description provided for @mdpTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Changer le mot de passe'**
+  String get mdpTitre;
+
+  /// No description provided for @mdpObligatoireExplication.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous êtes connecté avec un mot de passe temporaire. Choisissez votre mot de passe pour continuer.'**
+  String get mdpObligatoireExplication;
+
+  /// No description provided for @mdpTemporaireChamp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mot de passe temporaire'**
+  String get mdpTemporaireChamp;
+
+  /// No description provided for @mdpActuelChamp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mot de passe actuel'**
+  String get mdpActuelChamp;
+
+  /// No description provided for @mdpNouveauChamp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nouveau mot de passe'**
+  String get mdpNouveauChamp;
+
+  /// No description provided for @mdpConfirmationChamp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Confirmez le mot de passe'**
+  String get mdpConfirmationChamp;
+
+  /// No description provided for @mdpRegles.
+  ///
+  /// In fr, this message translates to:
+  /// **'Au moins {n} caractères, différent de votre numéro de téléphone.'**
+  String mdpRegles(int n);
+
+  /// No description provided for @mdpTropCourt.
+  ///
+  /// In fr, this message translates to:
+  /// **'Au moins {n} caractères.'**
+  String mdpTropCourt(int n);
+
+  /// No description provided for @mdpTropLong.
+  ///
+  /// In fr, this message translates to:
+  /// **'Au plus {n} caractères.'**
+  String mdpTropLong(int n);
+
+  /// No description provided for @mdpEgalTelephone.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le mot de passe ne doit pas être votre numéro de téléphone.'**
+  String get mdpEgalTelephone;
+
+  /// No description provided for @mdpIdentique.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisissez un mot de passe différent de l\'actuel.'**
+  String get mdpIdentique;
+
+  /// No description provided for @mdpDifferents.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les deux mots de passe ne sont pas identiques.'**
+  String get mdpDifferents;
+
+  /// No description provided for @mdpBouton.
+  ///
+  /// In fr, this message translates to:
+  /// **'Enregistrer le mot de passe'**
+  String get mdpBouton;
+
+  /// No description provided for @mdpChange.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mot de passe changé. Vos autres appareils devront se reconnecter.'**
+  String get mdpChange;
+
+  /// No description provided for @profilTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mon profil'**
+  String get profilTitre;
+
+  /// No description provided for @profilNote.
+  ///
+  /// In fr, this message translates to:
+  /// **'Note moyenne'**
+  String get profilNote;
+
+  /// No description provided for @profilSansNote.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pas encore de note'**
+  String get profilSansNote;
+
+  /// No description provided for @profilCourses.
+  ///
+  /// In fr, this message translates to:
+  /// **'Courses terminées'**
+  String get profilCourses;
+
+  /// No description provided for @profilTaxi.
+  ///
+  /// In fr, this message translates to:
+  /// **'Taxi'**
+  String get profilTaxi;
+
+  /// No description provided for @profilImmatriculation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Immatriculation'**
+  String get profilImmatriculation;
+
+  /// No description provided for @profilFinAgrement.
+  ///
+  /// In fr, this message translates to:
+  /// **'Fin de l\'agrément'**
+  String get profilFinAgrement;
+
+  /// No description provided for @profilFinPermis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Fin du permis de confiance'**
+  String get profilFinPermis;
+
+  /// No description provided for @profilCorrectionSupport.
+  ///
+  /// In fr, this message translates to:
+  /// **'Une information est fausse ? Contactez le support pour la corriger.'**
+  String get profilCorrectionSupport;
+
+  /// No description provided for @profilMembreDepuis.
+  ///
+  /// In fr, this message translates to:
+  /// **'Membre depuis'**
+  String get profilMembreDepuis;
+
+  /// No description provided for @chHistoriqueTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mes services'**
+  String get chHistoriqueTitre;
+
+  /// No description provided for @chHistoriqueVide.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun service terminé pour l\'instant.'**
+  String get chHistoriqueVide;
+
+  /// No description provided for @chHistoriquePlus.
+  ///
+  /// In fr, this message translates to:
+  /// **'Services plus anciens'**
+  String get chHistoriquePlus;
+
+  /// No description provided for @chHistoriqueCourses.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =0{aucune course} =1{1 course} other{{n} courses}}'**
+  String chHistoriqueCourses(int n);
+
+  /// No description provided for @chDetailServiceTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Détail du service'**
+  String get chDetailServiceTitre;
+
+  /// No description provided for @chDetailAucuneReservation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune réservation par l\'app pendant ce service.'**
+  String get chDetailAucuneReservation;
+
+  /// No description provided for @chTrajetCroise.
+  ///
+  /// In fr, this message translates to:
+  /// **'Trajet croisé'**
+  String get chTrajetCroise;
+
+  /// No description provided for @confidentialiteTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Confidentialité'**
+  String get confidentialiteTitre;
+
+  /// No description provided for @confDonneesTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Données gardées'**
+  String get confDonneesTitre;
+
+  /// No description provided for @confDonneesTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre prénom, votre numéro de téléphone, votre mot de passe (sous forme chiffrée, jamais lisible), vos réservations et les évaluations que vous donnez. Pour les chauffeurs, en plus : nom, numéro de CIN, permis de confiance, véhicule et agrément.'**
+  String get confDonneesTexte;
+
+  /// No description provided for @confUsageTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'À quoi elles servent'**
+  String get confUsageTitre;
+
+  /// No description provided for @confUsageTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'À vous identifier, à mettre en relation clients et chauffeurs, à suivre les courses et à produire des statistiques anonymes par ligne. Votre position n\'est utilisée que pendant une réservation et n\'est pas conservée.'**
+  String get confUsageTexte;
+
+  /// No description provided for @confChauffeurTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce que voit le chauffeur'**
+  String get confChauffeurTitre;
+
+  /// No description provided for @confChauffeurTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre prénom, de l\'acceptation de la réservation jusqu\'à la dépose, et jamais votre numéro. Le CIN d\'un chauffeur n\'est visible que de l\'administration ; le support n\'en voit qu\'une partie.'**
+  String get confChauffeurTexte;
+
+  /// No description provided for @confConservationTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Durées de conservation (provisoires)'**
+  String get confConservationTitre;
+
+  /// No description provided for @confConservationTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Compte : tant qu\'il existe. Après suppression : identité effacée tout de suite, réservations anonymisées gardées 24 mois. Positions des taxis : jamais conservées. CIN : tant que le compte chauffeur existe. Journaux techniques : 30 jours. Ces durées sont provisoires et seront confirmées avant la mise en service.'**
+  String get confConservationTexte;
+
+  /// No description provided for @confDroitsTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vos droits (loi 09-08)'**
+  String get confDroitsTitre;
+
+  /// No description provided for @confDroitsTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous avez un droit d\'accès, de rectification et d\'opposition, et vous pouvez supprimer votre compte depuis votre profil. Pour toute demande, contactez le support. Vous pouvez aussi saisir la CNDP (Commission nationale de contrôle de la protection des données à caractère personnel).'**
+  String get confDroitsTexte;
+
+  /// No description provided for @confVersion.
+  ///
+  /// In fr, this message translates to:
+  /// **'Version du 19/12/2026'**
+  String get confVersion;
+
+  /// No description provided for @suppressionTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer mon compte'**
+  String get suppressionTitre;
+
+  /// No description provided for @suppressionExplication.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre prénom, votre numéro et votre mot de passe seront effacés. Vos anciennes réservations restent, sans votre identité, pour les statistiques. Une réservation en cours doit d\'abord être terminée ou annulée. Saisissez votre mot de passe pour confirmer.'**
+  String get suppressionExplication;
+
+  /// No description provided for @suppressionBouton.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer'**
+  String get suppressionBouton;
+
+  /// No description provided for @annuler.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annuler'**
+  String get annuler;
+
+  /// No description provided for @chClientPrenom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Client : {prenom}'**
+  String chClientPrenom(String prenom);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

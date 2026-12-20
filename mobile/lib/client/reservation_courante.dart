@@ -61,7 +61,7 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
   @override
   EtatReservationCourante build() {
     final client = ref.watch(saveurProvider) == Saveur.client;
-    final connecte = ref.watch(sessionProvider.select((s) => s is SessionConnectee));
+    final connecte = ref.watch(sessionProvider.select((s) => s.active));
     if (!client || !connecte) return const EtatReservationCourante(chargee: true);
 
     final tempsReel = ref.watch(tempsReelProvider);

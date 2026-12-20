@@ -23,8 +23,8 @@ export class BackofficeController {
 
   @Roles('ADMIN', 'SUPPORT')
   @Get('utilisateurs')
-  utilisateurs(@Query() f: FiltreUtilisateursDto) {
-    return this.bo.utilisateurs(f.telephone, f.role);
+  utilisateurs(@Query() f: FiltreUtilisateursDto, @UtilisateurCourant() u: UtilisateurConnecte) {
+    return this.bo.utilisateurs(f.telephone, f.role, u.role);
   }
 
   @Roles('ADMIN', 'SUPPORT')

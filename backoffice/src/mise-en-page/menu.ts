@@ -13,6 +13,7 @@ export interface EntreeMenu {
 
 export const MENU: EntreeMenu[] = [
   { chemin: '/chauffeurs', libelle: 'Chauffeurs', roles: ['ADMIN'] },
+  { chemin: '/echeances', libelle: 'Échéances', roles: ['ADMIN'] },
   { chemin: '/lignes', libelle: 'Lignes et villes', roles: ['ADMIN'] },
   { chemin: '/parametres', libelle: 'Paramètres', roles: ['ADMIN'] },
   { chemin: '/statistiques', libelle: 'Statistiques', roles: ['ADMIN'] },

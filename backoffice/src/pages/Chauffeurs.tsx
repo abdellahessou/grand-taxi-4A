@@ -4,17 +4,21 @@ import type { ChauffeurDossier, StatutValidation } from '../api/types';
 import { useApi } from '../auth/session';
 import { Etat, ErreurAction } from '../commun/Etat';
 import { LIBELLES_STATUT } from '../commun/format';
+import { NouveauChauffeur } from './NouveauChauffeur';
 
 type Objet = 'chauffeurs' | 'vehicules' | 'agrements';
 
 /**
  * EF-27 / RM-14 : le chauffeur, chacun de ses véhicules et chaque agrément sont validés
  * séparément. Un chauffeur ne peut ouvrir un service qu'avec les trois au statut Validé.
+ * 6-A (RM-19) : les comptes sont créés ici par l'ADMIN, déjà validés ; le filtre montre donc
+ * tous les dossiers par défaut. Le CIN est affiché en entier : la page est réservée à l'ADMIN.
  */
 export function PageChauffeurs() {
   const api = useApi();
   const qc = useQueryClient();
-  const [filtre, setFiltre] = useState<StatutValidation | ''>('EN_ATTENTE');
+  const [filtre, setFiltre] = useState<StatutValidation | ''>('');
+  const [creation, setCreation] = useState(false);
   const q = useQuery({
     queryKey: ['chauffeurs', filtre],
     queryFn: () =>
@@ -54,13 +58,22 @@ export function PageChauffeurs() {
   return (
     <section>
       <h1>Chauffeurs</h1>
+      {creation ? (
+        <NouveauChauffeur onFermer={() => setCreation(false)} />
+      ) : (
+        <p>
+          <button type="button" onClick={() => setCreation(true)}>
+            Nouveau chauffeur
+          </button>
+        </p>
+      )}
       <label className="filtre">
         Statut du chauffeur
         <select value={filtre} onChange={(e) => setFiltre(e.target.value as StatutValidation | '')}>
+          <option value="">Tous</option>
           <option value="EN_ATTENTE">En attente</option>
           <option value="VALIDE">Validés</option>
           <option value="REFUSE">Refusés</option>
-          <option value="">Tous</option>
         </select>
       </label>
       <ErreurAction erreur={statut.error} />
@@ -69,8 +82,13 @@ export function PageChauffeurs() {
         {q.data?.map((c) => (
           <article key={c.id} className="carte">
             <header>
-              <h2>{c.telephone}</h2>
-              <span className="discret">Permis {c.numeroPermis}</span>
+              <h2>{[c.prenom, c.nom].filter(Boolean).join(' ') || c.telephone}</h2>
+              <span className="discret">{c.telephone}</span>
+              {c.cin && <span className="discret">CIN {c.cin}</span>}
+              <span className="discret">
+                Permis de confiance {c.numeroPermis}
+                {c.permisFin && ` · fin ${c.permisFin}`}
+              </span>
               {c.suspendu && <span className="pastille REFUSE">Suspendu</span>}
               {boutons('chauffeurs', c.id, c.statut, `le chauffeur ${c.telephone}`)}
             </header>

@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import type { Compte } from '../api/types';
+import type { Compte, MotDePasseTemporaire as Mdp } from '../api/types';
 import { useApi, useSession } from '../auth/session';
 import { Etat, ErreurAction } from '../commun/Etat';
 import { dateHeure } from '../commun/format';
+import { MotDePasseTemporaire } from '../commun/MotDePasseTemporaire';
 
 const ROLES: Record<Compte['role'], string> = {
   CLIENT: 'Client',
@@ -15,6 +16,8 @@ const ROLES: Record<Compte['role'], string> = {
 /**
  * EF-32 : recherche par téléphone, suspension et réactivation. Suspendre révoque les refresh
  * tokens ; un compte ADMIN ne se suspend pas, ni son propre compte (refus de l'API).
+ * 6-A : prénom, nom et CIN (masqué par l'API pour le SUPPORT, RM-21) ; mot de passe oublié
+ * d'un client ou d'un chauffeur : le support génère un mot de passe temporaire (EF-59).
  */
 export function PageComptes() {
   const api = useApi();
@@ -32,6 +35,15 @@ export function PageComptes() {
       api.patch(`/admin/utilisateurs/${v.id}/suspension`, { suspendu: v.suspendu }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['comptes'] }),
   });
+  const [genere, setGenere] = useState<(Mdp & { pour: string }) | null>(null);
+  const reinitialiser = useMutation({
+    mutationFn: (c: Compte) =>
+      api.post<Mdp>(`/admin/utilisateurs/${c.id}/mot-de-passe-temporaire`),
+    onSuccess: (r, c) => {
+      setGenere({ ...r, pour: c.telephone ?? '' });
+      void qc.invalidateQueries({ queryKey: ['comptes'] });
+    },
+  });
 
   function chercher(e: FormEvent) {
     e.preventDefault();
@@ -48,13 +60,23 @@ export function PageComptes() {
         </label>
         <button type="submit">Chercher</button>
       </form>
-      <ErreurAction erreur={suspendre.error} />
+      <ErreurAction erreur={suspendre.error ?? reinitialiser.error} />
+      {genere && (
+        <MotDePasseTemporaire
+          pour={genere.pour}
+          motDePasse={genere.motDePasseTemporaire}
+          expireLe={genere.expireLe}
+          onFermer={() => setGenere(null)}
+        />
+      )}
       <Etat chargement={q.isPending} erreur={q.error}>
         <table>
           <thead>
             <tr>
               <th>Téléphone</th>
+              <th>Nom</th>
               <th>Rôle</th>
+              <th>CIN</th>
               <th>Créé le</th>
               <th>État</th>
               <th />
@@ -63,18 +85,38 @@ export function PageComptes() {
           <tbody>
             {q.data?.map((c) => {
               const protege = c.role === 'ADMIN' || c.id === utilisateur?.id;
+              // EF-59 : seulement les comptes des apps, jamais un compte du back-office.
+              const reinitialisable = c.role === 'CLIENT' || c.role === 'CHAUFFEUR';
+              const telephone = c.telephone ?? '—';
               return (
                 <tr key={c.id}>
-                  <td>{c.telephone}</td>
+                  <td>{telephone}</td>
+                  <td>{[c.prenom, c.nom].filter(Boolean).join(' ') || '—'}</td>
                   <td>{ROLES[c.role]}</td>
+                  <td>{c.cin ?? ''}</td>
                   <td>{dateHeure(c.creeLe)}</td>
-                  <td>{c.suspendu ? 'Suspendu' : 'Actif'}</td>
                   <td>
+                    {c.suspendu ? 'Suspendu' : 'Actif'}
+                    {c.motDePasseTemporaire && (
+                      <div className="discret">Mot de passe temporaire</div>
+                    )}
+                  </td>
+                  <td className="actions">
+                    {reinitialisable && (
+                      <button
+                        type="button"
+                        className="secondaire"
+                        aria-label={`Mot de passe temporaire pour ${telephone}`}
+                        onClick={() => reinitialiser.mutate(c)}
+                      >
+                        Nouveau mot de passe
+                      </button>
+                    )}
                     {!protege && (
                       <button
                         type="button"
                         className={c.suspendu ? undefined : 'secondaire'}
-                        aria-label={`${c.suspendu ? 'Réactiver' : 'Suspendre'} ${c.telephone}`}
+                        aria-label={`${c.suspendu ? 'Réactiver' : 'Suspendre'} ${telephone}`}
                         onClick={() => suspendre.mutate({ id: c.id, suspendu: !c.suspendu })}
                       >
                         {c.suspendu ? 'Réactiver' : 'Suspendre'}

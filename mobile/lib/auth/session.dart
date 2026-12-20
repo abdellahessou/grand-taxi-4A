@@ -33,6 +33,16 @@ class SessionConnectee extends EtatSession {
   final Utilisateur utilisateur;
 }
 
+/// 6-A (D4 a) : session utilisable par le reste de l'app. Avec un mot de passe temporaire,
+/// l'utilisateur est connecté mais seul l'écran de changement est ouvert : ni temps réel, ni
+/// réservation, ni service, ni enregistrement push (le serveur les refuserait en 403).
+extension SessionActive on EtatSession {
+  bool get active => switch (this) {
+    SessionConnectee(:final utilisateur) => !utilisateur.motDePasseTemporaire,
+    _ => false,
+  };
+}
+
 /// Un compte se connecte dans l'app qui ne correspond pas à son rôle.
 class MauvaiseApp implements Exception {
   const MauvaiseApp(this.role);
@@ -82,8 +92,13 @@ class SessionNotifier extends Notifier<EtatSession> {
     } on DioException catch (e) {
       throw ErreurApi.depuis(e);
     }
-    final corps = lireObjet(r.data);
-    final utilisateur = Utilisateur.fromJson(lireObjet(corps['utilisateur'], 'utilisateur'));
+    await _ouvrir(dio, lireObjet(r.data));
+  }
+
+  /// Réponse de connexion ou d'inscription : { utilisateur, jetons, doitChangerMotDePasse }.
+  Future<void> _ouvrir(Dio dio, Json corps) async {
+    final utilisateur = Utilisateur.fromJson(lireObjet(corps['utilisateur'], 'utilisateur'))
+        .avecMotDePasseTemporaire(corps['doitChangerMotDePasse'] == true);
     final jetons = Jetons.fromJson(lireObjet(corps['jetons'], 'jetons'));
     if (utilisateur.role != ref.read(saveurProvider).role) {
       // On ne garde pas une session inutilisable : le refresh est révoqué tout de suite.
@@ -94,6 +109,66 @@ class SessionNotifier extends Notifier<EtatSession> {
         .read(gestionnaireJetonsProvider)
         .definir(SessionStockee(jetons: jetons, utilisateur: utilisateur));
     state = SessionConnectee(utilisateur);
+  }
+
+  /// EF-49 / EF-60 (6-A) : inscription du client, connecté dès la création du compte.
+  /// [consentement] vient de la case de la page de confidentialité : l'API refuse false.
+  Future<void> inscrire({
+    required String telephone,
+    required String motDePasse,
+    required String prenom,
+    required bool consentement,
+  }) async {
+    final dio = ref.read(dioProvider);
+    final Response<Object?> r;
+    try {
+      r = await dio.post<Object?>(
+        '/auth/inscription',
+        data: {
+          'telephone': telephone.trim(),
+          'motDePasse': motDePasse,
+          'prenom': prenom.trim(),
+          'consentement': consentement,
+        },
+        options: Options(extra: {sansJeton: true}),
+      );
+    } on DioException catch (e) {
+      throw ErreurApi.depuis(e);
+    }
+    await _ouvrir(dio, lireObjet(r.data));
+  }
+
+  /// EF-51 / EF-55 / EF-56 : PATCH /moi/mot-de-passe. L'API révoque tous les refresh tokens
+  /// et renvoie une nouvelle paire, sans l'indicateur du mot de passe temporaire.
+  Future<void> changerMotDePasse(String ancien, String nouveau) async {
+    final s = state;
+    if (s is! SessionConnectee) return;
+    final Response<Object?> r;
+    try {
+      r = await ref
+          .read(dioProvider)
+          .patch<Object?>('/moi/mot-de-passe', data: {'ancien': ancien, 'nouveau': nouveau});
+    } on DioException catch (e) {
+      throw ErreurApi.depuis(e);
+    }
+    final jetons = Jetons.fromJson(lireObjet(lireObjet(r.data)['jetons'], 'jetons'));
+    final utilisateur = s.utilisateur.avecMotDePasseTemporaire(false);
+    await ref
+        .read(gestionnaireJetonsProvider)
+        .definir(SessionStockee(jetons: jetons, utilisateur: utilisateur));
+    state = SessionConnectee(utilisateur);
+  }
+
+  /// EF-55, D7 a : DELETE /moi (client). L'API anonymise le compte et révoque les jetons :
+  /// la session locale est oubliée sans appel de déconnexion.
+  Future<void> supprimerCompte(String motDePasse) async {
+    try {
+      await ref.read(dioProvider).delete<Object?>('/moi', data: {'motDePasse': motDePasse});
+    } on DioException catch (e) {
+      throw ErreurApi.depuis(e);
+    }
+    await ref.read(gestionnaireJetonsProvider).oublier();
+    state = const SessionDeconnectee();
   }
 
   /// POST /auth/deconnexion puis oubli local. L'appel réseau peut échouer (hors ligne) :

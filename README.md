@@ -183,7 +183,7 @@ npm run creer:admin -- SUPPORT 0611223344 "mot de passe"      # autre compte, au
 
 | Route | Rôle | Réf. |
 |---|---|---|
-| `POST /auth/inscription`, `POST /auth/inscription/chauffeur` | public | EF-01, EF-14 |
+| `POST /auth/inscription` (client : prénom et consentement depuis 6-A) | public | EF-01, EF-49, EF-60 |
 | `POST /auth/connexion`, `/auth/rafraichir`, `/auth/deconnexion` | public | |
 | `GET /admin/chauffeurs?statut=`, `PATCH /admin/{chauffeurs,vehicules,agrements}/:id/statut` | ADMIN | EF-27 |
 | `PATCH /admin/utilisateurs/:id/suspension` | ADMIN, SUPPORT | EF-32 |
@@ -191,8 +191,8 @@ npm run creer:admin -- SUPPORT 0611223344 "mot de passe"      # autre compte, au
 | `POST /admin/lignes` (GeoJSON), `PATCH /admin/lignes/:id` | ADMIN | EF-28 |
 | `POST /services`, `GET /services/courant`, `PATCH /services/courant/ligne`, `POST /services/courant/fin` | CHAUFFEUR | EF-15, EF-23, EF-26 |
 
-Le fichier `backend/requetes.http` déroule le parcours complet (admin, inscription chauffeur,
-validation, service, refresh, suspension) avec l'extension VS Code REST Client. Le mot de passe admin
+Le fichier `backend/requetes.http` déroule le parcours complet (admin, création du chauffeur,
+mot de passe temporaire, service, refresh, suspension) avec l'extension VS Code REST Client. Le mot de passe admin
 est lu depuis l'environnement REST Client `dev` de `.vscode/settings.json` (non versionné, voir l'en-tête du fichier).
 
 Choix et limites :
@@ -205,7 +205,9 @@ Choix et limites :
 - Les routes `/auth` sont limitées à 5 requêtes par minute et par adresse IP (réponse 429). Le
   compteur est en mémoire : il ne serait pas partagé entre plusieurs instances de l'API.
 - Un même véhicule peut être relié à plusieurs chauffeurs (table `chauffeur_vehicule`) ; une
-  inscription avec une immatriculation ou un agrément existant relie le chauffeur à l'existant.
+  création avec une immatriculation ou un agrément existant relie le chauffeur à l'existant.
+- Depuis 6-A, la route publique `POST /auth/inscription/chauffeur` n'existe plus (404) : le
+  compte chauffeur est créé par l'ADMIN (voir plus bas).
 
 ## API : réservations, compteur de places, expiration (partie 4C)
 
@@ -490,6 +492,43 @@ et mesure le délai jusqu'à la réception de « Demande acceptée » par l'app 
 au début et à la fin, puis retiré. Le résultat dépend du réseau et de FCM : c'est une mesure
 sur ce poste, pas une garantie.
 
+## Comptes et profils (partie 6-A)
+
+Décisions du 19/12/2026 (option B, D1 à D13 en option a), détaillées dans le CDC (EF-49 à EF-60,
+RM-19 à RM-22). Migration `016.do.comptes-profils.sql`.
+
+| Route | Rôle | Réf. |
+|---|---|---|
+| `POST /admin/chauffeurs` : identité, CIN, permis de confiance, véhicule, agrément ; tout est VALIDE (D1) ; 409 si téléphone ou CIN déjà pris, 400 si une pièce est déjà expirée | ADMIN | EF-50, RM-19 |
+| `POST /admin/utilisateurs/:id/mot-de-passe-temporaire` : nouveau mot de passe temporaire, renvoyé une seule fois (D5) et envoyé par SMS | ADMIN, SUPPORT | EF-59, EF-52, D6 |
+| `GET /admin/echeances` : agréments et permis de confiance qui finissent dans `alerte_echeance_j` jours (30) | ADMIN | EF-54, RM-22, D11 |
+| `GET /moi` : profil (sans CIN), nombre de courses, note et pièces pour un chauffeur | connecté | EF-55, EF-56 |
+| `PATCH /moi/mot-de-passe` `{ ancien, nouveau }` : nouvelle paire de jetons, les autres sessions sont révoquées | connecté | EF-51, EF-55, D9 |
+| `DELETE /moi` `{ motDePasse }` : anonymisation du compte (409 si une réservation est en cours) | CLIENT | EF-55, D7 |
+| `GET /services?page&taille`, `GET /services/:id` : historique des services terminés et détail | CHAUFFEUR | EF-57, EF-58 |
+
+- **Mot de passe temporaire** (RM-20, D4 à D6) : `connexion` renvoie `doitChangerMotDePasse: true`
+  et le jeton d'accès porte l'indicateur. Tant qu'il est là, toute route autre que
+  `PATCH /moi/mot-de-passe` répond 403 avec le code `MOT_DE_PASSE_A_CHANGER`. Il expire après
+  `mdp_temporaire_duree_h` heures (72) : la connexion répond alors 401
+  `MOT_DE_PASSE_TEMPORAIRE_EXPIRE`, et le support en génère un autre.
+- **SMS** : `SMS_ADAPTATEUR=journal` (seule valeur actuelle) écrit le message dans le journal de
+  l'API ; une autre valeur empêche le démarrage. Un vrai fournisseur reste une extension.
+- **CIN** (EF-53, RM-21, loi 09-08) : en entier pour l'ADMIN, masqué pour le SUPPORT (`AB12****`), jamais
+  renvoyé aux apps ni par `GET /moi`.
+- **Prénom du client** (option B) : le chauffeur le reçoit seulement dans les états ACCEPTEE,
+  EN_APPROCHE et A_BORD (`prenomClient`), jamais dans une notification.
+- **Suppression d'un compte client** (D7) : téléphone, prénom et mot de passe effacés,
+  `supprime_le` renseigné, jetons FCM supprimés ; les réservations restent, sans identité, pour les
+  statistiques. Comme pour la suspension, un jeton d'accès déjà émis reste valable 15 min au plus
+  après la suppression ; les refresh tokens sont révoqués tout de suite.
+- **Apps** : changement obligatoire du mot de passe à la première connexion ; profil et
+  historique du chauffeur accessibles seulement hors service (D8, règle de l'app) ; inscription,
+  page de confidentialité (lisible sans compte), profil et suppression dans l'app client. Les
+  durées de conservation affichées sont l'hypothèse HR-15, à confirmer avant la soutenance.
+- **Comptes de démo** : `npm run creer:comptes-demo` remplit des identités et des CIN fictifs
+  (`ZZ` suivi des 6 derniers chiffres du téléphone, D12).
+
 ## Vérifications
 
 ```powershell
@@ -522,6 +561,12 @@ développement : ils utilisent `TEST_DATABASE_URL` (base `grandtaxi_test`, dans 
 PostGIS) et `TEST_REDIS_URL` (base Redis 1). Avant les tests, Jest crée la base si elle manque,
 applique les migrations et importe les lignes. Il refuse de démarrer si le nom de la base ne finit
 pas par `_test` ou si la base Redis est la 0.
+
+**Pas de vrai push ni d'OSRM pendant les tests.** `test/support/env-test.ts` force `OSRM_URL` et
+`FIREBASE_IDENTIFIANTS` à vide pour `test:int` et `test:concurrence`, même si le `.env` du poste les
+remplit : l'API écrit alors les notifications et les SMS dans son journal, que les tests relisent.
+Le test « adaptateurs des tests » (`notifications-5e.int-spec.ts`) vérifie que le notificateur et
+l'adaptateur SMS sont bien ceux du journal.
 
 Les tests d'intégration vérifient que la base refuse une surréservation, un compteur négatif, un
 second service ouvert et une seconde réservation active. Ceux de l'API (`api-4b.int-spec.ts`,

@@ -136,7 +136,11 @@ void main() {
         'absent' => 'NON_PRESENTE',
         _ => 'ANNULEE',
       };
-      final r = reservationApi(id: id, etat: etat);
+      // Option B (6-A) : l'API n'envoie le prénom que de l'acceptation à la dépose.
+      final r = {
+        ...reservationApi(id: id, etat: etat),
+        if (etat == 'ACCEPTEE' || etat == 'A_BORD') 'prenomClient': 'Salma',
+      };
       reservations = [
         for (final x in reservations)
           if (x['id'] != id) x,
@@ -280,9 +284,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Expire dans 18 s'), findsOneWidget);
 
+    // Pas de prénom dans la demande : le client n'est pas encore accepté.
+    expect(find.textContaining('Salma'), findsNothing);
     await appuyer(tester, 'bouton-accepter');
     expect(api.nombre('/reservations/r-1/accepter'), 1);
     expect(find.byKey(const Key('bouton-a-bord')), findsOneWidget);
+    expect(find.text('Client : Salma'), findsOneWidget);
     // ABSENT n'est possible qu'après l'attente au point (RM-07), annoncée par le serveur.
     expect(find.text('possible après l\'attente au point de prise en charge'), findsOneWidget);
     fabrique.derniere!.pousser('attente', {'reservationId': 'r-1', 'absentPossibleDansS': 180});

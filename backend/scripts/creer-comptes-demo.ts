@@ -1,6 +1,7 @@
 import { Pool, PoolClient } from 'pg';
 import { hacherMotDePasse } from '../src/auth/mot-de-passe';
 import { normaliserTelephone } from '../src/commun/telephone';
+import { VERSION_CONFIDENTIALITE } from '../src/comptes/confidentialite';
 
 /*
  * 5A. Comptes de démonstration pour les apps Flutter :
@@ -14,6 +15,11 @@ import { normaliserTelephone } from '../src/commun/telephone';
  */
 
 /** Clés fixes du taxi de démonstration (uniques en base, d'où l'absence de doublon). */
+/**
+ * D12 a : CIN fictif, au format accepté (2 lettres, 6 chiffres). Tiré du téléphone pour rester
+ * unique (index chauffeur_cin_unique) si le chauffeur de démo change de numéro dans le .env.
+ */
+export const cinDemo = (telephone: string): string => `ZZ${telephone.slice(-6)}`;
 export const AGREMENT_DEMO = 'AG-DEMO-0001';
 export const IMMATRICULATION_DEMO = 'DEMO-0001-A';
 const TITULAIRE_DEMO = 'Titulaire démo';
@@ -77,6 +83,7 @@ async function utilisateur(
   c: PoolClient,
   compte: CompteDemo,
   role: 'CLIENT' | 'CHAUFFEUR',
+  identite: { prenom: string; nom: string | null },
   cle: CleDemo = role,
 ): Promise<{ id: string; cree: boolean }> {
   const existant = await c.query<{ role: string }>(
@@ -91,11 +98,23 @@ async function utilisateur(
   }
   const hash = await hacherMotDePasse(compte.motDePasse);
   const r = await c.query<{ id: string; cree: boolean }>(
-    `INSERT INTO utilisateur (telephone, mot_de_passe_hash, role) VALUES ($1, $2, $3)
+    // D12 a (6-A) : identité fictive. Le consentement est enregistré pour les clients comme à
+    // l'inscription (EF-60). Le mot de passe donné n'est jamais temporaire : la démo se
+    // connecte directement.
+    `INSERT INTO utilisateur (telephone, mot_de_passe_hash, role, prenom, nom,
+                             consentement_le, consentement_version)
+     VALUES ($1, $2, $3::role, $4, $5,
+             CASE WHEN $3::role = 'CLIENT' THEN now() END,
+             CASE WHEN $3::role = 'CLIENT' THEN $6 END)
      ON CONFLICT (telephone) DO UPDATE
-       SET mot_de_passe_hash = EXCLUDED.mot_de_passe_hash, suspendu = false
+       SET mot_de_passe_hash = EXCLUDED.mot_de_passe_hash, suspendu = false,
+           prenom = EXCLUDED.prenom, nom = EXCLUDED.nom,
+           consentement_le = COALESCE(utilisateur.consentement_le, EXCLUDED.consentement_le),
+           consentement_version = COALESCE(utilisateur.consentement_version,
+                                           EXCLUDED.consentement_version),
+           mot_de_passe_temporaire = false, mdp_temporaire_expire_le = NULL
      RETURNING id, (xmax = 0) AS cree`,
-    [compte.telephone, hash, role],
+    [compte.telephone, hash, role, identite.prenom, identite.nom, VERSION_CONFIDENTIALITE],
   );
   return r.rows[0];
 }
@@ -119,15 +138,28 @@ export async function creerComptesDemo(pool: Pool, comptes: ComptesDemo): Promis
       throw new Error(`Ville ${VILLE} absente : lancer d'abord npm run importer:geojson`);
     }
 
-    const client = await utilisateur(c, comptes.client, 'CLIENT');
-    const client2 = await utilisateur(c, comptes.client2, 'CLIENT', 'CLIENT2');
-    const u = await utilisateur(c, comptes.chauffeur, 'CHAUFFEUR');
+    // Option B : prénom seul pour les clients.
+    const client = await utilisateur(c, comptes.client, 'CLIENT', { prenom: 'Salma', nom: null });
+    const client2 = await utilisateur(
+      c,
+      comptes.client2,
+      'CLIENT',
+      { prenom: 'Youssef', nom: null },
+      'CLIENT2',
+    );
+    const u = await utilisateur(c, comptes.chauffeur, 'CHAUFFEUR', {
+      prenom: 'Hassan',
+      nom: 'Démo',
+    });
 
+    // D12 a : CIN et fin du permis de confiance fictifs (D3 a : numero_permis = permis de confiance).
     const ch = await c.query<{ id: string }>(
-      `INSERT INTO chauffeur (utilisateur_id, numero_permis, statut) VALUES ($1, $2, 'VALIDE')
-       ON CONFLICT (utilisateur_id) DO UPDATE SET statut = 'VALIDE'
+      `INSERT INTO chauffeur (utilisateur_id, numero_permis, statut, cin, permis_fin)
+       VALUES ($1, $2, 'VALIDE', $3, '2030-12-31')
+       ON CONFLICT (utilisateur_id) DO UPDATE
+         SET statut = 'VALIDE', cin = EXCLUDED.cin, permis_fin = EXCLUDED.permis_fin
        RETURNING id`,
-      [u.id, PERMIS_DEMO],
+      [u.id, PERMIS_DEMO, cinDemo(comptes.chauffeur.telephone)],
     );
 
     const titulaire = await c.query<{ id: string }>(

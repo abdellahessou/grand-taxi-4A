@@ -11,6 +11,8 @@ interface ChargeJeton {
   role: Role;
   typ: 'acces' | 'refresh';
   jti?: string;
+  /** D4 a (6-A) : présent et vrai seulement pour un mot de passe temporaire. */
+  mdpTemp?: boolean;
   /** Ajouté par jsonwebtoken : expiration en secondes depuis 1970. */
   exp?: number;
 }
@@ -41,7 +43,12 @@ export class JetonsService {
   async emettre(utilisateur: UtilisateurConnecte): Promise<Jetons> {
     const jti = randomUUID();
     const acces = await this.jwt.signAsync(
-      { sub: utilisateur.id, role: utilisateur.role, typ: 'acces' } satisfies ChargeJeton,
+      {
+        sub: utilisateur.id,
+        role: utilisateur.role,
+        typ: 'acces',
+        ...(utilisateur.mdpTemp ? { mdpTemp: true } : {}),
+      } satisfies ChargeJeton,
       { expiresIn: this.dureeAccesS },
     );
     const refresh = await this.jwt.signAsync(
@@ -60,7 +67,7 @@ export class JetonsService {
   async verifierAcces(jeton: string): Promise<UtilisateurConnecte> {
     const charge = await this.decoder(jeton);
     if (charge.typ !== 'acces') throw new UnauthorizedException("Jeton d'accès invalide");
-    return { id: charge.sub, role: charge.role };
+    return { id: charge.sub, role: charge.role, ...(charge.mdpTemp ? { mdpTemp: true } : {}) };
   }
 
   /**
@@ -73,6 +80,10 @@ export class JetonsService {
     const charge = await this.decoder(jeton);
     if (charge.typ !== 'acces' || typeof charge.exp !== 'number') {
       throw new UnauthorizedException("Jeton d'accès invalide");
+    }
+    // D4 a (6-A) : pas de temps réel avant le remplacement du mot de passe temporaire.
+    if (charge.mdpTemp) {
+      throw new UnauthorizedException('Changez votre mot de passe temporaire avant de continuer');
     }
     return { utilisateur: { id: charge.sub, role: charge.role }, expireLe: charge.exp * 1000 };
   }

@@ -63,18 +63,29 @@ async function compteBackoffice(role: 'ADMIN' | 'SUPPORT'): Promise<string> {
   return r.body.jetons.acces as string;
 }
 
+/** EF-49 (6-A) : prénom et consentement obligatoires. */
+const inscription = (telephone: string) => ({
+  telephone,
+  motDePasse: MDP,
+  prenom: 'Salma',
+  consentement: true,
+});
+
 async function inscrireClient() {
   const telephone = nouveauTelephone();
-  const r = await http().post('/auth/inscription').send({ telephone, motDePasse: MDP });
+  const r = await http().post('/auth/inscription').send(inscription(telephone));
   expect(r.status).toBe(201);
   return { telephone, id: r.body.utilisateur.id as string, jetons: r.body.jetons };
 }
 
+/** EF-50 (6-A) : formulaire du back-office (RM-19), D2 a pour le titulaire et la date. */
 function dossierChauffeur(o: { immat: string; agrement: string; dateFin?: string }) {
   return {
+    prenom: 'Hassan',
+    nom: 'Test',
+    cin: `AB${suffixe()}`,
     telephone: nouveauTelephone(),
-    motDePasse: MDP,
-    numeroPermis: `P-${suffixe()}`,
+    permisConfiance: { numero: `P-${suffixe()}`, dateFin: '2030-12-31' },
     agrement: {
       numero: o.agrement,
       titulaireNom: 'Titulaire Test',
@@ -83,6 +94,25 @@ function dossierChauffeur(o: { immat: string; agrement: string; dateFin?: string
     },
     vehicule: { immatriculation: o.immat, numeroTaxi: '123' },
   };
+}
+
+/**
+ * 6-A : l'ADMIN crée le compte (RM-19), puis le chauffeur se connecte avec le mot de passe
+ * temporaire et le remplace (EF-51), comme dans l'app. Renvoie les jetons utilisables.
+ */
+async function creerChauffeur(adminAcces: string, dossier: ReturnType<typeof dossierChauffeur>) {
+  const c = await http().post('/admin/chauffeurs').set(bearer(adminAcces)).send(dossier);
+  expect(c.status).toBe(201);
+  const connexion = await http()
+    .post('/auth/connexion')
+    .send({ telephone: dossier.telephone, motDePasse: c.body.motDePasseTemporaire });
+  expect(connexion.status).toBe(200);
+  const m = await http()
+    .patch('/moi/mot-de-passe')
+    .set(bearer(connexion.body.jetons.acces))
+    .send({ ancien: c.body.motDePasseTemporaire, nouveau: MDP });
+  expect(m.status).toBe(200);
+  return { ...c.body, jetons: m.body.jetons };
 }
 
 async function idLigne(nom: string): Promise<string> {
@@ -152,7 +182,7 @@ describe('authentification (EF-01, D2a, D3a)', () => {
     const tel = nouveauTelephone();
     const r = await http()
       .post('/auth/inscription')
-      .send({ telephone: tel.replace(/(\d\d)/g, '$1 ').trim(), motDePasse: MDP });
+      .send(inscription(tel.replace(/(\d\d)/g, '$1 ').trim()));
     expect(r.status).toBe(201);
     expect(r.body.utilisateur).toMatchObject({ telephone: `+212${tel.slice(1)}`, role: 'CLIENT' });
     expect(r.body.jetons.acces).toEqual(expect.any(String));
@@ -164,18 +194,16 @@ describe('authentification (EF-01, D2a, D3a)', () => {
     const { telephone } = await inscrireClient();
     const r = await http()
       .post('/auth/inscription')
-      .send({ telephone: `+212${telephone.slice(1)}`, motDePasse: MDP });
+      .send(inscription(`+212${telephone.slice(1)}`));
     expect(r.status).toBe(409);
   });
 
   it('refuse un numéro non marocain et un champ inconnu (400)', async () => {
-    const a = await http()
-      .post('/auth/inscription')
-      .send({ telephone: '+33612345678', motDePasse: MDP });
+    const a = await http().post('/auth/inscription').send(inscription('+33612345678'));
     expect(a.status).toBe(400);
     const b = await http()
       .post('/auth/inscription')
-      .send({ telephone: '0612345678', motDePasse: MDP, role: 'ADMIN' });
+      .send({ ...inscription('0612345678'), role: 'ADMIN' });
     expect(b.status).toBe(400);
   });
 
@@ -225,22 +253,32 @@ describe('rôles (RolesGarde)', () => {
   });
 });
 
-describe('inscription chauffeur et validation (EF-14, EF-27, RM-14, D4a)', () => {
+describe('création des comptes chauffeurs par l’ADMIN (EF-50, RM-14, RM-19, D4a)', () => {
+  let admin: string;
+  beforeAll(async () => {
+    admin = await compteBackoffice('ADMIN');
+  });
+  const creer = (d: ReturnType<typeof dossierChauffeur>) =>
+    http().post('/admin/chauffeurs').set(bearer(admin)).send(d);
+
   it("relie un second chauffeur au véhicule et à l'agrément existants, sans doublon", async () => {
     const immat = `T4B-${suffixe()}`;
     const agrement = `AG-${suffixe()}`;
-    const a = await http()
-      .post('/auth/inscription/chauffeur')
-      .send(dossierChauffeur({ immat, agrement }));
+    const a = await creer(dossierChauffeur({ immat, agrement }));
     expect(a.status).toBe(201);
-    expect(a.body.chauffeur.statut).toBe('EN_ATTENTE');
-    expect(a.body.vehicule).toMatchObject({ immatriculation: immat, existant: false });
-    expect(a.body.agrement).toMatchObject({ numero: agrement, existant: false });
+    // RM-19 et D1 a : tout est validé dès la création.
+    expect(a.body.chauffeur.statut).toBe('VALIDE');
+    expect(a.body.vehicule).toMatchObject({
+      immatriculation: immat,
+      existant: false,
+      statut: 'VALIDE',
+    });
+    expect(a.body.agrement).toMatchObject({ numero: agrement, existant: false, statut: 'VALIDE' });
 
-    // Même taxi, saisi en minuscules par le second chauffeur.
-    const b = await http()
-      .post('/auth/inscription/chauffeur')
-      .send(dossierChauffeur({ immat: immat.toLowerCase(), agrement: agrement.toLowerCase() }));
+    // Même taxi, saisi en minuscules pour le second chauffeur.
+    const b = await creer(
+      dossierChauffeur({ immat: immat.toLowerCase(), agrement: agrement.toLowerCase() }),
+    );
     expect(b.status).toBe(201);
     expect(b.body.vehicule).toMatchObject({ id: a.body.vehicule.id, existant: true });
     expect(b.body.agrement).toMatchObject({ id: a.body.agrement.id, existant: true });
@@ -256,23 +294,15 @@ describe('inscription chauffeur et validation (EF-14, EF-27, RM-14, D4a)', () =>
 
   it('refuse un agrément déjà associé à une autre immatriculation (409)', async () => {
     const agrement = `AG-${suffixe()}`;
-    await http()
-      .post('/auth/inscription/chauffeur')
-      .send(dossierChauffeur({ immat: `T4B-${suffixe()}`, agrement }));
-    const r = await http()
-      .post('/auth/inscription/chauffeur')
-      .send(dossierChauffeur({ immat: `T4B-${suffixe()}`, agrement }));
+    await creer(dossierChauffeur({ immat: `T4B-${suffixe()}`, agrement }));
+    const r = await creer(dossierChauffeur({ immat: `T4B-${suffixe()}`, agrement }));
     expect(r.status).toBe(409);
   });
 
   it("refuse une immatriculation connue avec un autre numéro d'agrément (409)", async () => {
     const immat = `T4B-${suffixe()}`;
-    await http()
-      .post('/auth/inscription/chauffeur')
-      .send(dossierChauffeur({ immat, agrement: `AG-${suffixe()}` }));
-    const r = await http()
-      .post('/auth/inscription/chauffeur')
-      .send(dossierChauffeur({ immat, agrement: `AG-${suffixe()}` }));
+    await creer(dossierChauffeur({ immat, agrement: `AG-${suffixe()}` }));
+    const r = await creer(dossierChauffeur({ immat, agrement: `AG-${suffixe()}` }));
     expect(r.status).toBe(409);
   });
 });
@@ -285,9 +315,12 @@ describe('service taxi (EF-15, EF-23, EF-26, RM-13, D7a)', () => {
 
   beforeAll(async () => {
     admin = await compteBackoffice('ADMIN');
-    const r = await http()
-      .post('/auth/inscription/chauffeur')
-      .send(dossierChauffeur({ immat: `T4B-${suffixe()}`, agrement: `AG-${suffixe()}` }));
+    const r = {
+      body: await creerChauffeur(
+        admin,
+        dossierChauffeur({ immat: `T4B-${suffixe()}`, agrement: `AG-${suffixe()}` }),
+      ),
+    };
     chauffeur = {
       acces: r.body.jetons.acces,
       vehiculeId: r.body.vehicule.id,
@@ -301,13 +334,19 @@ describe('service taxi (EF-15, EF-23, EF-26, RM-13, D7a)', () => {
   const demarrer = (acces: string, vehiculeId: string, ligneId: string, placesLibres = 3) =>
     http().post('/services').set(bearer(acces)).send({ vehiculeId, ligneId, placesLibres });
 
-  it('refuse le service tant que chauffeur, véhicule et agrément ne sont pas tous validés (403)', async () => {
+  it('refuse le service dès que chauffeur, véhicule ou agrément n’est plus validé (403)', async () => {
+    // 6-A : tout est VALIDE à la création (RM-19, D1 a) ; on retire la validation une à une.
     const etapes: [string, string][] = [
       ['chauffeurs', chauffeur.chauffeurId],
       ['vehicules', chauffeur.vehiculeId],
       ['agrements', chauffeur.agrementId],
     ];
     for (const [objet, id] of etapes) {
+      const r = await http()
+        .patch(`/admin/${objet}/${id}/statut`)
+        .set(bearer(admin))
+        .send({ statut: 'REFUSE' });
+      expect(r.status).toBe(200);
       const refus = await demarrer(chauffeur.acces, chauffeur.vehiculeId, agdal);
       expect(refus.status).toBe(403);
       const v = await http()
@@ -364,14 +403,11 @@ describe('service taxi (EF-15, EF-23, EF-26, RM-13, D7a)', () => {
         [chauffeur.vehiculeId],
       )
     ).rows[0];
-    const b = await http()
-      .post('/auth/inscription/chauffeur')
-      .send(dossierChauffeur({ immat: immat.immatriculation, agrement: immat.numero }));
-    await http()
-      .patch(`/admin/chauffeurs/${b.body.chauffeur.id}/statut`)
-      .set(bearer(admin))
-      .send({ statut: 'VALIDE' });
-    const r = await demarrer(b.body.jetons.acces, chauffeur.vehiculeId, agdal);
+    const b = await creerChauffeur(
+      admin,
+      dossierChauffeur({ immat: immat.immatriculation, agrement: immat.numero }),
+    );
+    const r = await demarrer(b.jetons.acces, chauffeur.vehiculeId, agdal);
     expect(r.status).toBe(409);
     expect(r.body.message).toMatch(/déjà en service/);
   });
@@ -427,25 +463,16 @@ describe('service taxi (EF-15, EF-23, EF-26, RM-13, D7a)', () => {
   });
 
   it('refuse le service avec un agrément expiré (403)', async () => {
-    const r = await http()
-      .post('/auth/inscription/chauffeur')
-      .send(
-        dossierChauffeur({
-          immat: `T4B-${suffixe()}`,
-          agrement: `AG-${suffixe()}`,
-          dateFin: '2020-01-01',
-        }),
-      );
-    for (const [objet, id] of [
-      ['chauffeurs', r.body.chauffeur.id],
-      ['vehicules', r.body.vehicule.id],
-      ['agrements', r.body.agrement.id],
-    ]) {
-      await http()
-        .patch(`/admin/${objet}/${id}/statut`)
-        .set(bearer(admin))
-        .send({ statut: 'VALIDE' });
-    }
+    // 6-A : la création refuse un agrément déjà expiré ; il expire donc après la création.
+    const r = {
+      body: await creerChauffeur(
+        admin,
+        dossierChauffeur({ immat: `T4B-${suffixe()}`, agrement: `AG-${suffixe()}` }),
+      ),
+    };
+    await pool.query("UPDATE agrement SET date_fin = '2020-01-01' WHERE id = $1", [
+      r.body.agrement.id,
+    ]);
     const s = await demarrer(r.body.jetons.acces, r.body.vehicule.id, agdal);
     expect(s.status).toBe(403);
     expect(s.body.message).toMatch(/expiré/);
