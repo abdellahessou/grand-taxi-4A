@@ -547,10 +547,14 @@ Plan 6-B validé le 20/12/2026 en version réduite (EF-72, EF-78 à EF-83). Migr
   `tarifNuit` et `montantDh`. Les prix des réservations antérieures à 6-B sont reconstitués avec
   le tarif de la ligne au moment de la migration (D2).
 - **Nuit** : de `nuit_debut_h` (20) à `nuit_fin_h` (6), heure UTC de `demandee_le`, hypothèse HR-18.
-- **Réimport** (`POST /admin/lignes`) : refusé avec des services ouverts. Il garde le tarif de nuit
-  si le fichier n'en donne pas, et un changement de tarif entre dans l'historique. Le script
-  `npm run importer:geojson` reste sans garde (outil d'exploitation) et remet le tarif de jour du
-  fichier.
+- **Tarifs et import** : seule une nouvelle ligne prend les tarifs du fichier (`tarif_dh`, et
+  `tarif_nuit_dh` s'il est présent). Pour une ligne qui existe déjà, `POST /admin/lignes` et
+  `npm run importer:geojson` remplacent le sens, le tracé et les arrêts, mais ne modifient pas les
+  tarifs : ils se changent seulement dans le back-office, avec leur historique. Un réimport ne
+  peut donc pas écraser un tarif choisi par l'administrateur.
+- **Réimport** (`POST /admin/lignes`) : refusé avec des services ouverts (409 `SERVICES_OUVERTS`).
+  Le script `npm run importer:geojson` reste sans cette garde (outil d'exploitation, à lancer
+  hors service) et ne change pas `modifie_par` ni `modifie_le`.
 - **Renommage** : l'import reconnaît une ligne par sa ville et son nom (sans tenir compte de la
   casse, index uniques de la migration 017). Réimporter l'ancien fichier après un renommage crée
   une seconde ligne.
@@ -602,7 +606,7 @@ complet de la réservation, idempotence, expiration, compteur +1/−1 et concurr
 approche, attente et client absent, dépose automatique, gardes, surveillance, recherche, deux
 instances de l'API, changement de ligne et notifications. `app-client-5b.int-spec.ts` couvre la note
 et le recalcul de la moyenne, le signalement, « Je descends ici » (droits, état, position non à
-jour, point projeté, fin de course automatique) et la liste blanche de `/parametres/publics`. `backoffice-5d.int-spec.ts` couvre les droits ADMIN et SUPPORT, la recherche de comptes, la suspension (pas d'ADMIN, pas soi-même), le suivi des signalements, le masquage d'une évaluation, les annulations répétées, les bornes des paramètres et les créneaux en UTC (une réservation à 08:30 UTC tombe dans le créneau 08h). `trust-proxy-5d.int-spec.ts` garde le vrai limiteur de `/auth` : sans `TRUST_PROXY`, un `X-Forwarded-For` inventé est ignoré ; avec `TRUST_PROXY=1`, deux adresses ont chacune leur limite de 5 par minute. `lignes-6b.int-spec.ts` couvre les tarifs et leur historique, le prix figé dans la réservation (jour, nuit, sans tarif de nuit, inchangé après une modification), `est_de_nuit` aux bornes, les renommages, la désactivation et le réimport refusés avec un service ouvert, la course entre une désactivation et une ouverture de service (rejouée 5 fois) et la suppression d'une ligne jamais utilisée. Les données créées sont supprimées à la
+jour, point projeté, fin de course automatique) et la liste blanche de `/parametres/publics`. `backoffice-5d.int-spec.ts` couvre les droits ADMIN et SUPPORT, la recherche de comptes, la suspension (pas d'ADMIN, pas soi-même), le suivi des signalements, le masquage d'une évaluation, les annulations répétées, les bornes des paramètres et les créneaux en UTC (une réservation à 08:30 UTC tombe dans le créneau 08h). `trust-proxy-5d.int-spec.ts` garde le vrai limiteur de `/auth` : sans `TRUST_PROXY`, un `X-Forwarded-For` inventé est ignoré ; avec `TRUST_PROXY=1`, deux adresses ont chacune leur limite de 5 par minute. `lignes-6b.int-spec.ts` couvre les tarifs et leur historique, les tarifs inchangés par un réimport (API et script), le prix figé dans la réservation (jour, nuit, sans tarif de nuit, inchangé après une modification), `est_de_nuit` aux bornes, les renommages, la désactivation et le réimport refusés avec un service ouvert, la course entre une désactivation et une ouverture de service (rejouée 5 fois) et la suppression d'une ligne jamais utilisée. Les données créées sont supprimées à la
 fin, refresh tokens et clés Redis compris.
 
 `npm run test:concurrence` applique ENF-01 tel qu'il est écrit dans le cahier des charges : 100 essais

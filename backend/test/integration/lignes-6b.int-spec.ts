@@ -8,6 +8,7 @@ import { AppModule } from '../../src/app.module';
 import { configurerApp } from '../../src/app.setup';
 import { JetonsService } from '../../src/auth/jetons.service';
 import { ParametresService } from '../../src/parametres/parametres.service';
+import { analyserGeojson, enregistrerLigne } from '../../src/lignes/geojson';
 import { REDIS } from '../../src/redis/redis.module';
 import { Compte, Fixtures, Taxi } from '../support/fixtures';
 
@@ -306,6 +307,59 @@ describe('prix figé dans la réservation (migration 017)', () => {
       nuit_debut_h: '20',
       nuit_fin_h: '6',
     });
+  });
+});
+
+describe('import d’une ligne existante : les tarifs ne changent pas', () => {
+  it('POST /admin/lignes et le script gardent les tarifs du back-office et leur historique', async () => {
+    const nom = 'Test 6-B réimport tarifs';
+    const id = await copie(nom);
+    const url = `/admin/lignes/${id}/tarifs`;
+    await http().put(url).set(bearer(admin)).send({ tarifDh: 8, tarifNuitDh: 12 });
+
+    // Fichier avec d'autres tarifs (6 DH, nuit 9 DH) et un tracé raccourci d'un point.
+    const g = structuredClone(exportSource) as {
+      features: { geometry?: { coordinates: unknown[] }; properties: Record<string, unknown> }[];
+    };
+    g.features[0].properties.ligne = nom;
+    g.features[0].properties.tarif_dh = 6;
+    g.features[0].properties.tarif_nuit_dh = 9;
+    g.features[0].geometry!.coordinates.pop();
+    const r = await http().post('/admin/lignes').set(bearer(admin)).send(g);
+    expect(r.status).toBe(201);
+    expect(r.body).toEqual(expect.objectContaining({ id, cree: false }));
+
+    // Même fichier par le chemin du script (npm run importer:geojson), sans auteur.
+    const c = await pool.connect();
+    try {
+      const villeId = (await c.query('SELECT ville_id FROM ligne WHERE id = $1', [id])).rows[0]
+        .ville_id as string;
+      expect(await enregistrerLigne(c, villeId, analyserGeojson(g))).toEqual({ id, cree: false });
+    } finally {
+      c.release();
+    }
+
+    const d = await http().get(`/lignes/${id}`).set(bearer(admin));
+    expect(d.body.tarifDh).toBe(8);
+    expect(d.body.tarifNuitDh).toBe(12);
+    // Le tracé, lui, a bien été remplacé : un point de moins.
+    expect(d.body.trace.coordinates).toHaveLength(g.features[0].geometry!.coordinates.length);
+    // Une seule entrée d'historique : celle du back-office.
+    const h = await http().get(url).set(bearer(admin));
+    expect(h.body).toHaveLength(1);
+    expect(h.body[0]).toEqual(expect.objectContaining({ nouveauJourDh: 8, nouveauNuitDh: 12 }));
+  });
+
+  it('une nouvelle ligne prend les tarifs du fichier, tarif de nuit compris', async () => {
+    const g = structuredClone(exportSource);
+    g.features[0].properties.ligne = 'Test 6-B nouvelle avec nuit';
+    g.features[0].properties.tarif_dh = 7;
+    g.features[0].properties.tarif_nuit_dh = 10.5;
+    const r = await http().post('/admin/lignes').set(bearer(admin)).send(g);
+    expect(r.status).toBe(201);
+    copies.push(r.body.id);
+    const d = await http().get(`/lignes/${r.body.id}`).set(bearer(admin));
+    expect([d.body.tarifDh, d.body.tarifNuitDh]).toEqual([7, 10.5]);
   });
 });
 
