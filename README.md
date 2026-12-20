@@ -529,6 +529,32 @@ RM-19 à RM-22). Migration `016.do.comptes-profils.sql`.
 - **Comptes de démo** : `npm run creer:comptes-demo` remplit des identités et des CIN fictifs
   (`ZZ` suivi des 6 derniers chiffres du téléphone, D12).
 
+## Lignes du back-office (partie 6-B)
+
+Plan 6-B validé le 20/12/2026 en version réduite (EF-72, EF-78 à EF-83). Migration
+`017.do.lignes-tarifs.sql`. Résultats : [docs/rapport/resultats-6b.md](docs/rapport/resultats-6b.md).
+
+| Route | Rôle | Réf. |
+|---|---|---|
+| `PUT /admin/lignes/:id/tarifs` `{ tarifDh, tarifNuitDh \| null }`, `GET /admin/lignes/:id/tarifs` (historique) | ADMIN | EF-72 |
+| `PATCH /admin/lignes/:id` `{ nom?, active? }` : renommage ; désactivation refusée (409 `SERVICES_OUVERTS`) avec des services ouverts | ADMIN | EF-80, EF-81 |
+| `PATCH /admin/arrets/:id` `{ nom }` | ADMIN | EF-80 |
+| `DELETE /admin/lignes/:id` : seulement une ligne qui n'a jamais servi, sinon 409 `LIGNE_UTILISEE` | ADMIN | EF-82 |
+| `GET /admin/lignes/:id/geojson` : la ligne au format de l'import (avec `tarif_nuit_dh`) | ADMIN | EF-83 |
+
+- **Prix figé** (EF-79) : un trigger `BEFORE INSERT` sur `reservation` copie le tarif de la ligne
+  du taxi (`tarif_place_dh`, `tarif_nuit`). Les réponses de réservation ajoutent `tarifPlaceDh`,
+  `tarifNuit` et `montantDh`. Les prix des réservations antérieures à 6-B sont reconstitués avec
+  le tarif de la ligne au moment de la migration (D2).
+- **Nuit** : de `nuit_debut_h` (20) à `nuit_fin_h` (6), heure UTC de `demandee_le`, hypothèse HR-18.
+- **Réimport** (`POST /admin/lignes`) : refusé avec des services ouverts. Il garde le tarif de nuit
+  si le fichier n'en donne pas, et un changement de tarif entre dans l'historique. Le script
+  `npm run importer:geojson` reste sans garde (outil d'exploitation) et remet le tarif de jour du
+  fichier.
+- **Renommage** : l'import reconnaît une ligne par sa ville et son nom (sans tenir compte de la
+  casse, index uniques de la migration 017). Réimporter l'ancien fichier après un renommage crée
+  une seconde ligne.
+
 ## Vérifications
 
 ```powershell
@@ -576,7 +602,7 @@ complet de la réservation, idempotence, expiration, compteur +1/−1 et concurr
 approche, attente et client absent, dépose automatique, gardes, surveillance, recherche, deux
 instances de l'API, changement de ligne et notifications. `app-client-5b.int-spec.ts` couvre la note
 et le recalcul de la moyenne, le signalement, « Je descends ici » (droits, état, position non à
-jour, point projeté, fin de course automatique) et la liste blanche de `/parametres/publics`. `backoffice-5d.int-spec.ts` couvre les droits ADMIN et SUPPORT, la recherche de comptes, la suspension (pas d'ADMIN, pas soi-même), le suivi des signalements, le masquage d'une évaluation, les annulations répétées, les bornes des paramètres et les créneaux en UTC (une réservation à 08:30 UTC tombe dans le créneau 08h). `trust-proxy-5d.int-spec.ts` garde le vrai limiteur de `/auth` : sans `TRUST_PROXY`, un `X-Forwarded-For` inventé est ignoré ; avec `TRUST_PROXY=1`, deux adresses ont chacune leur limite de 5 par minute. Les données créées sont supprimées à la
+jour, point projeté, fin de course automatique) et la liste blanche de `/parametres/publics`. `backoffice-5d.int-spec.ts` couvre les droits ADMIN et SUPPORT, la recherche de comptes, la suspension (pas d'ADMIN, pas soi-même), le suivi des signalements, le masquage d'une évaluation, les annulations répétées, les bornes des paramètres et les créneaux en UTC (une réservation à 08:30 UTC tombe dans le créneau 08h). `trust-proxy-5d.int-spec.ts` garde le vrai limiteur de `/auth` : sans `TRUST_PROXY`, un `X-Forwarded-For` inventé est ignoré ; avec `TRUST_PROXY=1`, deux adresses ont chacune leur limite de 5 par minute. `lignes-6b.int-spec.ts` couvre les tarifs et leur historique, le prix figé dans la réservation (jour, nuit, sans tarif de nuit, inchangé après une modification), `est_de_nuit` aux bornes, les renommages, la désactivation et le réimport refusés avec un service ouvert, la course entre une désactivation et une ouverture de service (rejouée 5 fois) et la suppression d'une ligne jamais utilisée. Les données créées sont supprimées à la
 fin, refresh tokens et clés Redis compris.
 
 `npm run test:concurrence` applique ENF-01 tel qu'il est écrit dans le cahier des charges : 100 essais

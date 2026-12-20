@@ -85,3 +85,10 @@ tr.choisie td { background: #eef4fb; }
 .mdp-temporaire { border-color: var(--accent); }
 .mdp-temporaire .mdp code { font-size: 1.4rem; letter-spacing: 0.1em; user-select: all; }
 .pastille.ECHU { background: #fbe9e7; color: var(--erreur); }
+
+/* 6-B : profil, fiche d'une ligne. */
+.profil { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0 0 1rem; }
+.profil dt { color: var(--discret); }
+.profil dd { margin: 0; }
+.fiche-ligne h3 { font-size: 1rem; margin: 1rem 0 0.25rem; }
+label.case { flex-direction: row; align-items: center; }

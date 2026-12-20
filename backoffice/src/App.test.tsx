@@ -16,8 +16,8 @@ describe('connexion et menu selon le rôle (HR-9)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
     expect(await screen.findByRole('heading', { name: 'Chauffeurs' })).toBeInTheDocument();
     const menu = within(screen.getByRole('navigation', { name: 'Menu principal' }));
-    // 6-A : 9 entrées avec les échéances.
-    expect(menu.getAllByRole('link')).toHaveLength(9);
+    // 6-A : 9 entrées avec les échéances ; 6-B : 10 avec le profil.
+    expect(menu.getAllByRole('link')).toHaveLength(10);
   });
 
   it('le support ne voit que la modération et ne peut pas ouvrir une page ADMIN', async () => {
@@ -30,6 +30,7 @@ describe('connexion et menu selon le rôle (HR-9)', () => {
       'Comptes',
       'Évaluations',
       'Annulations répétées',
+      'Mon profil',
     ]);
     expect(sim.appelsA('GET', '/admin/parametres')).toHaveLength(0);
   });

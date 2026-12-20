@@ -61,6 +61,10 @@ export interface DetailServicePasse extends ServicePasse {
     motifAnnulation: string | null;
     trajetCroise: boolean;
     termineeLe: string | null;
+    /** 6-B : prix figé à la création (migration 017). */
+    tarifPlaceDh: number;
+    tarifNuit: boolean;
+    montantDh: number;
   }[];
 }
 
@@ -312,7 +316,8 @@ export class ServicesTaxiService {
     const resa = await this.db.query<DetailServicePasse['reservations'][number]>(
       `SELECT id, demandee_le AS "demandeeLe", nb_places AS "nbPlaces", etat,
               motif_annulation AS "motifAnnulation", trajet_croise AS "trajetCroise",
-              terminee_le AS "termineeLe"
+              terminee_le AS "termineeLe", tarif_place_dh::float AS "tarifPlaceDh",
+              tarif_nuit AS "tarifNuit", (nb_places * tarif_place_dh)::float AS "montantDh"
          FROM reservation WHERE service_id = $1 ORDER BY demandee_le`,
       [id],
     );
@@ -331,10 +336,17 @@ export class ServicesTaxiService {
     return r.rows[0].id;
   }
 
+  /**
+   * 6-B : FOR SHARE, en face du FOR UPDATE de la désactivation et de la suppression d'une ligne
+   * (LignesService). Les deux verrous s'excluent : soit la désactivation voit ce service et
+   * répond 409, soit elle passe d'abord et ce contrôle voit active = false. Plusieurs ouvertures
+   * de service sur la même ligne ne se bloquent pas entre elles.
+   */
   private async ligneActive(c: PoolClient, ligneId: string): Promise<void> {
-    const r = await c.query<{ active: boolean }>('SELECT active FROM ligne WHERE id = $1', [
-      ligneId,
-    ]);
+    const r = await c.query<{ active: boolean }>(
+      'SELECT active FROM ligne WHERE id = $1 FOR SHARE',
+      [ligneId],
+    );
     if (r.rows.length === 0) throw new NotFoundException('Ligne introuvable');
     if (!r.rows[0].active) throw new ConflictException('Ligne désactivée');
   }
