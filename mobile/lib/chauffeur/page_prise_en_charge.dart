@@ -92,6 +92,13 @@ class _PagePriseEnChargeState extends ConsumerState<PagePriseEnCharge> {
                       key: const Key('client-distance'),
                       style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
                     ),
+                    // Option B (6-A) : le prénom, pour appeler le client à l'arrêt.
+                    if (r.prenomClient != null)
+                      Text(
+                        t.chClientPrenom(r.prenomClient!),
+                        key: const Key('client-prenom'),
+                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+                      ),
                     Text(
                       t.chPecDetail(lieu, r.nbPlaces),
                       style: const TextStyle(color: Colors.white70, fontSize: 17),

@@ -710,4 +710,205 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get chPointTaxi => 'Mon taxi';
+
+  @override
+  String get lienInscription => 'Pas encore de compte ? S\'inscrire';
+
+  @override
+  String get connexionChauffeurAide =>
+      'Votre compte est créé par l\'administration. Connectez-vous avec le mot de passe temporaire reçu par SMS.';
+
+  @override
+  String get inscriptionTitre => 'Créer un compte';
+
+  @override
+  String get champPrenom => 'Prénom';
+
+  @override
+  String get prenomAide => 'Le chauffeur l\'utilisera pour vous appeler à la prise en charge.';
+
+  @override
+  String get prenomRequis => 'Saisissez votre prénom';
+
+  @override
+  String get consentementCase =>
+      'J\'ai lu la page de confidentialité et j\'accepte le traitement de mes données.';
+
+  @override
+  String get consentementRequis => 'Cochez cette case pour créer votre compte.';
+
+  @override
+  String get confidentialiteLien => 'Lire la page de confidentialité';
+
+  @override
+  String get inscriptionBouton => 'Créer mon compte';
+
+  @override
+  String get mdpTitre => 'Changer le mot de passe';
+
+  @override
+  String get mdpObligatoireExplication =>
+      'Vous êtes connecté avec un mot de passe temporaire. Choisissez votre mot de passe pour continuer.';
+
+  @override
+  String get mdpTemporaireChamp => 'Mot de passe temporaire';
+
+  @override
+  String get mdpActuelChamp => 'Mot de passe actuel';
+
+  @override
+  String get mdpNouveauChamp => 'Nouveau mot de passe';
+
+  @override
+  String get mdpConfirmationChamp => 'Confirmez le mot de passe';
+
+  @override
+  String mdpRegles(int n) {
+    return 'Au moins $n caractères, différent de votre numéro de téléphone.';
+  }
+
+  @override
+  String mdpTropCourt(int n) {
+    return 'Au moins $n caractères.';
+  }
+
+  @override
+  String mdpTropLong(int n) {
+    return 'Au plus $n caractères.';
+  }
+
+  @override
+  String get mdpEgalTelephone => 'Le mot de passe ne doit pas être votre numéro de téléphone.';
+
+  @override
+  String get mdpIdentique => 'Choisissez un mot de passe différent de l\'actuel.';
+
+  @override
+  String get mdpDifferents => 'Les deux mots de passe ne sont pas identiques.';
+
+  @override
+  String get mdpBouton => 'Enregistrer le mot de passe';
+
+  @override
+  String get mdpChange => 'Mot de passe changé. Vos autres appareils devront se reconnecter.';
+
+  @override
+  String get profilTitre => 'Mon profil';
+
+  @override
+  String get profilNote => 'Note moyenne';
+
+  @override
+  String get profilSansNote => 'Pas encore de note';
+
+  @override
+  String get profilCourses => 'Courses terminées';
+
+  @override
+  String get profilTaxi => 'Taxi';
+
+  @override
+  String get profilImmatriculation => 'Immatriculation';
+
+  @override
+  String get profilFinAgrement => 'Fin de l\'agrément';
+
+  @override
+  String get profilFinPermis => 'Fin du permis de confiance';
+
+  @override
+  String get profilCorrectionSupport =>
+      'Une information est fausse ? Contactez le support pour la corriger.';
+
+  @override
+  String get profilMembreDepuis => 'Membre depuis';
+
+  @override
+  String get chHistoriqueTitre => 'Mes services';
+
+  @override
+  String get chHistoriqueVide => 'Aucun service terminé pour l\'instant.';
+
+  @override
+  String get chHistoriquePlus => 'Services plus anciens';
+
+  @override
+  String chHistoriqueCourses(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n courses',
+      one: '1 course',
+      zero: 'aucune course',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chDetailServiceTitre => 'Détail du service';
+
+  @override
+  String get chDetailAucuneReservation => 'Aucune réservation par l\'app pendant ce service.';
+
+  @override
+  String get chTrajetCroise => 'Trajet croisé';
+
+  @override
+  String get confidentialiteTitre => 'Confidentialité';
+
+  @override
+  String get confDonneesTitre => 'Données gardées';
+
+  @override
+  String get confDonneesTexte =>
+      'Votre prénom, votre numéro de téléphone, votre mot de passe (sous forme chiffrée, jamais lisible), vos réservations et les évaluations que vous donnez. Pour les chauffeurs, en plus : nom, numéro de CIN, permis de confiance, véhicule et agrément.';
+
+  @override
+  String get confUsageTitre => 'À quoi elles servent';
+
+  @override
+  String get confUsageTexte =>
+      'À vous identifier, à mettre en relation clients et chauffeurs, à suivre les courses et à produire des statistiques anonymes par ligne. Votre position n\'est utilisée que pendant une réservation et n\'est pas conservée.';
+
+  @override
+  String get confChauffeurTitre => 'Ce que voit le chauffeur';
+
+  @override
+  String get confChauffeurTexte =>
+      'Votre prénom, de l\'acceptation de la réservation jusqu\'à la dépose, et jamais votre numéro. Le CIN d\'un chauffeur n\'est visible que de l\'administration ; le support n\'en voit qu\'une partie.';
+
+  @override
+  String get confConservationTitre => 'Durées de conservation (provisoires)';
+
+  @override
+  String get confConservationTexte =>
+      'Compte : tant qu\'il existe. Après suppression : identité effacée tout de suite, réservations anonymisées gardées 24 mois. Positions des taxis : jamais conservées. CIN : tant que le compte chauffeur existe. Journaux techniques : 30 jours. Ces durées sont provisoires et seront confirmées avant la mise en service.';
+
+  @override
+  String get confDroitsTitre => 'Vos droits (loi 09-08)';
+
+  @override
+  String get confDroitsTexte =>
+      'Vous avez un droit d\'accès, de rectification et d\'opposition, et vous pouvez supprimer votre compte depuis votre profil. Pour toute demande, contactez le support. Vous pouvez aussi saisir la CNDP (Commission nationale de contrôle de la protection des données à caractère personnel).';
+
+  @override
+  String get confVersion => 'Version du 19/12/2026';
+
+  @override
+  String get suppressionTitre => 'Supprimer mon compte';
+
+  @override
+  String get suppressionExplication =>
+      'Votre prénom, votre numéro et votre mot de passe seront effacés. Vos anciennes réservations restent, sans votre identité, pour les statistiques. Une réservation en cours doit d\'abord être terminée ou annulée. Saisissez votre mot de passe pour confirmer.';
+
+  @override
+  String get suppressionBouton => 'Supprimer';
+
+  @override
+  String get annuler => 'Annuler';
+
+  @override
+  String chClientPrenom(String prenom) {
+    return 'Client : $prenom';
+  }
 }

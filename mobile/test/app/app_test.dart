@@ -141,6 +141,9 @@ void main() {
     await demarrer(tester, Saveur.client);
     await seConnecter(tester, 'bon-mot-de-passe');
     final prise = fabrique.derniere!;
+    // 6-A : la déconnexion est dans le profil.
+    await tester.tap(find.byKey(const Key('bouton-profil')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bouton-deconnexion')));
     await tester.pumpAndSettle();
     expect(find.text('Connexion'), findsOneWidget);

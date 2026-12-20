@@ -40,12 +40,29 @@ enum StatutValidation {
 
 class Utilisateur {
   id : UUID <<PK>>
-  telephone : varchar <<unique>>
+  telephone : varchar <<unique>> [0..1]
   mot_de_passe_hash : varchar
   role : Role
   suspendu : boolean
   cree_le : timestamptz
+  {field} prenom : varchar(50) [0..1]
+  {field} nom : varchar(80) [0..1]
+  mot_de_passe_temporaire : boolean
+  mdp_temporaire_expire_le : timestamptz [0..1]
+  consentement_le : timestamptz [0..1]
+  {field} consentement_version : varchar(20) [0..1]
+  supprime_le : timestamptz [0..1]
+  --
+  {field} CHECK (NOT mot_de_passe_temporaire OR mdp_temporaire_expire_le IS NOT NULL)
+  {field} CHECK (telephone IS NOT NULL OR supprime_le IS NOT NULL)
 }
+note right of Utilisateur
+  Migration 016 (6-A) : colonnes nouvelles
+  nullables en base, exigées par l'API (D12).
+  CLIENT : prénom seul (option B).
+  Suppression d'un client : identité effacée,
+  supprime_le renseigné (D7).
+end note
 
 class Chauffeur {
   id : UUID <<PK>>
@@ -53,11 +70,18 @@ class Chauffeur {
   numero_permis : varchar
   statut : StatutValidation
   {field} note_moyenne : numeric(2,1)
+  {field} cin : varchar(8) <<unique>> [0..1]
+  permis_fin : date [0..1]
+  --
+  {field} CHECK (cin ~ '^[A-Z]{1,2}[0-9]{1,6}$')
 }
 note right of Chauffeur
   numero_permis = numéro du
   permis de confiance (D3, 19/12/2026),
-  pas du permis de conduire
+  pas du permis de conduire.
+  permis_fin = fin du permis de confiance (RM-22).
+  cin : entier pour ADMIN, masqué pour SUPPORT,
+  jamais renvoyé aux apps (RM-21).
 end note
 
 class TitulaireAgrement {
@@ -147,6 +171,7 @@ class Reservation {
   abscisse_pec_m : integer
   abscisse_depose_m : integer
   trajet_croise : boolean
+  tolerance_depose_m : integer [0..1]
   cle_idempotence : UUID <<unique>>
   demandee_le : timestamptz
   expire_le : timestamptz
@@ -179,12 +204,18 @@ class Signalement {
   reservation_id : UUID <<FK>>
   motif : text
   statut : varchar
+  cree_le : timestamptz
+  traite_par : UUID <<FK>> [0..1]
+  traite_le : timestamptz [0..1]
+  --
+  {field} CHECK (statut IN ('OUVERT', 'TRAITE', 'CLASSE'))
 }
 
 class Parametre {
   cle : varchar <<PK>>
   valeur : varchar
   modifie_le : timestamptz
+  modifie_par : UUID <<FK>> [0..1]
 }
 
 class PrevisionDemande {
@@ -221,4 +252,6 @@ Utilisateur "1" -- "*" Signalement : auteur
 Chauffeur "1" -- "*" Signalement : visé
 Ligne "1" -- "*" PrevisionDemande
 Utilisateur "1" -- "*" AppareilNotification
+Utilisateur "0..1" -- "*" Signalement : traité par
+Utilisateur "0..1" -- "*" Parametre : modifié par
 @enduml

@@ -548,5 +548,98 @@
   "chAbandonner": "Abandonner la course (appui long)",
   "chPositionIndisponible": "Position GPS indisponible : la position n'est plus envoyée.",
   "chPointClient": "Client",
-  "chPointTaxi": "Mon taxi"
+  "chPointTaxi": "Mon taxi",
+  "lienInscription": "Pas encore de compte ? S'inscrire",
+  "connexionChauffeurAide": "Votre compte est créé par l'administration. Connectez-vous avec le mot de passe temporaire reçu par SMS.",
+  "inscriptionTitre": "Créer un compte",
+  "champPrenom": "Prénom",
+  "prenomAide": "Le chauffeur l'utilisera pour vous appeler à la prise en charge.",
+  "prenomRequis": "Saisissez votre prénom",
+  "consentementCase": "J'ai lu la page de confidentialité et j'accepte le traitement de mes données.",
+  "consentementRequis": "Cochez cette case pour créer votre compte.",
+  "confidentialiteLien": "Lire la page de confidentialité",
+  "inscriptionBouton": "Créer mon compte",
+  "mdpTitre": "Changer le mot de passe",
+  "mdpObligatoireExplication": "Vous êtes connecté avec un mot de passe temporaire. Choisissez votre mot de passe pour continuer.",
+  "mdpTemporaireChamp": "Mot de passe temporaire",
+  "mdpActuelChamp": "Mot de passe actuel",
+  "mdpNouveauChamp": "Nouveau mot de passe",
+  "mdpConfirmationChamp": "Confirmez le mot de passe",
+  "mdpRegles": "Au moins {n} caractères, différent de votre numéro de téléphone.",
+  "@mdpRegles": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "mdpTropCourt": "Au moins {n} caractères.",
+  "@mdpTropCourt": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "mdpTropLong": "Au plus {n} caractères.",
+  "@mdpTropLong": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "mdpEgalTelephone": "Le mot de passe ne doit pas être votre numéro de téléphone.",
+  "mdpIdentique": "Choisissez un mot de passe différent de l'actuel.",
+  "mdpDifferents": "Les deux mots de passe ne sont pas identiques.",
+  "mdpBouton": "Enregistrer le mot de passe",
+  "mdpChange": "Mot de passe changé. Vos autres appareils devront se reconnecter.",
+  "profilTitre": "Mon profil",
+  "profilNote": "Note moyenne",
+  "profilSansNote": "Pas encore de note",
+  "profilCourses": "Courses terminées",
+  "profilTaxi": "Taxi",
+  "profilImmatriculation": "Immatriculation",
+  "profilFinAgrement": "Fin de l'agrément",
+  "profilFinPermis": "Fin du permis de confiance",
+  "profilCorrectionSupport": "Une information est fausse ? Contactez le support pour la corriger.",
+  "profilMembreDepuis": "Membre depuis",
+  "chHistoriqueTitre": "Mes services",
+  "chHistoriqueVide": "Aucun service terminé pour l'instant.",
+  "chHistoriquePlus": "Services plus anciens",
+  "chHistoriqueCourses": "{n, plural, =0{aucune course} =1{1 course} other{{n} courses}}",
+  "@chHistoriqueCourses": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "chDetailServiceTitre": "Détail du service",
+  "chDetailAucuneReservation": "Aucune réservation par l'app pendant ce service.",
+  "chTrajetCroise": "Trajet croisé",
+  "confidentialiteTitre": "Confidentialité",
+  "confDonneesTitre": "Données gardées",
+  "confDonneesTexte": "Votre prénom, votre numéro de téléphone, votre mot de passe (sous forme chiffrée, jamais lisible), vos réservations et les évaluations que vous donnez. Pour les chauffeurs, en plus : nom, numéro de CIN, permis de confiance, véhicule et agrément.",
+  "confUsageTitre": "À quoi elles servent",
+  "confUsageTexte": "À vous identifier, à mettre en relation clients et chauffeurs, à suivre les courses et à produire des statistiques anonymes par ligne. Votre position n'est utilisée que pendant une réservation et n'est pas conservée.",
+  "confChauffeurTitre": "Ce que voit le chauffeur",
+  "confChauffeurTexte": "Votre prénom, de l'acceptation de la réservation jusqu'à la dépose, et jamais votre numéro. Le CIN d'un chauffeur n'est visible que de l'administration ; le support n'en voit qu'une partie.",
+  "confConservationTitre": "Durées de conservation (provisoires)",
+  "confConservationTexte": "Compte : tant qu'il existe. Après suppression : identité effacée tout de suite, réservations anonymisées gardées 24 mois. Positions des taxis : jamais conservées. CIN : tant que le compte chauffeur existe. Journaux techniques : 30 jours. Ces durées sont provisoires et seront confirmées avant la mise en service.",
+  "confDroitsTitre": "Vos droits (loi 09-08)",
+  "confDroitsTexte": "Vous avez un droit d'accès, de rectification et d'opposition, et vous pouvez supprimer votre compte depuis votre profil. Pour toute demande, contactez le support. Vous pouvez aussi saisir la CNDP (Commission nationale de contrôle de la protection des données à caractère personnel).",
+  "confVersion": "Version du 19/12/2026",
+  "suppressionTitre": "Supprimer mon compte",
+  "suppressionExplication": "Votre prénom, votre numéro et votre mot de passe seront effacés. Vos anciennes réservations restent, sans votre identité, pour les statistiques. Une réservation en cours doit d'abord être terminée ou annulée. Saisissez votre mot de passe pour confirmer.",
+  "suppressionBouton": "Supprimer",
+  "annuler": "Annuler",
+  "chClientPrenom": "Client : {prenom}",
+  "@chClientPrenom": {
+    "placeholders": {
+      "prenom": {
+        "type": "String"
+      }
+    }
+  }
 }

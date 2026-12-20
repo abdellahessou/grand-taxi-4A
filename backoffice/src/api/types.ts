@@ -6,7 +6,13 @@ export interface ChauffeurDossier {
   id: string;
   utilisateurId: string;
   telephone: string;
+  prenom: string | null;
+  nom: string | null;
+  /** RM-21 : la route est réservée à l'ADMIN, le CIN y est donc en entier. */
+  cin: string | null;
+  /** D3 a : numéro du permis de confiance. */
   numeroPermis: string;
+  permisFin: string | null;
   statut: StatutValidation;
   suspendu: boolean;
   vehicules: {
@@ -84,10 +90,54 @@ export interface Statistiques {
 
 export interface Compte {
   id: string;
-  telephone: string;
+  /** null seulement pour un compte supprimé, que l'API ne liste plus (D7 a). */
+  telephone: string | null;
   role: 'CLIENT' | 'CHAUFFEUR' | 'ADMIN' | 'SUPPORT';
+  prenom?: string | null;
+  nom?: string | null;
+  /** RM-21 : chauffeurs seulement ; en entier pour l'ADMIN, masqué (AB12****) pour le SUPPORT. */
+  cin?: string | null;
+  motDePasseTemporaire?: boolean;
   suspendu: boolean;
   creeLe: string;
+}
+
+/** RM-20 : réponse de la création d'un chauffeur et de la réinitialisation par le support. */
+export interface MotDePasseTemporaire {
+  motDePasseTemporaire: string;
+  expireLe: string;
+}
+
+/** EF-50 : formulaire de création d'un compte chauffeur (D2 a). */
+export interface CreationChauffeur {
+  prenom: string;
+  nom: string;
+  cin: string;
+  telephone: string;
+  permisConfiance: { numero: string; dateFin: string };
+  vehicule: { immatriculation: string; numeroTaxi: string; capacite?: number };
+  agrement: { numero: string; dateFin: string; titulaireNom: string; titulaireTelephone?: string };
+}
+
+export interface ChauffeurCree extends MotDePasseTemporaire {
+  chauffeur: { id: string; utilisateurId: string; statut: StatutValidation };
+  agrement: { id: string; numero: string; statut: StatutValidation; existant: boolean };
+  vehicule: { id: string; immatriculation: string; statut: StatutValidation; existant: boolean };
+}
+
+/** EF-54 / RM-22 : pièce qui expire dans les 30 jours ou a expiré. */
+export interface Echeance {
+  type: 'PERMIS' | 'AGREMENT';
+  dateFin: string;
+  joursRestants: number;
+  chauffeur: { id: string; utilisateurId: string; prenom: string | null; nom: string | null; telephone: string } | null;
+  agrement: {
+    id: string;
+    numero: string;
+    titulaire: string;
+    immatriculation: string | null;
+    numeroTaxi: string | null;
+  } | null;
 }
 
 export type StatutSignalement = 'OUVERT' | 'TRAITE' | 'CLASSE';

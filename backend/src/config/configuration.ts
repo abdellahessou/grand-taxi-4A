@@ -2,6 +2,7 @@ import { Bbox, lireBbox } from '../lignes/geojson';
 import { lireOriginesCors } from './cors';
 import { lireIdentifiantsFirebase } from './firebase';
 import { lireTrustProxy } from './proxy';
+import { AdaptateurSms, lireAdaptateurSms } from '../sms/sms';
 
 export interface Configuration {
   port: number;
@@ -20,6 +21,8 @@ export interface Configuration {
   trustProxy: number | null;
   /** 5E (D1 a) : chemin de la clé du compte de service Firebase, ou null (journal). */
   firebaseIdentifiants: string | null;
+  /** 6-A (EF-52) : adaptateur d'envoi des SMS ; « journal » seulement en V1. */
+  smsAdaptateur: AdaptateurSms;
 }
 
 function entierPositif(env: Record<string, unknown>, cle: string, defaut: number): number {
@@ -48,6 +51,7 @@ export function validerEnvironnement(env: Record<string, unknown>): Record<strin
   lireOriginesCors(env.CORS_ORIGINES);
   lireTrustProxy(env.TRUST_PROXY);
   lireIdentifiantsFirebase(env.FIREBASE_IDENTIFIANTS);
+  lireAdaptateurSms(env.SMS_ADAPTATEUR);
   // HS256 : un secret court se casse par force brute hors ligne à partir d'un seul jeton.
   if ((env.JWT_SECRET as string).length < 32) {
     throw new Error('JWT_SECRET trop court : 32 caractères minimum');
@@ -67,4 +71,5 @@ export default (): Configuration => ({
   corsOrigines: lireOriginesCors(process.env.CORS_ORIGINES),
   trustProxy: lireTrustProxy(process.env.TRUST_PROXY),
   firebaseIdentifiants: process.env.FIREBASE_IDENTIFIANTS?.trim() || null,
+  smsAdaptateur: lireAdaptateurSms(process.env.SMS_ADAPTATEUR),
 });
