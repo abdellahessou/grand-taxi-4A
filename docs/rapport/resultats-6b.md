@@ -53,7 +53,7 @@ Le 409 `SERVICES_OUVERTS` renvoie la liste des services (numéro de taxi, télé
 
 Pour la suppression, une ligne est « jamais utilisée » si aucun `service_taxi` ne la référence ; toute réservation passant par un service, ce critère les couvre aussi. Sinon 409 `LIGNE_UTILISEE` avec le nombre de services. Les arrêts, l'historique des tarifs et les prévisions de demande de la ligne sont supprimés avec elle. Si un service était créé entre le comptage et le `DELETE`, la clé étrangère `service_taxi.ligne_id` refuserait la suppression (23503), traduite elle aussi en 409.
 
-À l'import, le format accepte une propriété facultative `tarif_nuit_dh`, écrite par l'export. Au réimport, le tarif de nuit existant est gardé si le fichier n'en donne pas (avant 6-B, il était remis à `NULL`), et un changement de tarif entre dans l'historique avec son auteur. Le script `npm run importer:geojson` passe par le même code, sans auteur et sans la garde des services ouverts.
+À l'import, seule une nouvelle ligne prend les tarifs du fichier : `tarif_dh`, et la propriété facultative `tarif_nuit_dh`, que l'export écrit. Pour une ligne qui existe déjà, `POST /admin/lignes` et `npm run importer:geojson` remplacent le sens, le tracé et les arrêts sans toucher aux tarifs. Ceux-ci ne changent que dans le back-office, avec leur historique. Avant 6-B, un réimport remettait le tarif de jour du fichier et effaçait le tarif de nuit. Le script passe par le même code, sans auteur : il ne change ni `modifie_par` ni `modifie_le`, et n'a pas la garde des services ouverts.
 
 `GET /lignes/:id` renvoie `modification` (auteur et date) seulement à l'ADMIN : le téléphone d'un administrateur ne sort pas vers les apps.
 
@@ -69,7 +69,7 @@ Pour la suppression, une ligne est « jamais utilisée » si aucun `service_taxi
 | Partie | Commande | Résultat |
 |---|---|---|
 | API, tests unitaires | `npm test` | 287 réussis, dont 1 pour 6-B (`tarif_nuit_dh` à l'import) |
-| API, tests d'intégration | `npm run test:int` | 14 suites, 198 réussis, dont 13 pour 6-B |
+| API, tests d'intégration | `npm run test:int` | 14 suites, 200 réussis, dont 15 pour 6-B |
 | API, concurrence sur les places | `npm run test:concurrence` | 1 réussi (ENF-01, 100 essais de 50 clients) |
 | Back-office | `npm test` (vitest), `tsc`, eslint, build | 39 réussis, dont 13 pour 6-B, sans erreur |
 | Apps Flutter | | non relancées : aucun fichier de l'app n'a changé ; l'API ajoute seulement trois champs aux réservations |
@@ -79,6 +79,7 @@ Pour la suppression, une ligne est « jamais utilisée » si aucun `service_taxi
 - les droits : SUPPORT et CLIENT reçoivent 403 sur les 6 routes ;
 - l'export : la copie importée a le même tracé, la même longueur et les mêmes abscisses que la ligne d'origine ;
 - les tarifs : historique avec l'auteur, pas d'entrée pour un enregistrement identique, 400 sur 7 corps invalides, 404 sur une ligne inconnue ;
+- l'import d'une ligne existante, par l'API puis par le chemin du script, avec d'autres tarifs dans le fichier : le tracé change, les tarifs du back-office (8 DH et 12 DH) restent, l'historique garde une seule entrée ; une nouvelle ligne prend les tarifs du fichier, tarif de nuit compris ;
 - le prix figé : 2 places de jour à 6 DH (12 DH), 3 places de nuit à 9 DH (27 DH), 1 place de nuit sans tarif de nuit à 8 DH (tarif de jour) ; les deux premières gardent leur prix après le changement de tarif, dans `GET /reservations` comme dans le détail du service passé (EF-58) ;
 - `est_de_nuit` à 10 instants : 19:59:59 et 06:00 hors nuit, 20:00 et 05:59:59 de nuit, une plage de jour (8 h à 17 h) et une plage vide ;
 - les renommages, avec 409 sur un nom déjà pris dans une autre casse ;
@@ -94,11 +95,19 @@ Les tests ont tourné sur PostgreSQL 16 et PostGIS 3.4, et avec Node 24. La CI u
 
 `09_modele_donnees.puml` reçoit la classe `TarifLigneHistorique` (composition depuis `Ligne`), `modifie_par` et `modifie_le` sur `Ligne`, et `tarif_place_dh` et `tarif_nuit` sur `Reservation`. L'image SVG a été modifiée à la main dans le style existant : boîtes `Ligne` et `Reservation` agrandies, `Arret`, `TransitionEtat` et `Evaluation` décalées de 32 px, nouvelle boîte à droite, page agrandie de 32 px. Le PNG est régénéré à partir du SVG (`rsvg-convert -z 2`). Les contraintes ajoutées (tarifs positifs, unicité des noms) ne figurent pas sur l'image, faute de place dans les boîtes `Ligne` et `Ville`.
 
+Le script `docs/uml/verifier_09.py` compare l'image au `.puml`, qui reste la référence : classes et énumérations, attributs et contraintes dans l'ordre, notes, associations (les deux boîtes reliées, les multiplicités à chaque bout, le losange de composition du bon côté, le rôle), bouts de trait sur le bord d'une boîte et absence de chevauchement. Le script utilisé en 6-A n'avait pas été versionné : celui-ci a été réécrit pour 6-B et ajouté au dépôt.
+
+| Comparaison | Résultat |
+|---|---|
+| `.puml` et image de `main` (6-A) | 17 classes, 5 énumérations, 145 lignes, 2 notes, 21 associations ; aucun écart, comme en 6-A |
+| `.puml` et image de 6-B | 18 classes, 5 énumérations, 157 lignes, 2 notes, 22 associations ; aucun écart |
+| contrôle : `.puml` de 6-B contre l'image de `main` | 4 écarts trouvés (attributs de `Ligne` et de `Reservation`, classe `TarifLigneHistorique` et sa composition absentes) |
+
 ## 7. Limites connues
 
 - Les prix des réservations antérieures à 6-B sont reconstitués (D2), pas enregistrés à l'époque.
 - La plage de nuit (HR-18) et le tarif d'un trajet croisé (HR-19 : tarif de la ligne du taxi) restent des hypothèses à faire valider.
-- `npm run importer:geojson` remet le tarif de jour du fichier, même si l'administrateur l'a changé dans le back-office. L'historique garde la trace du changement, sans auteur.
+- `npm run importer:geojson` remplace le tracé et les arrêts sans vérifier qu'aucun service n'est ouvert : il faut le lancer hors service. Ses changements de tracé ne laissent pas de trace dans `modifie_par` ni `modifie_le`.
 - Après un renommage, réimporter l'ancien fichier GeoJSON crée une seconde ligne, puisque l'import reconnaît une ligne par son nom. L'écran le dit.
 - `modifie_par` et `modifie_le` de la ligne gardent seulement la dernière modification. L'historique complet n'existe que pour les tarifs (P6, journal plus large, non retenu).
 - Un mauvais mot de passe actuel renvoie 401 sur `PATCH /moi/mot-de-passe`. Le client du back-office le prend pour un jeton expiré : il rafraîchit sa session et rejoue la requête une fois avant d'afficher l'erreur. Cela compte deux essais sur la limite de 5 par minute.

@@ -125,9 +125,11 @@ export async function obtenirVille(client: PoolClient, nom: string, bbox: Bbox):
 
 /**
  * Crée ou remplace une ligne (clé : ville + nom, sans tenir compte de la casse) et ses arrêts.
- * Renvoie son id et si elle est nouvelle. 6-B : au remplacement, le tarif de nuit est gardé si
- * le fichier n'en donne pas, et un changement de tarif entre dans tarif_ligne_historique
- * (auteur : l'admin pour POST /admin/lignes, NULL pour le script d'import).
+ * Renvoie son id et si elle est nouvelle.
+ * 6-B : seule une nouvelle ligne prend les tarifs du fichier (tarif_dh, tarif_nuit_dh
+ * facultatif). Pour une ligne existante, l'import remplace le sens, le tracé et les arrêts mais
+ * ne touche pas aux tarifs : ils se modifient dans le back-office (EF-72), avec leur historique.
+ * Un réimport ne peut donc pas écraser un tarif changé par l'administrateur.
  */
 export async function enregistrerLigne(
   client: PoolClient,
@@ -137,31 +139,23 @@ export async function enregistrerLigne(
 ): Promise<{ id: string; cree: boolean }> {
   const geojson = JSON.stringify({ type: 'LineString', coordinates: l.coordonnees });
   // La longueur se calcule en geography pour obtenir des mètres réels (et non des degrés).
-  const existante = await client.query<{ id: string; jour: number; nuit: number | null }>(
-    `SELECT id, tarif_dh::float AS jour, tarif_nuit_dh::float AS nuit
-       FROM ligne WHERE ville_id = $1 AND lower(nom) = lower($2) FOR UPDATE`,
+  const existante = await client.query<{ id: string }>(
+    'SELECT id FROM ligne WHERE ville_id = $1 AND lower(nom) = lower($2) FOR UPDATE',
     [villeId, l.nom],
   );
   let ligneId: string;
   if (existante.rows.length > 0) {
     ligneId = existante.rows[0].id;
-    const avant = existante.rows[0];
-    const nuit = l.tarifNuitDh ?? avant.nuit;
-    if (avant.jour !== l.tarifDh || avant.nuit !== nuit) {
-      await client.query(
-        `INSERT INTO tarif_ligne_historique
-           (ligne_id, ancien_jour_dh, ancien_nuit_dh, nouveau_jour_dh, nouveau_nuit_dh, modifie_par)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [ligneId, avant.jour, avant.nuit, l.tarifDh, nuit, auteur],
-      );
-    }
     await client.query(
       `UPDATE ligne
           SET sens = $2, trace = ST_SetSRID(ST_GeomFromGeoJSON($3), 4326),
               longueur_m = round(ST_Length(ST_SetSRID(ST_GeomFromGeoJSON($3), 4326)::geography)),
-              tarif_dh = $4, tarif_nuit_dh = $5, modifie_par = $6, modifie_le = now()
+              -- Le script d'import (auteur NULL) ne compte pas comme une modification du
+              -- back-office : modifie_par et modifie_le ne changent qu'avec un auteur.
+              modifie_par = COALESCE($4, modifie_par),
+              modifie_le = CASE WHEN $4::uuid IS NULL THEN modifie_le ELSE now() END
         WHERE id = $1`,
-      [ligneId, l.sens, geojson, l.tarifDh, nuit, auteur],
+      [ligneId, l.sens, geojson, auteur],
     );
     await client.query('DELETE FROM arret WHERE ligne_id = $1', [ligneId]);
   } else {
