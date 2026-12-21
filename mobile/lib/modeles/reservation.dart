@@ -76,6 +76,9 @@ class Reservation {
     required this.noteDonnee,
     this.prenomClient,
     this.transitions = const [],
+    this.trajetCroise = false,
+    this.destinationClient,
+    this.marcheArriveeM,
   });
 
   factory Reservation.fromJson(Json json) {
@@ -85,6 +88,7 @@ class Reservation {
     }
 
     final transitions = json['transitions'];
+    final destination = json['destinationClient'];
     return Reservation(
       id: lireChamp<String>(json, 'id'),
       serviceId: lireChamp<String>(json, 'serviceId'),
@@ -105,6 +109,9 @@ class Reservation {
       noteChauffeur: lireDoubleOuNul(json, 'noteChauffeur'),
       noteDonnee: (json['noteDonnee'] as num?)?.toInt(),
       prenomClient: json['prenomClient'] as String?,
+      trajetCroise: json['trajetCroise'] == true,
+      destinationClient: destination is Map ? point('destinationClient') : null,
+      marcheArriveeM: (json['marcheArriveeM'] as num?)?.round(),
       transitions: transitions == null
           ? const []
           : lireListe(
@@ -138,6 +145,12 @@ class Reservation {
   final String? prenomClient;
   final List<TransitionReservation> transitions;
 
+  /// RM-09 (6-C) : depose est le point de descente sur le tracé ; destinationClient le point
+  /// choisi par le client (null avant 6-C), marcheArriveeM la marche qui reste (vol d'oiseau).
+  final bool trajetCroise;
+  final LatLng? destinationClient;
+  final int? marcheArriveeM;
+
   /// D2 (a) : durée totale de la demande, calculée avec deux heures du serveur.
   Duration get dureeDemande => expireLe.difference(demandeeLe);
 
@@ -160,6 +173,9 @@ class Reservation {
     noteDonnee: noteDonnee ?? this.noteDonnee,
     prenomClient: prenomClient,
     transitions: transitions,
+    trajetCroise: trajetCroise,
+    destinationClient: destinationClient,
+    marcheArriveeM: marcheArriveeM,
   );
 }
 
@@ -196,6 +212,7 @@ class ParametresPublics {
     required this.positionArretS,
     this.arretVitesseKmh = 5,
     this.terminusDistanceM = 300,
+    this.marcheMaxM = 500,
   });
 
   factory ParametresPublics.fromJson(Json json) => ParametresPublics(
@@ -204,6 +221,7 @@ class ParametresPublics {
     positionArretS: lireChamp<num>(json, 'position_arret_s').toInt(),
     arretVitesseKmh: (json['arret_vitesse_kmh'] as num? ?? parDefaut.arretVitesseKmh).toDouble(),
     terminusDistanceM: (json['terminus_distance_m'] as num? ?? parDefaut.terminusDistanceM).toInt(),
+    marcheMaxM: (json['marche_max_m'] as num? ?? parDefaut.marcheMaxM).toDouble(),
   );
 
   /// Valeurs des migrations 004, 010 et 013, si A6 est injoignable. L'app chauffeur ne
@@ -225,4 +243,7 @@ class ParametresPublics {
 
   /// 5C, D6 a : le bouton du terminus n'apparaît qu'à cette distance de la fin du tracé.
   final int terminusDistanceM;
+
+  /// RM-09 (6-C) : une destination est acceptée jusqu'à cette distance d'un tracé.
+  final double marcheMaxM;
 }

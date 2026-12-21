@@ -37,11 +37,15 @@ class Candidat {
     required this.nonAJour,
     required this.ageS,
     required this.position,
-    this.ligneCroisee = false,
+    this.trajetCroise = false,
+    this.marcheDepartM = 0,
+    this.marcheArriveeM = 0,
+    this.pointDescente,
   });
 
   factory Candidat.fromJson(Json json) {
     final p = lireObjet(json['position'], 'position du taxi');
+    final descente = json['pointDescente'];
     return Candidat(
       serviceId: lireChamp<String>(json, 'serviceId'),
       ligneId: lireChamp<String>(json, 'ligneId'),
@@ -53,8 +57,14 @@ class Candidat {
       nonAJour: lireChamp<bool>(json, 'nonAJour'),
       ageS: lireChamp<num>(json, 'ageS').round(),
       position: LatLng(lireDouble(p, 'lat'), lireDouble(p, 'lon')),
-      // Trajets croisés en S11–S12 : l'API ne l'envoie pas encore, faux par défaut.
-      ligneCroisee: json['ligneCroisee'] == true,
+      // RM-09 (6-C) : trajet croisé et marches à vol d'oiseau (HR-20) ; absents d'une API
+      // antérieure à 6-C, d'où les valeurs par défaut.
+      trajetCroise: json['trajetCroise'] == true,
+      marcheDepartM: (json['marcheDepartM'] as num? ?? 0).round(),
+      marcheArriveeM: (json['marcheArriveeM'] as num? ?? 0).round(),
+      pointDescente: descente is Map
+          ? LatLng(lireDouble(lireObjet(descente), 'lat'), lireDouble(lireObjet(descente), 'lon'))
+          : null,
     );
   }
 
@@ -70,7 +80,18 @@ class Candidat {
   final bool nonAJour;
   final int ageS;
   final LatLng position;
-  final bool ligneCroisee;
+
+  /// RM-09 : descente à plus de corridor_m de la destination, fin à pied.
+  final bool trajetCroise;
+  final int marcheDepartM;
+  final int marcheArriveeM;
+  final LatLng? pointDescente;
+
+  /// Marche totale (départ et arrivée) en minutes, à 1,2 m/s (HR-20) ; 0 sous 100 m.
+  int get marcheMin {
+    final m = marcheDepartM + marcheArriveeM;
+    return m < 100 ? 0 : (m / 1.2 / 60).ceil();
+  }
 
   /// ETA arrondie à la minute supérieure, au moins 1 (« 0 min » ne veut rien dire).
   int get etaMin => (etaS / 60).ceil().clamp(1, 999);

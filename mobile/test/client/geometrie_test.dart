@@ -72,6 +72,34 @@ void main() {
       expect(d!.ligne.resume.id, 'Nord');
     });
 
+    test('RM-09 (6-C) : appui accepté jusqu’à marche_max_m, refusé au-delà', () {
+      // Appui à ≈ 370 m à l’est de « Sud » (−6.85) : hors corridor, dans la marche maximale.
+      const appui = LatLng(33.97, -6.846);
+      expect(
+        ramenerSurLigne(appui: appui, depart: depart, lignes: [sud, nord], corridorM: 300),
+        isNull,
+      );
+      final d = ramenerSurLigne(
+        appui: appui,
+        depart: depart,
+        lignes: [sud, nord],
+        corridorM: 300,
+        marcheMaxM: 500,
+      );
+      expect(d!.ligne.resume.id, 'Sud');
+      expect(d.projection.distanceM, closeTo(370, 15));
+      expect(
+        ramenerSurLigne(
+          appui: const LatLng(33.97, -6.843),
+          depart: depart,
+          lignes: [sud, nord],
+          corridorM: 300,
+          marcheMaxM: 500,
+        ),
+        isNull,
+      );
+    });
+
     test('appui à plus de corridor_m de tout tracé : refusé', () {
       final d = ramenerSurLigne(
         appui: const LatLng(33.97, -6.83), // ≈ 1,8 km à l’est
@@ -108,9 +136,14 @@ void main() {
   });
 
   group('modèles 5B', () {
-    test('Candidat : ligneCroisee absent = faux, true seulement si l’API l’envoie', () {
-      expect(Candidat.fromJson(candidatApi()).ligneCroisee, isFalse);
-      expect(Candidat.fromJson(candidatApi(ligneCroisee: true)).ligneCroisee, isTrue);
+    test('Candidat : trajetCroise absent = faux ; marches lues (RM-09, 6-C)', () {
+      expect(Candidat.fromJson(candidatApi()).trajetCroise, isFalse);
+      final croise = Candidat.fromJson(candidatApi(trajetCroise: true, marcheArriveeM: 420));
+      expect(croise.trajetCroise, isTrue);
+      // (40 + 420) m à 1,2 m/s = 383 s → 7 min.
+      expect(croise.marcheMin, 7);
+      // Sous 100 m de marche en tout : rien à afficher.
+      expect(Candidat.fromJson(candidatApi()).marcheMin, 0);
       final c = Candidat.fromJson(candidatApi(etaS: 61));
       expect(c.etaMin, 2);
       expect(c.noteChauffeur, 4.6);

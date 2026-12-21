@@ -32,6 +32,16 @@ class PageFin extends ConsumerWidget {
                   ?.copyWith(fontWeight: FontWeight.w800),
             ),
             Text(t.finDetail(t.places(r.nbPlaces), r.ligneNom), textAlign: TextAlign.center),
+            // RM-09 (6-C) : fin à pied après un trajet croisé (ou une descente un peu loin).
+            if ((r.marcheArriveeM ?? 0) >= 50)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  t.finMarche(r.marcheArriveeM!),
+                  key: const Key('fin-marche'),
+                  textAlign: TextAlign.center,
+                ),
+              ),
             const SizedBox(height: 32),
             BlocNotation(
               reservation: r,

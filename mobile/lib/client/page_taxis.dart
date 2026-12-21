@@ -140,15 +140,18 @@ class _CarteTaxi extends StatelessWidget {
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       Text('${c.ligneNom} · $note'),
-                      if (c.ligneCroisee)
+                      // RM-09 (6-C) : fin à pied, au choix du client.
+                      if (c.trajetCroise)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
-                            t.ligneCroisee,
+                            t.trajetCroise(c.marcheArriveeM),
                             key: const Key('etiquette-ligne-croisee'),
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
+                      if (c.marcheMin > 0)
+                        Text(t.marcheMinutes(c.marcheMin), key: const Key('marche-totale')),
                       if (grise)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),

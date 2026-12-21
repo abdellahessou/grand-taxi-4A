@@ -1,3 +1,4 @@
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,6 +29,8 @@ class PageSuivi extends ConsumerWidget {
     if (r == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final client = ref.watch(positionClientProvider).value;
     final taxi = r.etat == EtatReservation.aBord ? null : e.taxi;
+    // Fin à pied affichée au-delà de 30 m (en dessous, la descente est « à destination »).
+    final destination = (r.marcheArriveeM ?? 0) > 30 ? r.destinationClient : null;
 
     return Scaffold(
       body: Column(
@@ -39,9 +42,21 @@ class PageSuivi extends ConsumerWidget {
               ligneSeule: r.ligneNom,
               centre: r.priseEnCharge,
               zoom: 14.5,
+              // RM-09 (6-C) : priseEnCharge et depose sont sur le tracé (montée, descente) ;
+              // la fin à pied jusqu'à la destination choisie est en pointillé.
+              traits: [
+                if (destination != null)
+                  Polyline(
+                    points: [r.depose, destination],
+                    strokeWidth: 4,
+                    color: Colors.black87,
+                    pattern: const StrokePattern.dotted(),
+                  ),
+              ],
               marqueurs: [
                 marqueurPoint(r.priseEnCharge, Couleurs.bleu, taille: 20),
-                marqueurDestination(r.depose),
+                if (destination != null) marqueurPoint(r.depose, Colors.black87, taille: 14),
+                marqueurDestination(destination ?? r.depose),
                 if (client != null)
                   marqueurPoint(
                     client,
@@ -104,6 +119,18 @@ class _Panneau extends ConsumerWidget {
               const SizedBox(height: 12),
               FriseEtats(r.etat),
               const SizedBox(height: 12),
+              if (etat.taxiEnDeviation)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    t.suiviDeviation,
+                    key: const Key('bandeau-deviation'),
+                    style: const TextStyle(
+                      color: Couleurs.voyantAttente,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               if (etat.positionTaxiIndisponible && !aBord)
                 Text(
                   t.suiviPositionIndisponible,

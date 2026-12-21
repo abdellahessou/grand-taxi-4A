@@ -177,6 +177,28 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ligneCroisee => 'Ligne croisée';
 
   @override
+  String trajetCroise(int metres) {
+    return 'Ligne croisée · descente à $metres m de votre destination';
+  }
+
+  @override
+  String marcheMinutes(int minutes) {
+    return '$minutes min à pied en tout';
+  }
+
+  @override
+  String finMarche(int metres) {
+    return 'Il vous reste environ $metres m à pied jusqu\'à votre destination.';
+  }
+
+  @override
+  String get suiviDeviation =>
+      'Votre taxi a quitté sa ligne (travaux ou imprévu). Vous pouvez annuler sans que cela compte contre vous.';
+
+  @override
+  String get chDeviation => 'Hors ligne : vous n\'êtes plus proposé aux clients';
+
+  @override
   String nonAJour(int s) {
     return 'Position non à jour depuis $s s';
   }

@@ -28,6 +28,7 @@ class CarteLignes extends ConsumerWidget {
     this.legende = true,
     this.ligneSeule,
     this.marqueurs = const [],
+    this.traits = const [],
     this.surAppuiLong,
     this.centre = centreRabat,
     this.zoom = 12.5,
@@ -42,6 +43,9 @@ class CarteLignes extends ConsumerWidget {
 
   /// Marqueurs ajoutés par l'écran (départ, destination, taxi, client…).
   final List<Marker> marqueurs;
+
+  /// Traits ajoutés par l'écran, au-dessus des tracés (6-C : fin à pied du trajet croisé).
+  final List<Polyline> traits;
 
   /// D1 (b) : appui long sur la carte.
   final void Function(LatLng point)? surAppuiLong;
@@ -79,6 +83,7 @@ class CarteLignes extends ConsumerWidget {
               polylines: [
                 for (final (i, l) in donnees)
                   Polyline(points: l.trace, strokeWidth: 5, color: couleurLigne(i)),
+                ...traits,
               ],
             ),
             MarkerLayer(
