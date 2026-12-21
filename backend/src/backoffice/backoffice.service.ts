@@ -10,7 +10,8 @@ import { StatutSignalement } from './dto/backoffice.dto';
  * D8 a (5D) : seuils modifiables depuis le back-office (EF-29), avec leurs bornes. Les bornes
  * sont des hypothèses de travail (CDC 2B, HR-13), à confirmer par le terrain et le simulateur.
  * detour_max_s n'y figure pas : l'encadrant a tranché, aucun détour du taxi (RM-09).
- * marche_max_m et la déviation (RM-16) s'ajouteront en S11–S12.
+ * 6-C : marche_max_m (RM-09) et deviation_s (RM-16). Leurs bornes complètent HR-13 et restent
+ * des hypothèses ; la marche maximale ne peut pas être plus petite que le corridor.
  */
 export const PARAMETRES_MODIFIABLES = {
   expiration_demande_s: {
@@ -30,6 +31,18 @@ export const PARAMETRES_MODIFIABLES = {
     max: 600,
     unite: 's',
     libelle: 'Attente au point de prise en charge avant « client absent » (RM-07)',
+  },
+  marche_max_m: {
+    min: 100,
+    max: 1000,
+    unite: 'm',
+    libelle: 'Marche maximale entre la descente et la destination (trajet croisé, RM-09)',
+  },
+  deviation_s: {
+    min: 15,
+    max: 120,
+    unite: 's',
+    libelle: 'Durée hors corridor avant de déclarer un taxi en déviation (RM-16)',
   },
 } as const;
 
@@ -176,7 +189,8 @@ export class BackofficeService {
 
   /**
    * EF-34 / RM-08 : clients qui annulent après l'acceptation du chauffeur, au moins [min] fois
-   * sur les [jours] derniers jours (D10 a : seuil d'hypothèse, passé dans la requête).
+   * sur les [jours] derniers jours (D10 a : seuil d'hypothèse, passé dans la requête). Une
+   * annulation faite pendant une déviation du taxi ne compte pas (RM-16, 6-C).
    */
   async annulations(jours: number, min: number) {
     const r = await this.db.query(
@@ -187,6 +201,7 @@ export class BackofficeService {
          FROM reservation r
          JOIN utilisateur u ON u.id = r.client_id
         WHERE r.etat = 'ANNULEE' AND r.motif_annulation = 'CLIENT'
+          AND NOT r.pendant_deviation
           AND r.demandee_le >= now() - make_interval(days => $1)
           AND EXISTS (SELECT 1 FROM transition_etat t
                        WHERE t.reservation_id = r.id AND t.vers = 'ACCEPTEE')
@@ -231,6 +246,18 @@ export class BackofficeService {
     const { min, max, unite } = PARAMETRES_MODIFIABLES[cle];
     if (valeur < min || valeur > max) {
       throw new BadRequestException(`${cle} : entre ${min} et ${max} ${unite}`);
+    }
+    // 6-C (RM-09) : une destination dans le corridor doit rester atteignable ; la marche
+    // maximale ne descend donc jamais sous le corridor.
+    if (cle === 'corridor_m' || cle === 'marche_max_m') {
+      const s = await this.parametres.seuils();
+      const corridor = cle === 'corridor_m' ? valeur : s.corridor_m;
+      const marche = cle === 'marche_max_m' ? valeur : s.marche_max_m;
+      if (marche < corridor) {
+        throw new BadRequestException(
+          `marche_max_m (${marche} m) ne peut pas être inférieur à corridor_m (${corridor} m)`,
+        );
+      }
     }
     await this.db.query(
       `UPDATE parametre SET valeur = $2, modifie_le = now(), modifie_par = $3 WHERE cle = $1`,
