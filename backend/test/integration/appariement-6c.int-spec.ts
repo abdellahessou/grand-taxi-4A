@@ -9,6 +9,7 @@ import { AppModule } from '../../src/app.module';
 import { configurerApp } from '../../src/app.setup';
 import { JetonsService } from '../../src/auth/jetons.service';
 import { cleTaxi } from '../../src/etat-taxi/etat-taxi.store';
+import { JournalNotificateur } from '../../src/notifications/notificateur';
 import { REDIS } from '../../src/redis/redis.module';
 import { INTERVALLE_MIN_MS } from '../../src/temps-reel/regles';
 import { Compte, Fixtures, Taxi } from '../support/fixtures';
@@ -29,6 +30,7 @@ let redis: Redis;
 let fx: Fixtures;
 let urlApi: string;
 let ligneId: string;
+let journal: JournalNotificateur;
 const sockets: Socket[] = [];
 
 type Point = { lon: number; lat: number };
@@ -119,18 +121,24 @@ async function abscisse(p: Point, apres: number | null = null): Promise<number> 
 
 let dernierHorodatage = 0;
 
-/** Envoie la position du taxi à l'abscisse m (même procédé que temps-reel-4d). */
-async function position(s: Socket, taxi: Taxi, m: number, extra: Record<string, unknown> = {}) {
+type Accuse = { ok: boolean; abscisse?: number; horsTrace?: boolean; enDeviation?: boolean };
+
+/** Envoie une position du taxi en un point (même procédé que temps-reel-4d pour le délai). */
+async function positionEn(s: Socket, taxi: Taxi, pt: Point, extra: Record<string, unknown> = {}) {
   const vu = await redis.hget(cleTaxi(taxi.serviceId), 'last_seen');
   if (vu) await redis.hset(cleTaxi(taxi.serviceId), 'last_seen', Number(vu) - INTERVALLE_MIN_MS);
   dernierHorodatage = Math.max(Date.now(), dernierHorodatage + 1);
-  const pt = await pointA(m);
   return s.timeout(5000).emitWithAck('position', {
     ...pt,
     vitesse: 0,
     horodatage: dernierHorodatage,
     ...extra,
-  }) as Promise<{ ok: boolean; abscisse?: number }>;
+  }) as Promise<Accuse>;
+}
+
+/** Envoie la position du taxi à l'abscisse m. */
+async function position(s: Socket, taxi: Taxi, m: number, extra: Record<string, unknown> = {}) {
+  return positionEn(s, taxi, await pointA(m), extra);
 }
 
 async function etat(id: string): Promise<string> {
@@ -170,6 +178,7 @@ beforeAll(async () => {
   redis = app.get<Redis>(REDIS);
   fx = new Fixtures(pool, app.get(JetonsService));
   ligneId = await fx.ligneId(LIGNE);
+  journal = app.get(JournalNotificateur);
 });
 
 afterAll(async () => {
@@ -347,5 +356,187 @@ describe('RM-09 : trajet croisé avec fin à pied', () => {
     const lignes = r.body.lignes as { id: string; trajetCroise: boolean }[];
     expect(lignes.find((l) => l.id === ligneId)).toMatchObject({ trajetCroise: true });
     expect(lignes.find((l) => l.id === bc)).toMatchObject({ trajetCroise: true });
+  });
+});
+
+describe('RM-16 : déviation imposée', () => {
+  /** Fait comme si le taxi était hors corridor depuis ageS secondes. */
+  const horsTraceDepuis = (taxi: Taxi, ageS: number) =>
+    redis.hset(cleTaxi(taxi.serviceId), 'hors_trace_depuis', Date.now() - ageS * 1000);
+
+  const chercher = async (client: Compte) =>
+    (
+      await http()
+        .post('/recherches')
+        .set(bearer(client))
+        .send({ position: await pointA(3000), destination: await pointA(5600), nbPlaces: 1 })
+    ).body.candidats.map((c: { serviceId: string }) => c.serviceId) as string[];
+
+  it('exclusion à 30 s, avertissements, 409, annulation non comptée, puis retour', async () => {
+    const { taxi, ws } = await taxiEnRoute(1500);
+    const [reste, annule, autre] = await fx.clients(3);
+    const sReste = await connecter(reste);
+    const ids: string[] = [];
+    for (const c of [reste, annule]) {
+      const id = await demander(c, taxi, await pointA(3000), await pointA(5600));
+      expect((await action(taxi.chauffeur, id, 'accepter')).status).toBe(200);
+      ids.push(id);
+    }
+    expect(await chercher(autre)).toContain(taxi.serviceId);
+
+    // Première position à 400 m du tracé : abscisse gelée, pas encore de déviation.
+    const loin = await pointDecale(2000, 400);
+    expect(await positionEn(ws, taxi, loin)).toEqual({
+      ok: true,
+      abscisse: 1500,
+      aLaStation: false,
+      horsTrace: true,
+      enDeviation: false,
+    });
+    expect(await chercher(autre)).toContain(taxi.serviceId);
+
+    // 30 s plus tard (simulé) : déviation, avec les avertissements.
+    await horsTraceDepuis(taxi, 31);
+    const auClient = attendre<{ reservationId: string }>(sReste, 'taxi:deviation');
+    const auChauffeur = attendre<{ enDeviation: boolean }>(ws, 'deviation');
+    expect(await positionEn(ws, taxi, await pointDecale(2100, 450))).toMatchObject({
+      abscisse: 1500,
+      enDeviation: true,
+    });
+    expect(await auClient).toEqual({ serviceId: taxi.serviceId, reservationId: ids[0] });
+    expect(await auChauffeur).toEqual({ serviceId: taxi.serviceId, enDeviation: true });
+    expect(
+      journal.historique.some(
+        (n) => n.utilisateurId === reste.id && n.titre === 'Votre taxi a quitté sa ligne',
+      ),
+    ).toBe(true);
+    expect(await chercher(autre)).not.toContain(taxi.serviceId);
+    const refus = await http()
+      .post('/reservations')
+      .set(bearer(autre))
+      .send({
+        serviceId: taxi.serviceId,
+        nbPlaces: 1,
+        priseEnCharge: await pointA(3000),
+        depose: await pointA(5600),
+        cleIdempotence: randomUUID(),
+      });
+    expect(refus.status).toBe(409);
+    expect(refus.body.code).toBe('TAXI_EN_DEVIATION');
+
+    // Annulation pendant la déviation : ne compte pas pour RM-08.
+    expect((await action(annule, ids[1], 'annuler')).status).toBe(200);
+    const pd = await pool.query<{ pendant_deviation: boolean }>(
+      'SELECT pendant_deviation FROM reservation WHERE id = $1',
+      [ids[1]],
+    );
+    expect(pd.rows[0].pendant_deviation).toBe(true);
+
+    // Retour sur le tracé, plus loin que l'abscisse gelée.
+    const retour = attendre(sReste, 'taxi:retour-ligne');
+    const a = await position(ws, taxi, 2500);
+    expect(a).toMatchObject({ horsTrace: false, enDeviation: false });
+    expect(Math.abs(a.abscisse! - 2500)).toBeLessThanOrEqual(5);
+    expect(await retour).toEqual({ serviceId: taxi.serviceId, reservationId: ids[0] });
+    expect(await chercher(autre)).toContain(taxi.serviceId);
+    expect(await redis.hget(cleTaxi(taxi.serviceId), 'hors_trace_depuis')).toBeNull();
+  });
+
+  it('pas de déviation à la station', async () => {
+    const taxi = await fx.taxi(LIGNE);
+    const ws = await connecter(taxi.chauffeur);
+    await position(ws, taxi, 50);
+    await horsTraceDepuis(taxi, 60);
+    expect(await positionEn(ws, taxi, await pointDecale(1000, 400))).toMatchObject({
+      horsTrace: false,
+      enDeviation: false,
+    });
+  });
+
+  it('pas de déviation après le terminus sans réservation, mais bien avec une réservation', async () => {
+    const libre = await taxiEnRoute(6100);
+    await horsTraceDepuis(libre.taxi, 60);
+    const dehors = await pointDecale(5600, 450);
+    expect(await positionEn(libre.ws, libre.taxi, dehors)).toMatchObject({
+      horsTrace: false,
+      enDeviation: false,
+    });
+
+    const occupe = await taxiEnRoute(5000);
+    const [client] = await fx.clients(1);
+    const id = await demander(client, occupe.taxi, await pointA(5200), await pointA(6250));
+    expect((await action(occupe.taxi.chauffeur, id, 'accepter')).status).toBe(200);
+    await position(occupe.ws, occupe.taxi, 6100);
+    await horsTraceDepuis(occupe.taxi, 60);
+    expect(await positionEn(occupe.ws, occupe.taxi, dehors)).toMatchObject({
+      horsTrace: true,
+      enDeviation: true,
+    });
+  });
+
+  it('la dépose automatique ne part pas pendant la déviation ; « Je descends ici » garde la position réelle', async () => {
+    const { taxi, ws } = await taxiEnRoute(800);
+    const [client] = await fx.clients(1);
+    const id = await demander(client, taxi, await pointA(900), await pointA(5600));
+    expect((await action(taxi.chauffeur, id, 'accepter')).status).toBe(200);
+    await position(ws, taxi, 900);
+    expect((await action(taxi.chauffeur, id, 'prise-en-charge')).status).toBe(200);
+    await position(ws, taxi, 2000, { vitesse: 30 });
+    const dehors = await pointDecale(2200, 450);
+    await positionEn(ws, taxi, dehors);
+    await horsTraceDepuis(taxi, 31);
+    expect(await positionEn(ws, taxi, dehors)).toMatchObject({ enDeviation: true, abscisse: 2000 });
+    expect(await etat(id)).toBe('A_BORD');
+
+    const ici = await http().patch(`/reservations/${id}/point-depose`).set(bearer(client));
+    expect(ici.status).toBe(200);
+    expect(ici.body.depose.lon).toBeCloseTo(dehors.lon, 6);
+    expect(ici.body.abscisseDeposeM).toBe(2000);
+    expect(await etat(id)).toBe('A_BORD');
+    expect((await action(taxi.chauffeur, id, 'depose')).status).toBe(200);
+    expect(await etat(id)).toBe('TERMINEE');
+  });
+
+  it('concurrence : réservation contre entrée en déviation, 5 fois', async () => {
+    const issues: number[] = [];
+    for (let essai = 0; essai < 5; essai++) {
+      const { taxi, ws } = await taxiEnRoute(1500);
+      const [client] = await fx.clients(1);
+      const sc = await connecter(client);
+      const recus: unknown[] = [];
+      sc.on('taxi:deviation', (d) => recus.push(d));
+      const dehors = await pointDecale(2000, 400);
+      await positionEn(ws, taxi, dehors);
+      await horsTraceDepuis(taxi, 31);
+      const [r, a] = await Promise.all([
+        http()
+          .post('/reservations')
+          .set(bearer(client))
+          .send({
+            serviceId: taxi.serviceId,
+            nbPlaces: 1,
+            priseEnCharge: await pointA(3000),
+            depose: await pointA(5600),
+            cleIdempotence: randomUUID(),
+          }),
+        positionEn(ws, taxi, await pointDecale(2050, 420)),
+      ]);
+      expect(a).toMatchObject({ enDeviation: true });
+      issues.push(r.status);
+      const c = await fx.compteurs(taxi.serviceId);
+      if (r.status === 201) {
+        // Réservation validée juste avant la déviation : le client est prévenu.
+        const fin = Date.now() + 3000;
+        while (recus.length === 0 && Date.now() < fin) await pause(50);
+        expect(recus.length).toBeGreaterThanOrEqual(1);
+        expect(c).toMatchObject({ places_reservees: 1 });
+      } else {
+        expect(r.status).toBe(409);
+        expect(r.body.code).toBe('TAXI_EN_DEVIATION');
+        expect(c).toMatchObject({ places_reservees: 0 });
+      }
+      sc.disconnect();
+    }
+    process.stdout.write(`  issues des 5 essais : ${issues.join(', ')}\n`);
   });
 });

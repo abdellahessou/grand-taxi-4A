@@ -419,6 +419,20 @@ export class ReservationsService {
         throw new ConflictException('Position du taxi non à jour, réessayez');
       }
       const toleranceM = Math.round(seuils.depose_distance_m + (taxi.vitesse / 3.6) * 10);
+      // RM-16 (6-C) : pendant une déviation, le taxi est hors du tracé et la détection est
+      // suspendue. Le point de dépose devient la position réelle, avec l'abscisse gelée ; le
+      // chauffeur termine la course par son bouton (EF-21).
+      if (taxi.deviation) {
+        await c.query(
+          `UPDATE reservation
+              SET point_depose = ST_SetSRID(ST_MakePoint($2, $3), 4326),
+                  abscisse_depose_m = GREATEST($4::int, abscisse_pec_m + 1),
+                  tolerance_depose_m = $5
+            WHERE id = $1`,
+          [reservationId, taxi.lon, taxi.lat, Math.round(taxi.abscisse), toleranceM],
+        );
+        return this.lire(c, reservationId);
+      }
       // 5B-bis : même fonction de projection, après la prise en charge ; l'abscisse du taxi
       // (fenêtre D1, déjà calculée à la réception de sa position) départage deux passages.
       await c.query(
@@ -533,6 +547,18 @@ export class ReservationsService {
     );
     if (s.rows.length === 0) throw new NotFoundException('Taxi introuvable ou hors service');
     const service = s.rows[0];
+
+    // RM-16 (6-C) : un taxi en déviation imposée n'est plus proposé ; un client qui avait une
+    // liste plus ancienne reçoit 409. L'état vient de Redis, lu juste avant la transaction : une
+    // réservation créée dans la seconde qui précède la déviation existe bien, et son client
+    // est prévenu avec les autres (limite écrite dans resultats-6c.md).
+    if (taxi?.deviation) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'TAXI_EN_DEVIATION',
+        message: 'Ce taxi a quitté sa ligne (travaux ou imprévu) : choisissez-en un autre',
+      });
+    }
 
     // RM-09 (6-C, D1, D2) : le serveur projette la position du client et sa destination sur
     // la ligne du taxi (points_trajet, migration 018). Le client doit être à moins de
@@ -732,6 +758,13 @@ export class ReservationsService {
       [reservationId, t.vers, t.motif ?? null],
     );
     await this.modifierPlaces(c, serviceId, t.effet, r.rows[0].nb_places);
+    // RM-16 (6-C) : une annulation par le client pendant une déviation du taxi ne compte pas
+    // pour RM-08 (liste de la modération, EF-34).
+    if (evenement === 'annulerClient' && (await this.etatTaxi.lire(serviceId))?.deviation) {
+      await c.query('UPDATE reservation SET pendant_deviation = true WHERE id = $1', [
+        reservationId,
+      ]);
+    }
     await c.query(
       'INSERT INTO transition_etat (reservation_id, de, vers, acteur) VALUES ($1, $2, $3, $4)',
       [reservationId, de, t.vers, acteurForce ?? t.acteur],

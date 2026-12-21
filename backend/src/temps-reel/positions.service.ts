@@ -15,18 +15,22 @@ import type { Bbox } from '../lignes/geojson';
 import { ParametresService } from '../parametres/parametres.service';
 import { REDIS } from '../redis/redis.module';
 import { DetectionService } from './detection.service';
+import { DeviationService } from './deviation.service';
 import {
   aQuitteLaStation,
+  etatDeviation,
+  exempteDeDeviation,
   fenetreTaxi,
   FenetreTaxi,
   raisonIgnorer,
+  RECUL_MAX_M,
   SORTIE_FENETRE_M,
   validerPosition,
 } from './regles';
 
 /** Accusé de réception renvoyé à l'app chauffeur pour chaque message « position ». */
 export type AccusePosition =
-  | { ok: true; abscisse: number; aLaStation: boolean }
+  | { ok: true; abscisse: number; aLaStation: boolean; horsTrace: boolean; enDeviation: boolean }
   | { ok: true; ignoree: true; raison: 'ancienne' | 'trop-frequente' }
   | { ok: false; raison: string };
 
@@ -40,6 +44,7 @@ export class PositionsService {
     @Inject(REDIS) private readonly redis: Redis,
     private readonly parametres: ParametresService,
     private readonly detection: DetectionService,
+    private readonly deviation: DeviationService,
     config: ConfigService,
   ) {
     this.bbox = config.getOrThrow<Bbox>('rabatBbox');
@@ -76,14 +81,17 @@ export class PositionsService {
 
     // D6d : une position plus vieille que la dernière (réseau qui rejoue un tampon) ou arrivée
     // moins d'une seconde après la précédente est ignorée, sans erreur pour l'app.
-    const [horodatage, lastSeen, abscisse, vitesse, ligneId] = await this.redis.hmget(
-      cleTaxi(service.id),
-      'horodatage',
-      'last_seen',
-      'abscisse',
-      'vitesse',
-      'ligne_id',
-    );
+    const [horodatage, lastSeen, abscisse, vitesse, ligneId, horsTraceDepuis, enDeviation] =
+      await this.redis.hmget(
+        cleTaxi(service.id),
+        'horodatage',
+        'last_seen',
+        'abscisse',
+        'vitesse',
+        'ligne_id',
+        'hors_trace_depuis',
+        'deviation',
+      );
     const precedente =
       horodatage !== null && lastSeen !== null
         ? { horodatage: Number(horodatage), recu: Number(lastSeen) }
@@ -115,11 +123,50 @@ export class PositionsService {
           [service.ligne_id, p.lon, p.lat, f.min, f.max, f.attendue],
         )
       ).rows[0];
+    // RM-16 (6-C) : un taxi qui revient d'une sortie du tracé le rejoint plus loin, jamais
+    // avant l'abscisse gelée (moins le recul toléré).
+    const revient = horsTraceDepuis !== null && abscisse !== null && ligneId === service.ligne_id;
+    if (revient) {
+      fenetre.min = Number(abscisse) - RECUL_MAX_M;
+      fenetre.max = null;
+      fenetre.attendue ??= Number(abscisse);
+    }
     let proj = await projeter(fenetre);
     if (fenetre.min !== null && proj.distance > SORTIE_FENETRE_M) {
       proj = await projeter({ min: null, max: null, attendue: fenetre.attendue });
     }
-    const abscisseTaxi = proj.abscisse;
+
+    // RM-16 (6-C) : distance au tracé entier (la projection dans la fenêtre ne garde qu'une
+    // distance ≤ SORTIE_FENETRE_M, donc dans le corridor ; au-delà, c'est la distance du
+    // repli sur le tracé entier). L'exemption ne se calcule que hors corridor (rare).
+    const precedentHorsTrace = {
+      horsTraceDepuis: horsTraceDepuis === null ? null : Number(horsTraceDepuis),
+      deviation: enDeviation === '1',
+    };
+    let exempte = false;
+    if (proj.distance > seuils.corridor_m) {
+      const e = await this.db.query<{ longueur: number; active: boolean }>(
+        `SELECT l.longueur_m AS longueur,
+                EXISTS (SELECT 1 FROM reservation r WHERE r.service_id = $1
+                          AND r.etat IN ('DEMANDEE', 'ACCEPTEE', 'EN_APPROCHE', 'A_BORD')) AS active
+           FROM ligne l WHERE l.id = $2`,
+        [service.id, service.ligne_id],
+      );
+      const derniere = abscisse !== null && ligneId === service.ligne_id ? Number(abscisse) : 0;
+      exempte = exempteDeDeviation(
+        service.a_la_station,
+        derniere,
+        e.rows[0].longueur,
+        e.rows[0].active,
+        seuils,
+      );
+    }
+    const decision = etatDeviation(proj.distance, precedentHorsTrace, maintenant, seuils, exempte);
+    // Hors corridor : l'abscisse reste la dernière abscisse sur le tracé.
+    const abscisseTaxi =
+      decision.geler && abscisse !== null && ligneId === service.ligne_id
+        ? Number(abscisse)
+        : proj.abscisse;
 
     const diffusee: PositionDiffusee = {
       serviceId: service.id,
@@ -133,8 +180,13 @@ export class PositionsService {
     };
     // Une seule transaction Redis : le hash, l'index géographique, l'index de surveillance et
     // la publication changent ensemble. Les drapeaux de la surveillance repartent de zéro.
-    await this.redis
-      .multi()
+    const multi = this.redis.multi();
+    if (decision.horsTraceDepuis !== null) {
+      multi.hset(cleTaxi(service.id), 'hors_trace_depuis', decision.horsTraceDepuis);
+    } else {
+      multi.hdel(cleTaxi(service.id), 'hors_trace_depuis');
+    }
+    await multi
       .hset(cleTaxi(service.id), {
         lat: p.lat,
         lon: p.lon,
@@ -156,8 +208,12 @@ export class PositionsService {
     // D7d / RM-11 (hypothèse de l'étude de terrain) : le taxi quitte la station de départ quand
     // il s'en éloigne de plus de station_rayon_m le long de la ligne. Il devient alors visible
     // dans la recherche. Le passage inverse n'a lieu qu'au démarrage et au changement de ligne.
+    // RM-16 : effets de l'entrée en déviation et du retour (une seule fois, deviation.service).
+    if (decision.entrer) await this.deviation.entrer(service.id);
+    if (decision.sortir) await this.deviation.sortir(service.id);
+
     let aLaStation = service.a_la_station;
-    if (aLaStation && aQuitteLaStation(abscisseTaxi, seuils)) {
+    if (aLaStation && !decision.geler && aQuitteLaStation(abscisseTaxi, seuils)) {
       await this.db.query(
         'UPDATE service_taxi SET a_la_station = false WHERE id = $1 AND a_la_station',
         [service.id],
@@ -166,11 +222,20 @@ export class PositionsService {
     }
 
     // D9d : une erreur de détection ne doit pas faire perdre la position, déjà enregistrée.
-    try {
-      await this.detection.surPosition(service.id, p, abscisseTaxi, seuils);
-    } catch (err) {
-      this.logger.error(`Détection en échec pour ${service.id} : ${(err as Error).message}`);
+    // RM-16 : pas de détection hors du tracé (abscisse gelée) ; le chauffeur garde ses boutons.
+    if (!decision.geler) {
+      try {
+        await this.detection.surPosition(service.id, p, abscisseTaxi, seuils);
+      } catch (err) {
+        this.logger.error(`Détection en échec pour ${service.id} : ${(err as Error).message}`);
+      }
     }
-    return { ok: true, abscisse: abscisseTaxi, aLaStation };
+    return {
+      ok: true,
+      abscisse: abscisseTaxi,
+      aLaStation,
+      horsTrace: decision.geler,
+      enDeviation: decision.deviation,
+    };
   }
 }

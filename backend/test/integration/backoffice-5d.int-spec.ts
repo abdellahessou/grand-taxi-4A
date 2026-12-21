@@ -95,7 +95,8 @@ beforeAll(async () => {
   parametresAvant = (
     await pool.query(
       `SELECT cle, valeur, modifie_le, modifie_par FROM parametre
-        WHERE cle IN ('expiration_demande_s', 'corridor_m', 'attente_absent_s')`,
+        WHERE cle IN ('expiration_demande_s', 'corridor_m', 'attente_absent_s', 'marche_max_m',
+                      'deviation_s')`,
     )
   ).rows;
 });
@@ -319,13 +320,21 @@ describe('EF-34 : annulations répétées après acceptation (D10 a)', () => {
 });
 
 describe('EF-29 : paramètres modifiables (D8 a)', () => {
-  it('liste blanche de 3 clés, sans detour_max_s', async () => {
+  it('liste blanche de 5 clés (dont marche_max_m et deviation_s, 6-C), sans detour_max_s', async () => {
     const r = await http().get('/admin/parametres').set(bearer(admin));
     expect(r.body.map((p: { cle: string }) => p.cle).sort()).toEqual([
       'attente_absent_s',
       'corridor_m',
+      'deviation_s',
       'expiration_demande_s',
+      'marche_max_m',
     ]);
+    expect(r.body).toContainEqual(
+      expect.objectContaining({ cle: 'marche_max_m', valeur: 500, min: 100, max: 1000 }),
+    );
+    expect(r.body).toContainEqual(
+      expect.objectContaining({ cle: 'deviation_s', valeur: 30, min: 15, max: 120 }),
+    );
     expect(r.body).toContainEqual(
       expect.objectContaining({ cle: 'expiration_demande_s', min: 15, max: 120, unite: 's' }),
     );
@@ -377,6 +386,27 @@ describe('EF-29 : paramètres modifiables (D8 a)', () => {
       .set(bearer(admin))
       .send({ valeur: '300' });
     expect(texte.status).toBe(400);
+  });
+
+  it('6-C : la marche maximale ne descend jamais sous le corridor', async () => {
+    const marche = await http()
+      .patch('/admin/parametres/marche_max_m')
+      .set(bearer(admin))
+      .send({ valeur: 250 });
+    expect(marche.status).toBe(400);
+    expect(marche.body.message).toBe(
+      'marche_max_m (250 m) ne peut pas être inférieur à corridor_m (300 m)',
+    );
+    const corridor = await http()
+      .patch('/admin/parametres/corridor_m')
+      .set(bearer(admin))
+      .send({ valeur: 600 });
+    expect(corridor.status).toBe(400);
+    const ok = await http()
+      .patch('/admin/parametres/marche_max_m')
+      .set(bearer(admin))
+      .send({ valeur: 300 });
+    expect(ok.status).toBe(200);
   });
 });
 
