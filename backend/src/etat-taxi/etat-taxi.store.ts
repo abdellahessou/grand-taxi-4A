@@ -5,7 +5,8 @@ import { REDIS } from '../redis/redis.module';
 /*
  * État vivant d'un taxi dans Redis (étape 3, partie 4 « État vivant dans Redis ») :
  *   taxi:{serviceId}           hash  lat, lon, vitesse, horodatage, last_seen, abscisse, ligne_id,
- *                                    places_libres, etat_position, non_a_jour, averti, retire
+ *                                    places_libres, etat_position, non_a_jour, averti, retire,
+ *                                    hors_trace_depuis, deviation, abscisse_gelee (RM-16, 6-C)
  *   taxis:ligne:{ligneId}      GEO   position de chaque taxi en service sur la ligne
  *   taxis:vus                  ZSET  score = last_seen (ms) : index pour la surveillance (D6d)
  *   taxi:{serviceId}:position  canal pub/sub des positions (D2d)
@@ -37,6 +38,8 @@ export interface EtatTaxi {
   lastSeen: number;
   abscisse: number;
   etatPosition: EtatPosition;
+  /** RM-16 (6-C) : taxi en déviation imposée, exclu de la recherche. */
+  deviation: boolean;
 }
 
 /** Charge de l'événement WebSocket « taxi:position » (D2d), aussi publiée sur le canal Redis. */
@@ -116,6 +119,7 @@ function analyser(serviceId: string, h: Record<string, string>): EtatTaxi | null
     lastSeen: Number(h.last_seen),
     abscisse: Number(h.abscisse),
     etatPosition: (h.etat_position as EtatPosition) ?? 'ok',
+    deviation: h.deviation === '1',
   };
 }
 

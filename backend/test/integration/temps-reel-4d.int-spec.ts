@@ -574,7 +574,7 @@ describe('recherche de taxis candidats V1 (D8d, précisions 1 et 2)', () => {
     expect(nos(r.body.candidats)).toEqual([]);
   });
 
-  it('prend les ETA d’OSRM /table quand il répond, puis départage par la note', async () => {
+  it('prend les ETA d’OSRM /table quand il répond, puis départage par la note (V2)', async () => {
     await fx.noter(proche, 3.5);
     await fx.noter(loin, 4.8);
     const osrm = app.get(OsrmService);
@@ -583,12 +583,16 @@ describe('recherche de taxis candidats V1 (D8d, précisions 1 et 2)', () => {
       .mockImplementation(async (sources) => sources.map(() => 42));
     try {
       const r = await chercher({ position: points.pec, destination: points.depose, nbPlaces: 2 });
-      expect(espion).toHaveBeenCalledTimes(1);
+      // 6-C : une requête /table par ligne retenue (vers son point de montée).
+      expect(espion).toHaveBeenCalled();
       const c = nos(r.body.candidats);
+      // V2 (EF-40) : même ETA, même trajet ; la note départage avec 30 s par étoile manquante,
+      // et un chauffeur sans note compte pour 4 (HR-21) : 4,8 puis grisé (4) puis 3,5. En V1,
+      // le chauffeur sans note passait en dernier.
       expect(c.map((x) => x.serviceId)).toEqual([
         loin.serviceId,
-        proche.serviceId,
         grise.serviceId,
+        proche.serviceId,
       ]);
       expect(c.every((x) => x.etaSource === 'osrm' && x.etaS === 42)).toBe(true);
       expect(c[0].noteChauffeur).toBe(4.8);
