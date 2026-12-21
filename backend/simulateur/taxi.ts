@@ -2,7 +2,7 @@ import type { Socket } from 'socket.io-client';
 import { attendreConnexion, pause } from './api';
 import { Identite, LigneSimulee, ligneRetour } from './comptes';
 import { Contexte, Signeur } from './contexte';
-import { Coord, pointA, projeter } from './geometrie';
+import { Coord, decaler, distanceAuTrace, distanceM, pointA, projeter } from './geometrie';
 import { attenteStationS, entre, placesGardeesDepart, vitesseKmh } from './modele';
 
 /** Réservation telle que l'API la renvoie (champs utiles au simulateur). */
@@ -50,6 +50,26 @@ interface PassagerSigne {
 const SIGNE_S = 10;
 
 /**
+ * 6-C (RM-16) : forme du détour d'une déviation (hypothèse de simulation). Le taxi quitte le
+ * tracé, s'en écarte de 500 m, longe la ligne sur 1 km, puis la rejoint 1,5 km après son point
+ * de départ. Le détour est géométrique : l'OSRM du projet n'est pas lancé dans l'environnement
+ * de mesure (OSRM_URL vide) ; avec OSRM, on demanderait l'itinéraire passant par ces points.
+ */
+const DEVIATION_ECART_M = 500;
+const DEVIATION_LONGUEUR_M = 1500;
+/** Distance minimale des points du détour au tracé entier, pour être vraiment hors corridor. */
+const DEVIATION_ECART_MIN_M = 450;
+
+/** Accusé de réception d'une position (positions.service.ts). */
+interface Accuse {
+  ok: boolean;
+  ignoree?: boolean;
+  raison?: string;
+  horsTrace?: boolean;
+  enDeviation?: boolean;
+}
+
+/**
  * Taxi virtuel (EF-46, D13d). Il fait ce que fera l'app chauffeur : service ouvert par l'API,
  * position par le WebSocket, actions en REST. Cycle : attente à la station puis départ plein
  * (hypothèse tirée des GeoJSON), arrêts avec montées et descentes hors app (EF-47), prises en
@@ -69,6 +89,12 @@ export class TaxiSimule {
   private dernierEnvoi = 0;
   private arreter = false;
   private fini: Promise<void> | null = null;
+  /** 6-C : déviation demandée par le planificateur, jouée dès que possible. */
+  deviationDemandee = false;
+  /** 6-C : le taxi joue une déviation (les accusés hors tracé ne sont pas des fausses alertes). */
+  private enDetour = false;
+  /** 6-C : dernier état de déviation annoncé par le serveur. */
+  private enDeviationServeur = false;
 
   constructor(
     readonly numero: number,
@@ -217,6 +243,7 @@ export class TaxiSimule {
   /** De l'abscisse courante au terminus, cible par cible. */
   private async parcourir(): Promise<void> {
     while (!this.arreter) {
+      if (this.deviationDemandee && this.peutDevier()) await this.devier();
       const cible = this.prochaineCible();
       const v = vitesseKmh(this.ctx.horloge.minutesDuJour(), this.ctx.rng);
       const pasS = (this.ctx.horloge.pasMs() * this.ctx.horloge.acceleration) / 1000;
@@ -398,6 +425,102 @@ export class TaxiSimule {
     }
   }
 
+  // ---------------------------------------------------------------- déviation (6-C)
+
+  /**
+   * Une déviation ne se joue que sans client de l'app à bord ou attendu, ni client monté sur
+   * signe : le simulateur n'a pas à replanifier une prise en charge sautée. Le taxi doit aussi
+   * avoir quitté la station et avoir la place de rejoindre la ligne avant le terminus.
+   */
+  private peutDevier(): boolean {
+    return (
+      this.suivies.size === 0 &&
+      this.signes.length === 0 &&
+      this.abscisse > 300 &&
+      this.abscisse + DEVIATION_LONGUEUR_M + 200 < this.ligne.longueurM
+    );
+  }
+
+  /**
+   * RM-16 : le taxi quitte le tracé par un détour (voir DEVIATION_*), puis le rejoint. Mesures :
+   * délai entre la première position déclarée hors tracé par le serveur et l'entrée en
+   * déviation (attendu : deviation_s à deviation_s + une période d'envoi), puis délai entre
+   * le retour sur le tracé et la fin de la déviation. Durées réelles : le seuil du serveur
+   * (deviation_s) est en temps réel, quel que soit le facteur d'accélération.
+   */
+  private async devier(): Promise<void> {
+    const a0 = this.abscisse;
+    const { trace, cumul } = this.ligne;
+    let chemin: Coord[] | null = null;
+    for (const cote of [1, -1] as const) {
+      const p1 = decaler(trace, cumul, a0 + 250, DEVIATION_ECART_M, cote);
+      const p2 = decaler(trace, cumul, a0 + 1250, DEVIATION_ECART_M, cote);
+      const milieu = { lon: (p1.lon + p2.lon) / 2, lat: (p1.lat + p2.lat) / 2 };
+      if ([p1, p2, milieu].every((p) => distanceAuTrace(trace, p) >= DEVIATION_ECART_MIN_M)) {
+        chemin = [
+          pointA(trace, cumul, a0),
+          p1,
+          p2,
+          pointA(trace, cumul, a0 + DEVIATION_LONGUEUR_M),
+        ];
+        break;
+      }
+    }
+    if (!chemin) return; // ligne trop sinueuse ici : nouvel essai plus loin
+    this.deviationDemandee = false;
+    const st = this.ctx.stats.deviation;
+    st.jouees++;
+    this.enDetour = true;
+    this.ctx.journal(`${this.nom} : déviation à ${Math.round(a0)} m`);
+    let premierHorsTrace: number | null = null;
+    let detectee: number | null = null;
+    let segment = 1;
+    let p = chemin[0];
+    /** Positions envoyées sur le tracé (jonction comprise) jusqu'à la fin de la déviation. */
+    let positionsRetour = 0;
+    while (segment < chemin.length && !this.arreter) {
+      const v = vitesseKmh(this.ctx.horloge.minutesDuJour(), this.ctx.rng);
+      const pasS = (this.ctx.horloge.pasMs() * this.ctx.horloge.acceleration) / 1000;
+      let reste = (v / 3.6) * pasS;
+      while (reste > 0 && segment < chemin.length) {
+        const d = distanceM(p, chemin[segment]);
+        if (d <= reste) {
+          reste -= d;
+          p = chemin[segment++];
+        } else {
+          const t = reste / d;
+          p = {
+            lon: p.lon + t * (chemin[segment].lon - p.lon),
+            lat: p.lat + t * (chemin[segment].lat - p.lat),
+          };
+          reste = 0;
+        }
+      }
+      const accuse = await this.envoyerPoint(p, segment < chemin.length ? v : 0);
+      const maintenant = Date.now();
+      if (segment >= chemin.length) positionsRetour = 1;
+      if (accuse?.horsTrace && premierHorsTrace === null) premierHorsTrace = maintenant;
+      if (accuse?.enDeviation && detectee === null && premierHorsTrace !== null) {
+        detectee = maintenant;
+        st.delaisDetectionS.push((detectee - premierHorsTrace) / 1000);
+      }
+    }
+    // Retour sur le tracé : reprise à l'abscisse de jonction, arrêts sautés marqués faits.
+    this.abscisse = a0 + DEVIATION_LONGUEUR_M;
+    for (const arret of this.ligne.arrets) {
+      if (arret.abscisseM <= this.abscisse) this.arretsFaits.add(arret.ordre);
+    }
+    if (detectee === null) st.nonDetectees++;
+    else {
+      for (let i = 0; i < 10 && this.enDeviationServeur && !this.arreter; i++) {
+        await this.envoyer(0);
+        positionsRetour++;
+      }
+      if (!this.enDeviationServeur) st.positionsRetour.push(positionsRetour);
+    }
+    this.enDetour = false;
+  }
+
   // ---------------------------------------------------------------- envois
 
   /** RM-02 / EF-18 : un appui +1 ou −1. Renvoie false si le serveur refuse (409). */
@@ -427,26 +550,46 @@ export class TaxiSimule {
     await this.envoyer(0);
   }
 
-  /** EF-20 / D6d : position avec accusé de réception, jamais deux en moins de 1,1 s. */
+  /** EF-20 / D6d : position sur le tracé, à l'abscisse courante. */
   private async envoyer(vitesse: number): Promise<void> {
+    await this.envoyerPoint(pointA(this.ligne.trace, this.ligne.cumul, this.abscisse), vitesse);
+  }
+
+  /**
+   * EF-20 / D6d : position avec accusé de réception, jamais deux en moins de 1,1 s. 6-C : hors
+   * déviation jouée, un accusé hors tracé ou en déviation est compté comme fausse alerte.
+   */
+  private async envoyerPoint(p: Coord, vitesse: number): Promise<Accuse | null> {
     const attente = this.dernierEnvoi + 1100 - Date.now();
     if (attente > 0) await pause(attente);
     this.vitesse = vitesse;
-    const p = pointA(this.ligne.trace, this.ligne.cumul, this.abscisse);
     this.dernierEnvoi = Date.now();
     try {
-      const accuse = (await this.socket
-        .timeout(5000)
-        .emitWithAck('position', { ...p, vitesse: this.vitesse, horodatage: Date.now() })) as {
-        ok: boolean;
-        ignoree?: boolean;
-        raison?: string;
-      };
+      const accuse = (await this.socket.timeout(5000).emitWithAck('position', {
+        ...p,
+        vitesse: this.vitesse,
+        horodatage: Date.now(),
+      })) as Accuse;
       this.ctx.stats.positions++;
       if (!accuse.ok) this.ctx.journal(`${this.nom} : position refusée, ${accuse.raison}`);
       if (accuse.ignoree) this.ctx.stats.positionsIgnorees++;
+      if (accuse.ok && !accuse.ignoree) {
+        const dev = accuse.enDeviation === true;
+        if (!this.enDetour) {
+          if (accuse.horsTrace) this.ctx.stats.deviation.positionsHorsTrace++;
+          if (dev && !this.enDeviationServeur) {
+            this.ctx.stats.deviation.faussesAlertes++;
+            this.ctx.journal(
+              `${this.nom} : fausse alerte de déviation à ${Math.round(this.abscisse)} m`,
+            );
+          }
+        }
+        this.enDeviationServeur = dev;
+      }
+      return accuse;
     } catch {
       // Pas d'accusé en 5 s (coupure) : la position suivante partira à la reconnexion.
+      return null;
     }
   }
 }
