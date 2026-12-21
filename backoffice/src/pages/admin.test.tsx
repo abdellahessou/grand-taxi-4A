@@ -81,6 +81,47 @@ describe('Paramètres (EF-29, D8 a)', () => {
   });
 });
 
+describe('Paramètres 6-C : marche maximale (RM-09) et déviation (RM-16)', () => {
+  const MARCHE: Parametre = {
+    ...PARAMETRE,
+    cle: 'marche_max_m',
+    valeur: 500,
+    min: 100,
+    max: 1000,
+    unite: 'm',
+    libelle: 'Marche maximale entre la descente et la destination (trajet croisé, RM-09)',
+    modifiePar: null,
+  };
+  const DEVIATION: Parametre = {
+    ...PARAMETRE,
+    cle: 'deviation_s',
+    valeur: 30,
+    min: 15,
+    max: 120,
+    unite: 's',
+    libelle: 'Durée hors du corridor avant la déviation (RM-16)',
+    modifiePar: null,
+  };
+
+  it('affiche les deux seuils avec leurs bornes et rend le refus croisé de l’API', async () => {
+    const message = 'marche_max_m (200 m) ne peut pas être inférieur à corridor_m (300 m)';
+    const sim = new ApiSimulee()
+      .sur('GET /admin/parametres', [MARCHE, DEVIATION])
+      .sur('PATCH /admin/parametres/marche_max_m', { statut: 400, corps: { message } });
+    rendreApp(clientConnecte(sim, ADMIN), '/parametres');
+    expect(await screen.findByText(/marche_max_m · entre 100 et 1000 m/)).toBeInTheDocument();
+    expect(screen.getByText(/deviation_s · entre 15 et 120 s/)).toBeInTheDocument();
+    const [champMarche] = screen.getAllByRole('spinbutton');
+    const [boutonMarche] = screen.getAllByRole('button', { name: 'Enregistrer' });
+    // Dans les bornes de la clé, mais sous le corridor : seul le serveur connaît la règle croisée.
+    await userEvent.clear(champMarche!);
+    await userEvent.type(champMarche!, '200');
+    await userEvent.click(boutonMarche!);
+    expect(sim.appelsA('PATCH', '/admin/parametres/marche_max_m')[0]!.corps).toEqual({ valeur: 200 });
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+});
+
 const STATS: Statistiques = {
   du: '2026-10-05',
   au: '2026-10-05',
