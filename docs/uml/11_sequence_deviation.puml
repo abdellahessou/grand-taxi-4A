@@ -1,0 +1,58 @@
+@startuml sequence_deviation
+' Déviation imposée (RM-16, partie 6-C) : détection, avertissement, retour sur la ligne.
+' Seuils : corridor_m (300 m) et deviation_s (30 s) ; positions toutes les 5 s en mouvement.
+autonumber
+participant "App chauffeur" as ACH
+participant "Passerelle WebSocket\n(positions)" as WS
+database "PostgreSQL\n+ PostGIS" as PG
+database "Redis" as R
+participant "Service\ndéviation" as DEV
+participant "FCM" as FCM
+participant "App client\n(réservation active)" as AC
+participant "API REST" as API
+
+== sortie du corridor ==
+ACH -> WS : position (à 450 m du tracé)
+WS -> PG : distance au tracé entier, projection dans la fenêtre
+WS -> R : HSET taxi:{id} hors_trace_depuis = t0 (abscisse non mise à jour)
+WS --> ACH : accusé {horsTrace: true, enDeviation: false}
+
+loop toutes les 5 s, tant que maintenant − t0 < deviation_s
+  ACH -> WS : position (hors corridor)
+  WS --> ACH : accusé {horsTrace: true, enDeviation: false}
+end
+
+== passage en déviation (t0 + 30 à 35 s) ==
+ACH -> WS : position (hors corridor)
+WS -> DEV : entrer(serviceId)
+DEV -> R : HSETNX taxi:{id} deviation 1
+DEV -> PG : chauffeur et réservations actives du service
+DEV -> ACH : événement deviation {enDeviation: true}
+ACH -> ACH : bandeau jaune « Hors ligne : vous n'êtes plus\nproposé aux clients » (sans son)
+DEV -> AC : taxi:deviation {serviceId, reservationId}
+DEV -> FCM : « Votre taxi a quitté sa ligne »\n(sauf client déjà à bord)
+AC -> AC : bandeau de déviation + bouton Annuler
+WS --> ACH : accusé {horsTrace: true, enDeviation: true}
+
+== pendant la déviation ==
+AC -> API : POST /recherches (autre client)
+API -> R : taxi:{id} deviation = 1
+API --> AC : taxi exclu des candidats
+opt réservation créée juste avant l'entrée en déviation
+  DEV -> AC : taxi:deviation (contrôle après création)
+end
+opt le client annule
+  AC -> API : POST /reservations/{id}/annuler
+  API -> PG : ANNULEE, motif CLIENT, pendant_deviation = true\n(non compté pour RM-08)
+end
+
+== retour sur la ligne ==
+ACH -> WS : position (dans le corridor)
+WS -> PG : projection à partir de l'abscisse gelée
+WS -> DEV : sortir(serviceId)
+DEV -> R : HDEL taxi:{id} deviation hors_trace_depuis
+DEV -> ACH : événement deviation {enDeviation: false}
+DEV -> AC : taxi:retour-ligne
+DEV -> FCM : « Votre taxi a repris sa ligne »\n(sauf client déjà à bord)
+WS --> ACH : accusé {horsTrace: false, enDeviation: false}
+@enduml
