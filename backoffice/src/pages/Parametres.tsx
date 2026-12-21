@@ -6,7 +6,8 @@ import { Etat, ErreurAction } from '../commun/Etat';
 import { dateHeure } from '../commun/format';
 
 /**
- * EF-29 (D8 a) : trois seuils modifiables, dans des bornes qui restent des hypothèses (HR-13).
+ * EF-29 (D8 a) : seuils modifiables, dans des bornes qui restent des hypothèses (HR-13). La
+ * liste vient de l'API : marche_max_m et deviation_s (6-C) s'affichent sans code de plus.
  * Le détour du taxi n'est pas réglable : aucun détour (RM-09).
  */
 export function PageParametres() {
