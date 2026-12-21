@@ -1,0 +1,44 @@
+@startuml etats_service_taxi
+' États d'un taxi en service vis-à-vis de sa ligne (RM-16, partie 6-C).
+' L'état vit dans Redis (hash taxi:{serviceId}) ; la distance est celle au tracé entier.
+' Seuils : corridor_m (300 m) et deviation_s (30 s), modifiables dans le back-office.
+hide empty description
+
+state "Sur le tracé" as NORMAL
+NORMAL : abscisse mise à jour à chaque position
+NORMAL : candidat dans la recherche
+
+state "Hors tracé" as HORS
+HORS : hors_trace_depuis = heure de réception
+HORS : abscisse gelée (dernière valeur sur le tracé)
+HORS : encore candidat
+
+state "En déviation" as DEVIATION #FFF3CD
+DEVIATION : deviation = 1, abscisse gelée
+DEVIATION : exclu de la recherche, POST /reservations → 409
+DEVIATION : dépose automatique suspendue
+
+[*] --> NORMAL : ouverture du service
+
+NORMAL --> HORS : position [distance > corridor_m\net taxi ni à la station,\nni après le terminus sans réservation active]
+NORMAL --> NORMAL : position [distance <= corridor_m\nou exemption]
+
+HORS --> NORMAL : position [distance <= corridor_m]\n/ HDEL hors_trace_depuis
+HORS --> HORS : position [distance > corridor_m\net maintenant − hors_trace_depuis < deviation_s]
+HORS --> DEVIATION : position [distance > corridor_m\net maintenant − hors_trace_depuis >= deviation_s]\n/ chauffeur : événement deviation (bandeau)\n/ clients : taxi:deviation + notification push
+
+DEVIATION --> DEVIATION : position [distance > corridor_m]
+DEVIATION --> NORMAL : position [distance <= corridor_m]\n/ HDEL deviation, hors_trace_depuis\n/ clients : taxi:retour-ligne\n/ projection reprise à partir de l'abscisse gelée
+
+NORMAL --> [*] : fin du service
+HORS --> [*] : fin du service
+DEVIATION --> [*] : fin du service
+
+note right of DEVIATION
+  Une annulation par le client pendant la
+  déviation est marquée pendant_deviation
+  et n'est pas comptée pour RM-08.
+  Sans position pendant 3 min, la surveillance
+  existante s'applique (annulation SYSTEME).
+end note
+@enduml

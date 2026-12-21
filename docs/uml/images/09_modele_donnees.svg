@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2242" height="1236" viewBox="0 0 2242 1236" font-family="Inter, DejaVu Sans, sans-serif"><title>Modèle de données</title><defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="2242" height="1316" viewBox="0 0 2242 1316" font-family="Inter, DejaVu Sans, sans-serif"><title>Modèle de données</title><defs>
 <marker id="diamond" viewBox="0 0 16 10" refX="15" refY="5" markerWidth="16" markerHeight="10" orient="auto-start-reverse"><path d="M1,5 L8,1 L15,5 L8,9 z" fill="#23262D"/></marker>
-</defs><rect width="2242" height="1236" fill="#FFFFFF"/><rect x="474" y="24" width="555" height="286" rx="4" fill="#FFFFFF" stroke="#2F4A8A" stroke-width="1.3"/>
+</defs><rect width="2242" height="1316" fill="#FFFFFF"/><rect x="474" y="24.0" width="555" height="286" rx="4" fill="#FFFFFF" stroke="#2F4A8A" stroke-width="1.3"/>
 <path d="M474,54 V28 Q474,24 478,24 H1025 Q1029,24 1029,28 V54 Z" fill="#EEF2FB" stroke="#2F4A8A" stroke-width="1.3"/>
 <text x="751.5" y="44.0" font-size="13" font-weight="700" text-anchor="middle" fill="#23262D">Utilisateur</text>
 <text x="484.0" y="70.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
@@ -16,7 +16,7 @@
 <text x="484.0" y="230.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">consentement_le : timestamptz [0..1]</text>
 <text x="484.0" y="246.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">consentement_version : varchar(20) [0..1]</text>
 <text x="484.0" y="262.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">supprime_le : timestamptz [0..1]</text>
-<line x1="474" y1="272" x2="1029" y2="272" stroke="#2F4A8A" stroke-width="0.9"/>
+<line x1="474" y1="272.0" x2="1029" y2="272.0" stroke="#2F4A8A" stroke-width="0.9"/>
 <text x="484.0" y="286.0" font-size="11.5" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">CHECK (NOT mot_de_passe_temporaire OR mdp_temporaire_expire_le IS NOT NULL)</text>
 <text x="484.0" y="302.0" font-size="11.5" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">CHECK (telephone IS NOT NULL OR supprime_le IS NOT NULL)</text>
 <rect x="1149" y="24" width="380" height="206" rx="4" fill="#FFFFFF" stroke="#2F4A8A" stroke-width="1.3"/>
@@ -161,7 +161,7 @@
 <text x="1659.0" y="1034.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">position : geometry(Point, 4326)</text>
 <text x="1659.0" y="1050.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">ordre : smallint</text>
 <text x="1659.0" y="1066.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">abscisse_m : integer</text>
-<rect x="474" y="616" width="555" height="366" rx="4" fill="#FFFFFF" stroke="#2F4A8A" stroke-width="1.3"/>
+<rect x="474" y="616" width="555" height="446" rx="4" fill="#FFFFFF" stroke="#2F4A8A" stroke-width="1.3"/>
 <path d="M474,646 V620 Q474,616 478,616 H1025 Q1029,616 1029,620 V646 Z" fill="#EEF2FB" stroke="#2F4A8A" stroke-width="1.3"/>
 <text x="751.5" y="636.0" font-size="13" font-weight="700" text-anchor="middle" fill="#23262D">Reservation</text>
 <text x="484.0" y="662.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
@@ -175,32 +175,37 @@
 <text x="484.0" y="790.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">abscisse_pec_m : integer</text>
 <text x="484.0" y="806.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">abscisse_depose_m : integer</text>
 <text x="484.0" y="822.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">trajet_croise : boolean</text>
-<text x="484.0" y="838.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">tolerance_depose_m : integer [0..1]</text>
-<text x="484.0" y="854.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">cle_idempotence : UUID «unique»</text>
-<text x="484.0" y="870.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">demandee_le : timestamptz</text>
-<text x="484.0" y="886.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">expire_le : timestamptz</text>
-<text x="484.0" y="902.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">terminee_le : timestamptz</text>
-<text x="484.0" y="918.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">tarif_place_dh : numeric(5,2)</text>
-<text x="484.0" y="934.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">tarif_nuit : boolean</text>
-<line x1="474" y1="944" x2="1029" y2="944" stroke="#2F4A8A" stroke-width="0.9"/>
-<text x="484.0" y="958.0" font-size="11.5" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">UNIQUE (client_id) WHERE etat IN (DEMANDEE, ACCEPTEE, EN_APPROCHE, A_BORD)</text>
-<text x="484.0" y="974.0" font-size="11.5" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">CHECK ((etat = 'ANNULEE') = (motif_annulation IS NOT NULL))</text>
-<rect x="474" y="1042" width="181" height="134" rx="4" fill="#FFFFFF" stroke="#2F4A8A" stroke-width="1.3"/>
-<path d="M474,1072 V1046 Q474,1042 478,1042 H651 Q655,1042 655,1046 V1072 Z" fill="#EEF2FB" stroke="#2F4A8A" stroke-width="1.3"/>
-<text x="564.5" y="1062.0" font-size="13" font-weight="700" text-anchor="middle" fill="#23262D">TransitionEtat</text>
-<text x="484.0" y="1088.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">id : bigint «PK»</text>
-<text x="484.0" y="1104.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">reservation_id : UUID «FK»</text>
-<text x="484.0" y="1120.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">de : EtatReservation</text>
-<text x="484.0" y="1136.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">vers : EtatReservation</text>
-<text x="484.0" y="1152.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">acteur : varchar</text>
-<text x="484.0" y="1168.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">horodatage : timestamptz</text>
-<rect x="824" y="1042" width="205" height="102" rx="4" fill="#FFFFFF" stroke="#2F4A8A" stroke-width="1.3"/>
-<path d="M824,1072 V1046 Q824,1042 828,1042 H1025 Q1029,1042 1029,1046 V1072 Z" fill="#EEF2FB" stroke="#2F4A8A" stroke-width="1.3"/>
-<text x="926.5" y="1062.0" font-size="13" font-weight="700" text-anchor="middle" fill="#23262D">Evaluation</text>
-<text x="834.0" y="1088.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">reservation_id : UUID «PK, FK»</text>
-<text x="834.0" y="1104.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">note : smallint CHECK (1..5)</text>
-<text x="834.0" y="1120.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">masquee : boolean</text>
-<text x="834.0" y="1136.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">cree_le : timestamptz</text>
+<text x="484.0" y="838.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">position_client : geometry(Point, 4326) [0..1]</text>
+<text x="484.0" y="854.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">destination_client : geometry(Point, 4326) [0..1]</text>
+<text x="484.0" y="870.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">marche_depart_m : integer [0..1]</text>
+<text x="484.0" y="886.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">marche_arrivee_m : integer [0..1]</text>
+<text x="484.0" y="902.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">pendant_deviation : boolean</text>
+<text x="484.0" y="918.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">tolerance_depose_m : integer [0..1]</text>
+<text x="484.0" y="934.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">cle_idempotence : UUID «unique»</text>
+<text x="484.0" y="950.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">demandee_le : timestamptz</text>
+<text x="484.0" y="966.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">expire_le : timestamptz</text>
+<text x="484.0" y="982.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">terminee_le : timestamptz</text>
+<text x="484.0" y="998.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">tarif_place_dh : numeric(5,2)</text>
+<text x="484.0" y="1014.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">tarif_nuit : boolean</text>
+<line x1="474" y1="1024.0" x2="1029" y2="1024.0" stroke="#2F4A8A" stroke-width="0.9"/>
+<text x="484.0" y="1038.0" font-size="11.5" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">UNIQUE (client_id) WHERE etat IN (DEMANDEE, ACCEPTEE, EN_APPROCHE, A_BORD)</text>
+<text x="484.0" y="1054.0" font-size="11.5" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">CHECK ((etat = 'ANNULEE') = (motif_annulation IS NOT NULL))</text>
+<rect x="474" y="1122.0" width="181" height="134" rx="4" fill="#FFFFFF" stroke="#2F4A8A" stroke-width="1.3"/>
+<path d="M474,1152 V1126 Q474,1122 478,1122 H651 Q655,1122 655,1126 V1152 Z" fill="#EEF2FB" stroke="#2F4A8A" stroke-width="1.3"/>
+<text x="564.5" y="1142.0" font-size="13" font-weight="700" text-anchor="middle" fill="#23262D">TransitionEtat</text>
+<text x="484.0" y="1168.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">id : bigint «PK»</text>
+<text x="484.0" y="1184.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">reservation_id : UUID «FK»</text>
+<text x="484.0" y="1200.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">de : EtatReservation</text>
+<text x="484.0" y="1216.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">vers : EtatReservation</text>
+<text x="484.0" y="1232.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">acteur : varchar</text>
+<text x="484.0" y="1248.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">horodatage : timestamptz</text>
+<rect x="824" y="1122.0" width="205" height="102" rx="4" fill="#FFFFFF" stroke="#2F4A8A" stroke-width="1.3"/>
+<path d="M824,1152 V1126 Q824,1122 828,1122 H1025 Q1029,1122 1029,1126 V1152 Z" fill="#EEF2FB" stroke="#2F4A8A" stroke-width="1.3"/>
+<text x="926.5" y="1142.0" font-size="13" font-weight="700" text-anchor="middle" fill="#23262D">Evaluation</text>
+<text x="834.0" y="1168.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">reservation_id : UUID «PK, FK»</text>
+<text x="834.0" y="1184.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">note : smallint CHECK (1..5)</text>
+<text x="834.0" y="1200.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">masquee : boolean</text>
+<text x="834.0" y="1216.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">cree_le : timestamptz</text>
 <text x="24.0" y="441.0" font-size="12" font-weight="600" text-anchor="start" fill="#5B606B">Types énumérés (PostgreSQL ENUM)</text>
 <rect x="24" y="455" width="101" height="116" rx="4" fill="#FFFFFF" stroke="#2F4A8A" stroke-width="1.3"/>
 <path d="M24,499 V459 Q24,455 28,455 H121 Q125,455 125,459 V499 Z" fill="#F3F5FA" stroke="#2F4A8A" stroke-width="1.3"/>
@@ -305,12 +310,12 @@
 <polyline points="1149.0,696.0 1029.0,696.0" fill="none" stroke="#23262D" stroke-width="1.2"/>
 <text x="1135.0" y="690.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
 <text x="1037.0" y="690.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
-<polyline points="534.0,982.0 534.0,1042.0" fill="none" stroke="#23262D" stroke-width="1.2" marker-start="url(#diamond)"/>
-<text x="544.0" y="1006.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
-<text x="542.0" y="1034.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
-<polyline points="884.0,982.0 884.0,1042.0" fill="none" stroke="#23262D" stroke-width="1.2"/>
-<text x="892.0" y="998.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
-<text x="892.0" y="1034.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">0..1</text>
+<polyline points="534.0,1062.0 534.0,1122.0" fill="none" stroke="#23262D" stroke-width="1.2" marker-start="url(#diamond)"/>
+<text x="544.0" y="1086.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="542.0" y="1114.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<polyline points="884.0,1062.0 884.0,1122.0" fill="none" stroke="#23262D" stroke-width="1.2"/>
+<text x="892.0" y="1078.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="892.0" y="1114.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">0..1</text>
 <rect x="1962" y="980" width="256" height="168" rx="4" fill="#FFFFFF" stroke="#2F4A8A" stroke-width="1.3"/>
 <path d="M1962,1010 V984 Q1962,980 1966,980 H2214 Q2218,980 2218,984 V1010 Z" fill="#EEF2FB" stroke="#2F4A8A" stroke-width="1.3"/>
 <text x="2090.0" y="1000.0" font-size="13" font-weight="700" text-anchor="middle" fill="#23262D">TarifLigneHistorique</text>
@@ -325,4 +330,4 @@
 <polyline points="1872.0,864.0 1942.0,864.0 1942.0,1040.0 1962.0,1040.0" fill="none" stroke="#23262D" stroke-width="1.2" marker-start="url(#diamond)"/>
 <text x="1892.0" y="858.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
 <text x="1946.0" y="1032.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
-<text x="24.0" y="1212.0" font-size="12" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">PostgreSQL + PostGIS (SRID 4326). L'état vivant (positions, expirations) est dans Redis, hors de ce diagramme. Migrations 001 à 017 ; «PK» clé primaire, «FK» clé étrangère, [0..1] colonne nullable.</text></svg>
+<text x="24.0" y="1292.0" font-size="12" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">PostgreSQL + PostGIS (SRID 4326). L'état vivant (positions, expirations) est dans Redis, hors de ce diagramme. Migrations 001 à 018 ; «PK» clé primaire, «FK» clé étrangère, [0..1] colonne nullable.</text></svg>
