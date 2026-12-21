@@ -152,6 +152,8 @@ describe('A6 : GET /parametres/publics', () => {
       expect(r.status).toBe(200);
       expect(r.body).toEqual({
         corridor_m: 300,
+        // 6-C (RM-09) : l'app accepte une destination jusqu'à marche_max_m d'un tracé.
+        marche_max_m: 500,
         position_mouvement_s: 5,
         position_arret_s: 15,
         arret_vitesse_kmh: 5,
@@ -170,6 +172,7 @@ describe('A6 : GET /parametres/publics', () => {
         (c) =>
           ![
             'corridor_m',
+            'marche_max_m',
             'position_mouvement_s',
             'position_arret_s',
             'arret_vitesse_kmh',

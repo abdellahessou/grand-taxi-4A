@@ -20,6 +20,10 @@ export interface Seuils {
   alerte_echeance_j: number;
   /** D6 a (6-A, migration 016) : validité d'un mot de passe temporaire, en heures. */
   mdp_temporaire_duree_h: number;
+  /** RM-09 (6-C, migration 018) : marche maximale de la descente à la destination, en m. */
+  marche_max_m: number;
+  /** RM-16 (6-C, migration 018) : durée hors corridor avant la déviation, en s. */
+  deviation_s: number;
 }
 
 const DUREE_CACHE_MS = 5_000;
@@ -56,7 +60,8 @@ export class ParametresService {
 /**
  * A6 (5B) : seuils dont les apps ont besoin. Liste blanche : seules ces clés sortent, jamais la
  * table entière (délais d'expiration, seuils de détection et de surveillance restent internes).
- * - corridor_m : l'app client refuse un appui long trop loin de toute ligne (D1 b) ;
+ * - corridor_m : l'app client refuse un départ trop loin de toute ligne (D1 b) ;
+ * - marche_max_m : l'app client accepte une destination jusqu'à cette distance d'un tracé (RM-09) ;
  * - position_mouvement_s, position_arret_s : cadence d'envoi de l'app chauffeur (ENF-04, 5C) ;
  * - arret_vitesse_kmh : en dessous, le taxi est « à l'arrêt » ; l'app chauffeur choisit sa
  *   cadence (position_arret_s) et ne montre l'abandon d'une course qu'à l'arrêt (5C) ;
@@ -65,6 +70,7 @@ export class ParametresService {
  */
 export const CLES_PUBLIQUES = [
   'corridor_m',
+  'marche_max_m',
   'position_mouvement_s',
   'position_arret_s',
   'arret_vitesse_kmh',

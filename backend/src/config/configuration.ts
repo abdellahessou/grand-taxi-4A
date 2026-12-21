@@ -23,6 +23,31 @@ export interface Configuration {
   firebaseIdentifiants: string | null;
   /** 6-A (EF-52) : adaptateur d'envoi des SMS ; « journal » seulement en V1. */
   smsAdaptateur: AdaptateurSms;
+  /**
+   * 6-C : version du classement (v2 par défaut) et poids du coût V2. Ne servent qu'aux mesures
+   * du simulateur (comparaison V1 / V2, sensibilité) ; les poids restent fixes en service (D7).
+   */
+  classement: 'v1' | 'v2';
+  poidsClassement: { attente: number; aBord: number; marche: number } | null;
+}
+
+/** CLASSEMENT : « v1 » ou « v2 » (défaut). */
+export function lireClassement(v: unknown): 'v1' | 'v2' {
+  if (v === undefined || v === '') return 'v2';
+  if (v === 'v1' || v === 'v2') return v;
+  throw new Error(`CLASSEMENT invalide : ${String(v)} (v1 ou v2)`);
+}
+
+/** POIDS_CLASSEMENT : « attente,aBord,marche » (ex. 1.5,1,1.5), ou vide pour les poids fixes. */
+export function lirePoidsClassement(
+  v: unknown,
+): { attente: number; aBord: number; marche: number } | null {
+  if (v === undefined || v === '') return null;
+  const n = String(v).split(',').map(Number);
+  if (n.length !== 3 || n.some((x) => !Number.isFinite(x) || x < 0)) {
+    throw new Error(`POIDS_CLASSEMENT invalide : ${String(v)} (trois nombres positifs)`);
+  }
+  return { attente: n[0], aBord: n[1], marche: n[2] };
 }
 
 function entierPositif(env: Record<string, unknown>, cle: string, defaut: number): number {
@@ -52,6 +77,8 @@ export function validerEnvironnement(env: Record<string, unknown>): Record<strin
   lireTrustProxy(env.TRUST_PROXY);
   lireIdentifiantsFirebase(env.FIREBASE_IDENTIFIANTS);
   lireAdaptateurSms(env.SMS_ADAPTATEUR);
+  lireClassement(env.CLASSEMENT);
+  lirePoidsClassement(env.POIDS_CLASSEMENT);
   // HS256 : un secret court se casse par force brute hors ligne à partir d'un seul jeton.
   if ((env.JWT_SECRET as string).length < 32) {
     throw new Error('JWT_SECRET trop court : 32 caractères minimum');
@@ -72,4 +99,6 @@ export default (): Configuration => ({
   trustProxy: lireTrustProxy(process.env.TRUST_PROXY),
   firebaseIdentifiants: process.env.FIREBASE_IDENTIFIANTS?.trim() || null,
   smsAdaptateur: lireAdaptateurSms(process.env.SMS_ADAPTATEUR),
+  classement: lireClassement(process.env.CLASSEMENT),
+  poidsClassement: lirePoidsClassement(process.env.POIDS_CLASSEMENT),
 });

@@ -15,6 +15,7 @@ import { EtatTaxi, EtatTaxiStore } from '../etat-taxi/etat-taxi.store';
 import { ParametresService, Seuils } from '../parametres/parametres.service';
 import { REDIS } from '../redis/redis.module';
 import { clientALaStation } from '../temps-reel/regles';
+import { estTrajetCroise } from '../recherche/classement';
 import { COLONNES_SERVICE, ServiceTaxi } from '../services-taxi/services-taxi.service';
 import { CreerReservationDto } from './dto/reservation.dto';
 import {
@@ -46,6 +47,14 @@ export interface Reservation {
   abscissePecM: number;
   abscisseDeposeM: number;
   trajetCroise: boolean;
+  /**
+   * RM-09 (6-C) : points demandés par le client (priseEnCharge et depose sont les points du
+   * tracé) et marches à vol d'oiseau. Null pour les réservations antérieures à 6-C.
+   */
+  positionClient: Point | null;
+  destinationClient: Point | null;
+  marcheDepartM: number | null;
+  marcheArriveeM: number | null;
   demandeeLe: string;
   expireLe: string;
   termineeLe: string | null;
@@ -96,7 +105,13 @@ const COLONNES = `r.id, r.service_id AS "serviceId", r.client_id AS "clientId",
   json_build_object('lon', ST_X(r.point_prise_en_charge), 'lat', ST_Y(r.point_prise_en_charge)) AS "priseEnCharge",
   json_build_object('lon', ST_X(r.point_depose), 'lat', ST_Y(r.point_depose)) AS "depose",
   r.abscisse_pec_m AS "abscissePecM", r.abscisse_depose_m AS "abscisseDeposeM",
-  r.trajet_croise AS "trajetCroise", r.demandee_le AS "demandeeLe", r.expire_le AS "expireLe",
+  r.trajet_croise AS "trajetCroise",
+  CASE WHEN r.position_client IS NOT NULL THEN json_build_object('lon', ST_X(r.position_client),
+    'lat', ST_Y(r.position_client)) END AS "positionClient",
+  CASE WHEN r.destination_client IS NOT NULL THEN json_build_object('lon',
+    ST_X(r.destination_client), 'lat', ST_Y(r.destination_client)) END AS "destinationClient",
+  r.marche_depart_m AS "marcheDepartM", r.marche_arrivee_m AS "marcheArriveeM",
+  r.demandee_le AS "demandeeLe", r.expire_le AS "expireLe",
   r.terminee_le AS "termineeLe",
   r.tarif_place_dh::float AS "tarifPlaceDh", r.tarif_nuit AS "tarifNuit",
   (r.nb_places * r.tarif_place_dh)::float AS "montantDh",
@@ -519,32 +534,35 @@ export class ReservationsService {
     if (s.rows.length === 0) throw new NotFoundException('Taxi introuvable ou hors service');
     const service = s.rows[0];
 
-    // D4c : points à moins de corridor_m du tracé, dépose après la prise en charge.
+    // RM-09 (6-C, D1, D2) : le serveur projette la position du client et sa destination sur
+    // la ligne du taxi (points_trajet, migration 018). Le client doit être à moins de
+    // corridor_m du tracé, la destination à moins de marche_max_m du point de descente, et la
+    // descente après la montée. Les seuils sont relus ici (cache de 5 s) : si l'admin les
+    // change entre la recherche et la réservation, c'est la nouvelle valeur qui s'applique.
     const g = await c.query<{
       abs_pec: number;
       abs_dep: number;
       dist_pec: number;
       dist_dep: number;
-      corridor: number;
       dist_station: number;
+      montee: Point;
+      descente: Point;
     }>(
       `WITH p AS (
          SELECT ST_SetSRID(ST_MakePoint($2, $3), 4326) AS pec,
                 ST_SetSRID(ST_MakePoint($4, $5), 4326) AS dep
        )
-       -- 5B-bis : prise en charge au premier passage du tracé, comme dans la recherche (la
-       -- comparer ensuite à l'abscisse du taxi garde le contrôle EF-39) ; dépose cherchée
-       -- seulement après la prise en charge.
-       SELECT round(c.abscisse_m)::int AS abs_pec,
-              round(d.abscisse_m)::int AS abs_dep,
-              c.distance_m AS dist_pec,
-              d.distance_m AS dist_dep,
-              (SELECT valeur::int FROM parametre WHERE cle = 'corridor_m') AS corridor,
+       SELECT t.abscisse_montee_m AS abs_pec,
+              json_build_object('lon', ST_X(t.point_montee), 'lat', ST_Y(t.point_montee)) AS montee,
+              json_build_object('lon', ST_X(t.point_descente), 'lat', ST_Y(t.point_descente))
+                AS descente,
+              t.abscisse_descente_m AS abs_dep,
+              t.marche_depart_m AS dist_pec,
+              t.marche_arrivee_m AS dist_dep,
               (SELECT ST_Distance(ST_StartPoint(trace)::geography, p.pec::geography)
                  FROM ligne WHERE id = $1)::float8 AS dist_station
          FROM p
-         CROSS JOIN LATERAL projeter_sur_ligne($1, p.pec) c
-         CROSS JOIN LATERAL projeter_sur_ligne($1, p.dep, c.abscisse_m) d`,
+         CROSS JOIN LATERAL points_trajet($1, p.pec, p.dep) t`,
       [
         service.ligne_id,
         dto.priseEnCharge.lon,
@@ -554,14 +572,14 @@ export class ReservationsService {
       ],
     );
     const geo = g.rows[0];
-    if (geo.dist_pec > geo.corridor) {
+    if (geo.dist_pec > seuils.corridor_m) {
       throw new BadRequestException(
-        `Point de prise en charge à plus de ${geo.corridor} m de la ligne du taxi`,
+        `Point de prise en charge à plus de ${seuils.corridor_m} m de la ligne du taxi`,
       );
     }
-    if (geo.dist_dep > geo.corridor) {
+    if (geo.dist_dep > seuils.marche_max_m) {
       throw new BadRequestException(
-        `Point de dépose à plus de ${geo.corridor} m de la ligne du taxi`,
+        `Destination à plus de ${seuils.marche_max_m} m de la ligne du taxi`,
       );
     }
     if (geo.abs_pec >= geo.abs_dep) {
@@ -595,14 +613,21 @@ export class ReservationsService {
       );
     }
 
+    // D2 (6-C) : point_prise_en_charge et point_depose sont les points du tracé (montée et
+    // descente). L'attente et la dépose automatique (100 m) se déclenchent donc quand le taxi
+    // passe au droit du client et de sa destination, même à 200 m du tracé. Les points
+    // demandés restent dans position_client et destination_client.
     // RM-04 : échéance calculée par PostgreSQL à partir du paramètre (EF-29).
     const r = await c.query<Reservation & { expireMs: string }>(
       `WITH r AS (
          INSERT INTO reservation (client_id, service_id, nb_places, point_prise_en_charge,
                                   point_depose, abscisse_pec_m, abscisse_depose_m,
-                                  cle_idempotence, expire_le)
-         VALUES ($1, $2, $3, ST_SetSRID(ST_MakePoint($4, $5), 4326),
-                 ST_SetSRID(ST_MakePoint($6, $7), 4326), $8, $9, $10,
+                                  position_client, destination_client, marche_depart_m,
+                                  marche_arrivee_m, trajet_croise, cle_idempotence, expire_le)
+         VALUES ($1, $2, $3, ST_SetSRID(ST_MakePoint($12, $13), 4326),
+                 ST_SetSRID(ST_MakePoint($14, $15), 4326), $8, $9,
+                 ST_SetSRID(ST_MakePoint($4, $5), 4326), ST_SetSRID(ST_MakePoint($6, $7), 4326),
+                 round($16::float8), round($17::float8), $11, $10,
                  now() + (SELECT valeur::int FROM parametre WHERE cle = 'expiration_demande_s')
                          * interval '1 second')
          RETURNING *
@@ -619,6 +644,14 @@ export class ReservationsService {
         geo.abs_pec,
         geo.abs_dep,
         dto.cleIdempotence,
+        // RM-09 : trajet croisé quand la descente est à plus de corridor_m de la destination.
+        estTrajetCroise(geo.dist_dep, seuils.corridor_m),
+        geo.montee.lon,
+        geo.montee.lat,
+        geo.descente.lon,
+        geo.descente.lat,
+        geo.dist_pec,
+        geo.dist_dep,
       ],
     );
     const { expireMs, ...reservation } = r.rows[0];

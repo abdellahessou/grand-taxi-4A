@@ -218,3 +218,134 @@ describe('client et destination à 200 m du tracé (défauts d’avant 6-C)', ()
     expect(await etat(id)).toBe('TERMINEE');
   });
 });
+
+describe('RM-09 : trajet croisé avec fin à pied', () => {
+  let client: Compte;
+  let taxi: Taxi;
+
+  const chercher = (position: Point, destination: Point, nbPlaces = 1) =>
+    http().post('/recherches').set(bearer(client)).send({ position, destination, nbPlaces });
+
+  beforeAll(async () => {
+    [client] = await fx.clients(1);
+    ({ taxi } = await taxiEnRoute(300));
+  });
+
+  it('destination à 400 m du tracé : candidat en trajet croisé, avec la marche', async () => {
+    const depart = await pointA(1500);
+    const destination = await pointDecale(5600, 400);
+    const r = await chercher(depart, destination);
+    expect(r.status).toBe(200);
+    const ligne = r.body.lignes.find((l: { id: string }) => l.id === ligneId);
+    expect(ligne).toMatchObject({ trajetCroise: true, marcheDepartM: 0 });
+    expect(Math.abs(ligne.marcheArriveeM - 400)).toBeLessThanOrEqual(40);
+    // La descente est sur le tracé, au droit de la destination.
+    expect(Math.abs(ligne.abscisseDestinationM - (await abscisse(destination, 1500)))).toBe(0);
+    const c = r.body.candidats.find((x: { serviceId: string }) => x.serviceId === taxi.serviceId);
+    expect(c).toMatchObject({ trajetCroise: true, marcheArriveeM: ligne.marcheArriveeM });
+    expect(c.pointDescente).toEqual(ligne.pointDescente);
+    // V2 : la marche (400 m / 1,2 m/s ≈ 333 s) entre dans le coût.
+    expect(Math.abs(c.detailCout.marcheS - ligne.marcheArriveeM / 1.2)).toBeLessThanOrEqual(1);
+  });
+
+  it('destination à 250 m : trajet ordinaire (dans le corridor)', async () => {
+    const r = await chercher(await pointA(1500), await pointDecale(5600, 250));
+    const ligne = r.body.lignes.find((l: { id: string }) => l.id === ligneId);
+    expect(ligne).toMatchObject({ trajetCroise: false });
+    expect(ligne.marcheArriveeM).toBeGreaterThan(200);
+  });
+
+  it('destination à 600 m : la ligne n’est pas proposée', async () => {
+    const r = await chercher(await pointA(1500), await pointDecale(5600, 600));
+    expect(r.status).toBe(200);
+    expect(r.body.lignes.map((l: { id: string }) => l.id)).not.toContain(ligneId);
+  });
+
+  it('D4 : écarte une ligne qui ne fait rien gagner (destination à côté du client)', async () => {
+    // Client sur le tracé à 3 000 m, destination à 450 m du tracé, au droit d'un point situé
+    // un peu plus loin. Selon le côté, aller à pied directement est plus court ou non : on
+    // prend le côté où il l'est, et on vérifie que seule la règle D4 écarte la ligne.
+    const depart = await pointA(3000);
+    const cotes = await pool.query<Point & { montee: number; descente: number; gain: boolean }>(
+      `WITH a AS (SELECT ST_LineInterpolatePoint(trace, 3100.0 / longueur_m) AS p,
+                         ST_LineInterpolatePoint(trace, 3110.0 / longueur_m) AS q
+                    FROM ligne WHERE id = $1),
+            c AS (SELECT ST_Project(p::geography, 450::float8, ST_Azimuth(p, q) + s * pi() / 2)
+                           ::geometry AS d
+                    FROM a, (VALUES (1), (-1)) v(s))
+       SELECT ST_X(d) AS lon, ST_Y(d) AS lat, t.abscisse_montee_m AS montee,
+              t.abscisse_descente_m AS descente,
+              t.distance_directe_m > t.marche_depart_m + t.marche_arrivee_m AS gain
+         FROM c, points_trajet($1, ST_SetSRID(ST_MakePoint($2, $3), 4326), c.d) t`,
+      [ligneId, depart.lon, depart.lat],
+    );
+    const sansGain = cotes.rows.find((x) => !x.gain && x.montee < x.descente);
+    const avecGain = cotes.rows.find((x) => x.gain && x.montee < x.descente);
+    expect(sansGain && avecGain).toBeTruthy();
+    const ids = async (d: Point) =>
+      (await chercher(depart, d)).body.lignes.map((l: { id: string }) => l.id);
+    expect(await ids({ lon: sansGain!.lon, lat: sansGain!.lat })).not.toContain(ligneId);
+    expect(await ids({ lon: avecGain!.lon, lat: avecGain!.lat })).toContain(ligneId);
+  });
+
+  it('la réservation garde les points du tracé et les points demandés', async () => {
+    const [c2] = await fx.clients(1);
+    const pec = await pointDecale(1500, 150);
+    const destination = await pointDecale(5600, 400);
+    const r = await http().post('/reservations').set(bearer(c2)).send({
+      serviceId: taxi.serviceId,
+      nbPlaces: 1,
+      priseEnCharge: pec,
+      depose: destination,
+      cleIdempotence: randomUUID(),
+    });
+    expect(r.status).toBe(201);
+    expect(r.body).toMatchObject({ trajetCroise: true });
+    expect(r.body.positionClient.lon).toBeCloseTo(pec.lon, 6);
+    expect(r.body.destinationClient.lat).toBeCloseTo(destination.lat, 6);
+    expect(Math.abs(r.body.marcheDepartM - 150)).toBeLessThanOrEqual(15);
+    expect(Math.abs(r.body.marcheArriveeM - 400)).toBeLessThanOrEqual(40);
+    const d = await pool.query<{ pec: number; dep: number }>(
+      `SELECT ST_Distance(l.trace::geography, r.point_prise_en_charge::geography) AS pec,
+              ST_Distance(l.trace::geography, r.point_depose::geography) AS dep
+         FROM reservation r JOIN service_taxi s ON s.id = r.service_id
+         JOIN ligne l ON l.id = s.ligne_id WHERE r.id = $1`,
+      [r.body.id],
+    );
+    expect(d.rows[0].pec).toBeLessThan(1);
+    expect(d.rows[0].dep).toBeLessThan(1);
+    await http().post(`/reservations/${r.body.id}/annuler`).set(bearer(c2));
+  });
+
+  it('refuse une destination à plus de marche_max_m (400)', async () => {
+    const [c3] = await fx.clients(1);
+    const r = await http()
+      .post('/reservations')
+      .set(bearer(c3))
+      .send({
+        serviceId: taxi.serviceId,
+        nbPlaces: 1,
+        priseEnCharge: await pointA(1500),
+        depose: await pointDecale(5600, 600),
+        cleIdempotence: randomUUID(),
+      });
+    expect(r.status).toBe(400);
+    expect(r.body.message).toBe('Destination à plus de 500 m de la ligne du taxi');
+    expect(await fx.compteurs(taxi.serviceId)).toMatchObject({ places_reservees: 0 });
+  });
+
+  it('exemple du CDC : de Souissi vers Hay Riad, les deux lignes qui partagent le tronçon', async () => {
+    // Dans la base de test, Agdal → Hay Riad et Bab Chellah → Hay Riad se confondent entre
+    // environ 600 m et 4 700 m du premier tracé (Ibn Sina → Souissi → Hay Riad).
+    const bc = await fx.ligneId('Bab Chellah → Hay Riad');
+    const souissi = await pool.query<Point>(
+      `SELECT ST_X(position) AS lon, ST_Y(position) AS lat FROM arret
+        WHERE ligne_id = $1 AND nom = 'Rond-point Souissi'`,
+      [ligneId],
+    );
+    const r = await chercher(souissi.rows[0], await pointDecale(3900, 400));
+    const lignes = r.body.lignes as { id: string; trajetCroise: boolean }[];
+    expect(lignes.find((l) => l.id === ligneId)).toMatchObject({ trajetCroise: true });
+    expect(lignes.find((l) => l.id === bc)).toMatchObject({ trajetCroise: true });
+  });
+});
