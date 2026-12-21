@@ -34,6 +34,26 @@ class PageEnRoute extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const BandeauHorsLigne(),
+              // RM-16 (6-C) : bandeau visuel seulement (version réduite du plan : pas de son).
+              if (e.enDeviation)
+                Container(
+                  key: const Key('bandeau-deviation'),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF2B84B),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    t.chDeviation,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.black,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
               Encart(
                 child: Row(
                   children: [

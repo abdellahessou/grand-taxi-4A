@@ -71,7 +71,13 @@ class Vehicule {
 
 /// Accusé de l'API pour une position (AccusePosition, temps-reel.gateway.ts).
 class AccusePosition {
-  const AccusePosition({required this.ok, this.abscisseM, this.aLaStation, this.raison});
+  const AccusePosition({
+    required this.ok,
+    this.abscisseM,
+    this.aLaStation,
+    this.raison,
+    this.enDeviation,
+  });
 
   factory AccusePosition.depuis(Object? brut) {
     if (brut is! Map) return const AccusePosition(ok: false, raison: 'accusé illisible');
@@ -80,6 +86,7 @@ class AccusePosition {
       abscisseM: (brut['abscisse'] as num?)?.round(),
       aLaStation: brut['aLaStation'] as bool?,
       raison: brut['raison'] as String?,
+      enDeviation: brut['enDeviation'] as bool?,
     );
   }
 
@@ -89,4 +96,7 @@ class AccusePosition {
   final int? abscisseM;
   final bool? aLaStation;
   final String? raison;
+
+  /// RM-16 (6-C) : le taxi est en déviation imposée (null avec une API antérieure à 6-C).
+  final bool? enDeviation;
 }

@@ -69,6 +69,7 @@ class _PageRechercheState extends ConsumerState<PageRecherche> {
       depart: ref.read(parcoursRechercheProvider).depart,
       lignes: lignes,
       corridorM: parametres.corridorM,
+      marcheMaxM: parametres.marcheMaxM,
     );
     if (!mounted) return;
     if (d == null) {
@@ -76,11 +77,10 @@ class _PageRechercheState extends ConsumerState<PageRecherche> {
       return;
     }
     final arret = arretLePlusProche(d.projection.point, lignes, maxM: 150);
+    // RM-09 (6-C, D1) : le point touché, pas sa projection ; l'API calcule la descente sur la
+    // ligne de chaque taxi et la marche qui reste.
     _choisir(
-      Lieu(
-        d.projection.point,
-        arret != null ? t.departPres(arret.nom) : t.pointSurLigne(d.ligne.resume.nom),
-      ),
+      Lieu(point, arret != null ? t.departPres(arret.nom) : t.pointSurLigne(d.ligne.resume.nom)),
     );
   }
 

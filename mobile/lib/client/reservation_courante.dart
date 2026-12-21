@@ -23,6 +23,7 @@ class EtatReservationCourante {
     this.taxi,
     this.taxiAuPoint = false,
     this.positionTaxiIndisponible = false,
+    this.taxiEnDeviation = false,
     this.finale,
     this.chargee = false,
   });
@@ -39,6 +40,10 @@ class EtatReservationCourante {
 
   /// « taxi:non-a-jour » ou « taxi:position-indisponible » reçu depuis la dernière position.
   final bool positionTaxiIndisponible;
+
+  /// RM-16 (6-C) : « taxi:deviation » reçu, jusqu'à « taxi:retour-ligne ». Le bandeau du suivi
+  /// rappelle que l'annulation ne compte pas contre le client.
+  final bool taxiEnDeviation;
 
   /// Dernière réservation sortie par Refusée, Annulée, Expirée ou client absent : l'app
   /// affiche son message une fois (EF-06) et choisit l'écran de retour.
@@ -79,6 +84,8 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
       tempsReel
           .evenement('taxi:position-indisponible')
           .listen((d) => _surEvenement(d, _surIndisponible)),
+      tempsReel.evenement('taxi:deviation').listen((d) => _surEvenement(d, _surDeviation)),
+      tempsReel.evenement('taxi:retour-ligne').listen((d) => _surEvenement(d, _surRetourLigne)),
     ];
     var etatPrecedent = tempsReel.etat.value;
     void surEtat() {
@@ -132,6 +139,16 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
     state = _copie(positionTaxiIndisponible: true);
   }
 
+  void _surDeviation(Json json) {
+    if (json['reservationId'] != state.reservation?.id) return;
+    state = _copie(taxiEnDeviation: true);
+  }
+
+  void _surRetourLigne(Json json) {
+    if (json['reservationId'] != state.reservation?.id) return;
+    state = _copie(taxiEnDeviation: false);
+  }
+
   /// Relit la réservation active. Si celle qu'on suivait a disparu (terminée pendant une
   /// coupure), son détail donne l'état final.
   Future<void> recharger() async {
@@ -164,6 +181,7 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
         taxi: memeResa ? state.taxi : null,
         taxiAuPoint: memeResa && state.taxiAuPoint,
         positionTaxiIndisponible: memeResa && state.positionTaxiIndisponible,
+        taxiEnDeviation: memeResa && state.taxiEnDeviation,
         chargee: true,
       );
     } else {
@@ -186,6 +204,7 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
     PositionTaxi? taxi,
     bool? taxiAuPoint,
     bool? positionTaxiIndisponible,
+    bool? taxiEnDeviation,
     bool? chargee,
   }) => EtatReservationCourante(
     reservation: state.reservation,
@@ -193,6 +212,7 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
     taxi: taxi ?? state.taxi,
     taxiAuPoint: taxiAuPoint ?? state.taxiAuPoint,
     positionTaxiIndisponible: positionTaxiIndisponible ?? state.positionTaxiIndisponible,
+    taxiEnDeviation: taxiEnDeviation ?? state.taxiEnDeviation,
     finale: state.finale,
     chargee: chargee ?? state.chargee,
   );

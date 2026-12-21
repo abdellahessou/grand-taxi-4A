@@ -35,6 +35,7 @@ class EtatChauffeur {
     this.absentPossibleLe = const {},
     this.deposesEnAttente = const [],
     this.ligneInverse,
+    this.enDeviation = false,
   });
 
   /// Vrai après la première lecture du service et des réservations.
@@ -61,6 +62,10 @@ class EtatChauffeur {
 
   /// RM-13 : ligne du sens inverse proposée juste après le terminus (D6 a).
   final LigneDetail? ligneInverse;
+
+  /// RM-16 (6-C) : le serveur a déclaré le taxi en déviation (accusé de position ou événement
+  /// « deviation ») ; bandeau visuel, aucun geste demandé (ENF-09).
+  final bool enDeviation;
 
   LigneDetail? get ligne {
     final id = service?.ligneId;
@@ -114,6 +119,7 @@ class EtatChauffeur {
     List<String>? deposesEnAttente,
     LigneDetail? ligneInverse,
     bool sansLigneInverse = false,
+    bool? enDeviation,
   }) => EtatChauffeur(
     charge: charge ?? this.charge,
     service: sansService ? null : (service ?? this.service),
@@ -126,6 +132,7 @@ class EtatChauffeur {
     absentPossibleLe: absentPossibleLe ?? this.absentPossibleLe,
     deposesEnAttente: deposesEnAttente ?? this.deposesEnAttente,
     ligneInverse: sansLigneInverse ? null : (ligneInverse ?? this.ligneInverse),
+    enDeviation: sansService ? false : (enDeviation ?? this.enDeviation),
   );
 }
 
@@ -211,6 +218,7 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
       tempsReel.evenement('demande').listen((d) => _surEvenement(d, _surDemande)),
       tempsReel.evenement('reservation').listen((d) => _surEvenement(d, _surReservation)),
       tempsReel.evenement('attente').listen((d) => _surEvenement(d, _surAttente)),
+      tempsReel.evenement('deviation').listen((d) => _surEvenement(d, _surDeviation)),
     ];
     var precedent = tempsReel.etat.value;
     void surEtat() {
@@ -288,7 +296,16 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
 
   void _surAccuse() {
     final a = _emetteur?.dernierAccuse.value;
-    if (a?.abscisseM != null && ref.mounted) state = state.copier(abscisseM: a!.abscisseM);
+    if (a?.abscisseM != null && ref.mounted) {
+      state = state.copier(abscisseM: a!.abscisseM, enDeviation: a.enDeviation);
+    }
+  }
+
+  /// RM-16 : événement du serveur à l'entrée en déviation et au retour sur la ligne.
+  void _surDeviation(Json json) {
+    if (json['serviceId'] != state.service?.id) return;
+    final en = json['enDeviation'];
+    if (en is bool) state = state.copier(enDeviation: en);
   }
 
   void _surFix() {
