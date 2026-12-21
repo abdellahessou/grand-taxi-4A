@@ -69,3 +69,51 @@ export function projeter(trace: Coord[], cumul: number[], p: Coord): number {
   }
   return meilleure.m;
 }
+
+/** Conversion locale degrés → mètres (projection plane autour de la latitude de ref). */
+function versMetres(ref: Coord): { kx: number; ky: number } {
+  const ky = (Math.PI / 180) * RAYON_TERRE_M;
+  return { kx: ky * Math.cos((ref.lat * Math.PI) / 180), ky };
+}
+
+/**
+ * 6-C : distance (m) de p au tracé entier, en projection plane locale. Sert à vérifier qu'une
+ * destination tirée hors corridor l'est vraiment (HR-23) et qu'un détour de déviation passe
+ * assez loin de toute la ligne, pas seulement du segment de départ.
+ */
+export function distanceAuTrace(trace: Coord[], p: Coord): number {
+  const { kx, ky } = versMetres(p);
+  let min = Infinity;
+  for (let i = 1; i < trace.length; i++) {
+    const ax = (trace[i - 1].lon - p.lon) * kx;
+    const ay = (trace[i - 1].lat - p.lat) * ky;
+    const dx = (trace[i].lon - p.lon) * kx - ax;
+    const dy = (trace[i].lat - p.lat) * ky - ay;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 === 0 ? 0 : Math.min(1, Math.max(0, -(ax * dx + ay * dy) / l2));
+    min = Math.min(min, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return min;
+}
+
+/**
+ * 6-C : point à d mètres du tracé, perpendiculairement à sa direction à l'abscisse m, du côté
+ * gauche (cote = 1) ou droit (cote = −1). La direction est prise entre m − 20 et m + 20 m.
+ */
+export function decaler(
+  trace: Coord[],
+  cumul: number[],
+  m: number,
+  d: number,
+  cote: 1 | -1,
+): Coord {
+  const p = pointA(trace, cumul, m);
+  const a = pointA(trace, cumul, m - 20);
+  const b = pointA(trace, cumul, m + 20);
+  const { kx, ky } = versMetres(p);
+  const dx = (b.lon - a.lon) * kx;
+  const dy = (b.lat - a.lat) * ky;
+  const n = Math.hypot(dx, dy) || 1;
+  // Normale à gauche de la direction (dx, dy) : (−dy, dx).
+  return { lon: p.lon + (cote * -dy * d) / n / kx, lat: p.lat + (cote * dx * d) / n / ky };
+}

@@ -3,8 +3,16 @@ import type { Socket } from 'socket.io-client';
 import { attendreConnexion } from './api';
 import { Identite, LigneSimulee } from './comptes';
 import { Contexte, DecompositionApp, ResultatDemande, Signeur } from './contexte';
-import { pointA } from './geometrie';
-import { ABANDON_S, DemandePlanifiee, estPointe, RELANCE_S } from './modele';
+import { classerV1 } from '../src/recherche/classement';
+import { Coord, decaler, distanceAuTrace, pointA } from './geometrie';
+import {
+  ABANDON_S,
+  DemandePlanifiee,
+  estPointe,
+  HORS_CORRIDOR_MAX_M,
+  HORS_CORRIDOR_MIN_M,
+  RELANCE_S,
+} from './modele';
 import { ETATS_TERMINAUX, ReservationApi } from './taxi';
 
 /** Candidat renvoyé par POST /recherches (champs utiles au simulateur). */
@@ -14,6 +22,30 @@ export interface CandidatApi {
   etaS: number;
   etaSource: 'osrm' | 'trace';
   nonAJour: boolean;
+  noteChauffeur: number | null;
+  /** 6-C (RM-09) : trajet croisé et marches à vol d'oiseau (m). */
+  trajetCroise: boolean;
+  marcheDepartM: number;
+  marcheArriveeM: number;
+}
+
+/**
+ * 6-C (HR-23) : destination hors corridor, à la distance et du côté tirés. Le point doit être
+ * entre 300 et 500 m du tracé entier (à 10 m près, projection plane) : dans un virage, le
+ * décalage peut retomber près d'une autre partie de la ligne. On essaie alors l'autre côté ;
+ * si aucun ne convient, la destination reste sur le tracé.
+ */
+export function destinationHorsCorridor(
+  ligne: Pick<LigneSimulee, 'trace' | 'cumul'>,
+  abscisse: number,
+  h: NonNullable<DemandePlanifiee['horsCorridor']>,
+): Coord | null {
+  for (const cote of [h.cote, -h.cote as 1 | -1]) {
+    const p = decaler(ligne.trace, ligne.cumul, abscisse, h.distanceM, cote);
+    const d = distanceAuTrace(ligne.trace, p);
+    if (d >= HORS_CORRIDOR_MIN_M - 10 && d <= HORS_CORRIDOR_MAX_M + 10) return p;
+  }
+  return null;
 }
 
 /** Distance minimale entre prise en charge et dépose d'un trajet simulé (hypothèse). */
@@ -39,6 +71,9 @@ export class ClientSimule {
   private signeur: Signeur | null = null;
   /** 6-0 : instant (s simulées) où la réservation suivie a quitté DEMANDEE (acceptation). */
   private accepteeA: number | null = null;
+  /** 6-C : demande en cours et instant de la montée, pour le temps à bord (TERMINEE). */
+  private resultatCourant: ResultatDemande | null = null;
+  private aBordA: number | null = null;
 
   constructor(
     readonly numero: number,
@@ -60,6 +95,11 @@ export class ClientSimule {
     if (this.reservation?.id !== r.id) return;
     if (ETATS_TERMINAUX.includes(r.etat)) {
       this.ctx.stats.etats[r.etat] = (this.ctx.stats.etats[r.etat] ?? 0) + 1;
+      if (r.etat === 'TERMINEE' && this.aBordA !== null && this.resultatCourant) {
+        this.resultatCourant.trajetS = this.ctx.horloge.ecouleesS() - this.aBordA;
+      }
+      this.aBordA = null;
+      this.resultatCourant = null;
       this.ctx.presences.delete(r.id);
       this.reservation = null;
       this.finSuivi?.(r.etat);
@@ -70,7 +110,10 @@ export class ClientSimule {
         this.accepteeA = this.ctx.horloge.ecouleesS();
       }
       this.reservation = { ...this.reservation, etat: r.etat };
-      if (r.etat === 'A_BORD') this.finSuivi?.('A_BORD');
+      if (r.etat === 'A_BORD') {
+        this.aBordA ??= this.ctx.horloge.ecouleesS();
+        this.finSuivi?.('A_BORD');
+      }
     }
   }
 
@@ -117,7 +160,9 @@ export class ClientSimule {
   ): Promise<void> {
     const { api, stats, horloge } = this.ctx;
     const position = pointA(ligne.trace, ligne.cumul, aPec);
-    const destination = pointA(ligne.trace, ligne.cumul, aDep);
+    const hors = d.horsCorridor ? destinationHorsCorridor(ligne, aDep, d.horsCorridor) : null;
+    const destination = hors ?? pointA(ligne.trace, ligne.cumul, aDep);
+    resultat.horsCorridor = hors !== null;
     const debut = horloge.ecouleesS();
     const dec: DecompositionApp = {
       recherches: 0,
@@ -146,7 +191,17 @@ export class ClientSimule {
       dec.recherches++;
       // ENF-05 : un taxi grisé (« non à jour ») n'est pas choisi ; même ligne d'abord.
       const ajour = rech.corps.candidats.filter((c) => !c.nonAJour);
-      const choix = ajour.find((c) => c.ligneId === ligne.id) ?? ajour[0];
+      // 6-C : --choix premier suit le classement du serveur (mesure V1 / V2).
+      const choix =
+        this.ctx.options.choix === 'premier'
+          ? ajour[0]
+          : (ajour.find((c) => c.ligneId === ligne.id) ?? ajour[0]);
+      if (ajour.length > 0) {
+        stats.classement.recherches++;
+        if (classerV1(ajour)[0].serviceId !== ajour[0].serviceId) {
+          stats.classement.premierDifferentDeV1++;
+        }
+      }
       if (!choix) {
         dec.recherchesVides++;
         // Compteur historique (4D) : première recherche sans taxi.
@@ -174,6 +229,12 @@ export class ClientSimule {
       }
       const reserveA = horloge.ecouleesS();
       this.accepteeA = null;
+      this.aBordA = null;
+      this.resultatCourant = resultat;
+      resultat.autreLigne = choix.ligneId !== ligne.id;
+      resultat.croise = choix.trajetCroise;
+      resultat.marcheDepartM = choix.marcheDepartM;
+      resultat.marcheArriveeM = choix.marcheArriveeM;
       this.ctx.presences.set(r.corps.id, d.present);
       this.reservation = r.corps;
       const issue = await fin;

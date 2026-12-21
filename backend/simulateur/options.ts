@@ -47,7 +47,22 @@ export interface Options {
   placesGardees: number;
   /** Fichier JSON où écrire le bilan (mesures 6-0). */
   sortie: string | null;
+  /**
+   * 6-C (HR-23) : part des destinations tirées entre 300 et 500 m du tracé de la ligne du
+   * client, pour exercer RM-09 (trajets croisés, fin à pied). 0 : toutes sur le tracé (6-0).
+   */
+  horsCorridor: number;
+  /**
+   * 6-C : candidat choisi par le client de l'app. meme-ligne (6-0) : le premier taxi à jour de
+   * sa ligne, sinon le premier de la liste ; premier : le premier de la liste, comme le
+   * proposerait le classement (mesure V1 / V2).
+   */
+  choix: Choix;
+  /** 6-C (RM-16) : déviations par heure simulée, sur toute la flotte. 0 : aucune. */
+  deviation: number;
 }
+
+export type Choix = 'meme-ligne' | 'premier';
 
 /**
  * Calibrage 6-0 (docs/rapport/resultats-6-0.md) : avec un départ plein de la station, nombre de
@@ -77,6 +92,9 @@ export const DEFAUTS: Options = {
   client: 'app',
   placesGardees: 0,
   sortie: null,
+  horsCorridor: 0,
+  choix: 'meme-ligne',
+  deviation: 0,
 };
 
 function nombre(cle: string, v: string | undefined, min: number, max: number): number {
@@ -156,6 +174,20 @@ export function lireOptions(argv: string[]): Options {
       case '--sortie':
         o.sortie = suivant() ?? '';
         if (!o.sortie) throw new Error('--sortie attend un chemin de fichier');
+        break;
+      case '--hors-corridor':
+        o.horsCorridor = nombre('hors-corridor', suivant(), 0, 1);
+        break;
+      case '--choix': {
+        const c = suivant();
+        if (c !== 'meme-ligne' && c !== 'premier') {
+          throw new Error('--choix attend meme-ligne ou premier');
+        }
+        o.choix = c;
+        break;
+      }
+      case '--deviation':
+        o.deviation = nombre('deviation', suivant(), 0, 120);
         break;
       case '--graine':
         o.graine = nombre('graine', suivant(), 0, 2 ** 31);

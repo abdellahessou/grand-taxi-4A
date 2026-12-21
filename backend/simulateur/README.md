@@ -37,6 +37,9 @@ Options :
 | `--mode app\|signe`     | app                       | Clients qui réservent par l'app, ou qui font signe (6-0) |
 | `--places-gardees N`    | 0                         | Places gardées au départ en pointe (2 : scénario HR-11 écarté) |
 | `--sortie fichier.json` |                           | Écrit le bilan et chaque demande en JSON (6-0)       |
+| `--hors-corridor P`     | 0                         | 6-C : part des destinations tirées entre 300 et 500 m du tracé (HR-23) |
+| `--choix premier`       | meme-ligne                | 6-C : le client prend le premier taxi du classement (mesure V1 / V2) |
+| `--deviation N`         | 0                         | 6-C : déviations par heure simulée sur toute la flotte (RM-16) |
 
 `mesure:temps-reel` a ses propres options : `--positions N` (200 par défaut),
 `--taxis-fond N` (10 par défaut), `--coupures N` (5 par défaut) et `--duree-coupure-s N`
@@ -100,6 +103,24 @@ L'API appelée est `API_URL` (par défaut `http://localhost:3000`). `DATABASE_UR
 
 Les délais fixés par le serveur ne sont pas accélérés : expiration d'une demande (30 s), attente
 avant « client absent » (120 s), seuils ENF-05 (20 s et 60 s).
+
+## Mesures de la partie 6-C
+
+- Destinations hors corridor (HR-23, hypothèse de simulation) : avec `--hors-corridor 0.2`, une
+  demande sur cinq a sa destination à 300 à 500 m du tracé de la ligne du client,
+  perpendiculairement au point de dépose. Le tirage a son propre générateur (graine + 2) : les
+  demandes de 6-0 ne changent pas pour une même graine.
+- Classement : l'API lit `CLASSEMENT=v1|v2` et `POIDS_CLASSEMENT=attente,aBord,marche` au
+  démarrage (variables réservées aux mesures). Le bilan donne le temps porte-à-porte des
+  clients servis (attente ou marche jusqu'à la montée, la plus longue des deux, plus le temps à
+  bord et la marche après la dépose, à 1,2 m/s), la part des trajets croisés, la marche moyenne
+  et la part des recherches où le premier taxi n'est pas celui du classement V1.
+- Déviations (RM-16) : un taxi tiré au hasard quitte le tracé (500 m de côté, rejoint 1,5 km
+  plus loin), seulement sans client de l'app en cours. Le détour est géométrique, faute d'OSRM
+  dans l'environnement de mesure. Le seuil `deviation_s` est en temps réel : à ×20, un détour
+  dure moins de 30 s réelles et n'est pas détecté. La mesure du délai de détection se fait donc
+  à ×1. Hors déviation jouée, toute position déclarée hors tracé et toute entrée en déviation
+  sont comptées comme fausses alertes.
 
 ## Mode historique
 
