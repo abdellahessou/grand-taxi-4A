@@ -267,7 +267,8 @@ async function direct(p: Pool, o: Options): Promise<void> {
   console.log(
     `  servis par un trajet croisé : ${b6.partCroises} % ; par une autre ligne : ${b6.partAutreLigne} % ; ` +
       `marche moyenne ${b6.marcheMoyenneM} m ; premier taxi différent de V1 : ${b6.partPremierDifferentDeV1} % ` +
-      `de ${s.classement.recherches} recherches`,
+      `de ${s.classement.recherches} recherches (${s.classement.plusieurs} avec au moins deux taxis, ` +
+      `${s.classement.plusieursLignes} avec au moins deux lignes)`,
   );
   const dv = s.deviation;
   console.log(

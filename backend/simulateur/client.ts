@@ -198,6 +198,8 @@ export class ClientSimule {
           : (ajour.find((c) => c.ligneId === ligne.id) ?? ajour[0]);
       if (ajour.length > 0) {
         stats.classement.recherches++;
+        if (ajour.length > 1) stats.classement.plusieurs++;
+        if (new Set(ajour.map((c) => c.ligneId)).size > 1) stats.classement.plusieursLignes++;
         if (classerV1(ajour)[0].serviceId !== ajour[0].serviceId) {
           stats.classement.premierDifferentDeV1++;
         }

@@ -133,7 +133,13 @@ export interface Statistiques {
    * 6-C : recherches avec au moins un taxi à jour, et parmi elles celles où le premier taxi
    * n'est pas celui que le classement V1 (ETA puis note) aurait mis en tête.
    */
-  classement: { recherches: number; premierDifferentDeV1: number };
+  classement: {
+    recherches: number;
+    premierDifferentDeV1: number;
+    /** Recherches avec au moins deux taxis à jour, et avec des taxis d'au moins deux lignes. */
+    plusieurs: number;
+    plusieursLignes: number;
+  };
   /** 6-C (RM-16) : mesures des déviations. */
   deviation: StatsDeviation;
 }
@@ -169,7 +175,7 @@ export function statistiquesVides(): Statistiques {
     resultats: [],
     perdues: 0,
     relances: 0,
-    classement: { recherches: 0, premierDifferentDeV1: 0 },
+    classement: { recherches: 0, premierDifferentDeV1: 0, plusieurs: 0, plusieursLignes: 0 },
     deviation: {
       demandees: 0,
       jouees: 0,
