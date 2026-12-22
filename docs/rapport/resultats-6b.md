@@ -106,7 +106,7 @@ Le script `docs/uml/verifier_09.py` compare l'image au `.puml`, qui reste la ré
 ## 7. Limites connues
 
 - Les prix des réservations antérieures à 6-B sont reconstitués (D2), pas enregistrés à l'époque.
-- La plage de nuit (HR-18) et le tarif d'un trajet croisé (HR-19 : tarif de la ligne du taxi) restent des hypothèses à faire valider.
+- La plage de nuit (HR-18) reste une hypothèse à faire valider. Le tarif d'un trajet croisé (HR-19 : tarif de la ligne du taxi) a été validé par l'encadrant pendant la partie 6-C, et la règle est devenue RM-23.
 - `npm run importer:geojson` remplace le tracé et les arrêts sans vérifier qu'aucun service n'est ouvert : il faut le lancer hors service. Ses changements de tracé ne laissent pas de trace dans `modifie_par` ni `modifie_le`.
 - Après un renommage, réimporter l'ancien fichier GeoJSON crée une seconde ligne, puisque l'import reconnaît une ligne par son nom. L'écran le dit.
 - `modifie_par` et `modifie_le` de la ligne gardent seulement la dernière modification. L'historique complet n'existe que pour les tarifs (P6, journal plus large, non retenu).

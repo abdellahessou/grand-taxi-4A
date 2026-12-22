@@ -101,6 +101,7 @@ En décembre 2026, après l'étape 5, l'encadrant a répondu aux points de la pa
 9. Seuil de 3 annulations en 30 jours validé, « raisonnable pour limiter les abus » (RM-08).
 10. HR-11 rejetée : « Non, la priorité est toujours pour les clients de la station. Si le taxi est plein, le client qui n'est pas à la station doit attendre qu'un taxi soit libre sur le trajet pour le commander. »
 11. RM-11 modifiée : « Réservation possible si le client est à côté du chauffeur, dans la station, pour que le chauffeur puisse l'accepter immédiatement. »
+12. HR-19 et H3 validées, pendant la partie 6-C : « Le tarif est fixe. Quand le client entre dans le taxi, que le chauffeur démarre et commence son trajet, le tarif doit être payé. » Cette réponse fonde RM-23.
 
 ### Ce qui surprend dans les scénarios
 
@@ -114,7 +115,7 @@ Le paiement n'est presque jamais évoqué : les espèces conviennent dans les sc
 
 ## 2. Statut des questions et des hypothèses
 
-Les statuts sont donnés par rapport aux formulations de l'étape 1. « Confirmée » ou « infirmée » veut dire ici « confirmée ou infirmée par les scénarios simulés » : aucune ne l'est par des entretiens réels. « Validé par l'encadrant » renvoie à ses réponses de décembre 2026 (partie 1, points 3 à 11).
+Les statuts sont donnés par rapport aux formulations de l'étape 1. « Confirmée » ou « infirmée » veut dire ici « confirmée ou infirmée par les scénarios simulés » : aucune ne l'est par des entretiens réels. « Validé par l'encadrant » renvoie à ses réponses de décembre 2026 (partie 1, points 3 à 12).
 
 ### Les 8 questions de l'étape 1
 
@@ -135,7 +136,7 @@ Les statuts sont donnés par rapport aux formulations de l'étape 1. « Confirm�
 | --- | --- | --- | --- | --- |
 | H1 | Le taxi part sans attendre d'être plein | Plutôt infirmée | La règle est d'attendre le plein ; quelques départs incomplets le matin | C03, C06, C07, C09, C10 ; C01, C02, C05 |
 | H2 | Montée en cours de route, n'importe où | Confirmée par l'encadrant (source réelle) | Montée et descente n'importe où sur la ligne, sauf endroits interdits ; c'est le client qui demande l'arrêt | Encadrant ; C01 à C10 (C2) ; U06, U07, U08 |
-| H3 | Tarif fixe par place et par ligne | Confirmée avec réserves | Fixé par les autorités, même prix quel que soit le point de descente ; majoré la nuit, parfois réduit pour un trajet très court | C01, C07 ; C02, U11 ; C04, U08 |
+| H3 | Tarif fixe par place et par ligne | Validé par l'encadrant (source réelle) | Encadrant : « Le tarif est fixe. Quand le client entre dans le taxi, que le chauffeur démarre et commence son trajet, le tarif doit être payé. » Scénarios : fixé par les autorités, même prix quel que soit le point de descente ; majoré la nuit (montant et horaires encore ouverts, HR-2 et HR-18). La réduction pour un trajet très court (C04, U08) n'est pas retenue (RM-23) | Encadrant ; C01, C07 ; C02, U11 ; C04, U08 |
 | H4 | L'agrément appartient au chauffeur | Plutôt infirmée | 3 chauffeurs sur 4 louent l'agrément | C01, C05, C07 contre C10 |
 | H5 | Une seule ligne par jour | Plutôt confirmée | Un chauffeur change selon l'affluence | C02, C07, C10 contre C05 |
 | H6 | Le chauffeur continuera de prendre des passagers hors app | Confirmée | Signe de la main généralisé, public sans smartphone | C01 à C10 (C2) ; U03, U06 ; U05, U12 |
@@ -213,6 +214,7 @@ RM-09 et RM-16 ont été mis en œuvre ensemble dans la partie 6-C, parce qu'ils
 | RM-12 | Le tarif par place est affiché à titre indicatif par ligne, avec la mention de la majoration de nuit ; il est payé en espèces à bord | Tarif fixé par les autorités (C01, C07), majoré la nuit (C02, U11) ; montants à vérifier | Retenue |
 | RM-13 | Le chauffeur déclare sa ligne au début du service et peut la changer en un geste, sauf si une réservation est en cours | C05 change de ligne selon l'affluence | Retenue |
 | RM-14 | Le back-office distingue le titulaire de l'agrément, le véhicule et le chauffeur | 3 chauffeurs sur 4 louent l'agrément (C01, C05, C07) | Retenue ; plusieurs chauffeurs par véhicule reste ouvert |
+| RM-23 | Le prix d'une réservation est le nombre de places × le tarif par place de la ligne du taxi, figé à la réservation (EF-79). Il est dû en entier dès l'état À bord, quel que soit le point de descente, y compris pour un trajet croisé (RM-09) et après « Je descends ici » (RM-17). Rien n'est dû si le client n'est jamais monté : Refusée, Annulée, Expirée ou Non présenté. L'API renvoie le prix annoncé (`montantDh`) et le montant dû (`montantDuDh`) | Encadrant : « Le tarif est fixe. Quand le client entre dans le taxi, que le chauffeur démarre et commence son trajet, le tarif doit être payé. » Le système ne connaît pas le moment où le taxi redémarre : l'appui du chauffeur à la montée (À bord, RM-06) en tient lieu. L'absence de montant dû sans montée est déduite de cette réponse et de l'annulation sans frais (RM-08) | Validé par l'encadrant |
 
 ### Comptes et données personnelles
 
@@ -391,7 +393,7 @@ Ces exigences s'ajoutent après l'étape 6-0. Leur priorité dit quand elles son
 | ID | Exigence | Priorité | Origine |
 | --- | --- | --- | --- |
 | EF-78 | L'ADMIN et le SUPPORT consultent leur profil (téléphone, rôle, date de création), changent leur mot de passe et se déconnectent ; un compte avec un mot de passe temporaire ne voit que l'écran de changement | P2 | EF-51, EF-55 ; plan 6-B |
-| EF-79 | Chaque réservation garde le tarif par place en vigueur à sa création (jour ou nuit, HR-18) ; l'historique montre le prix payé à l'époque, même après un changement de tarif | P2 | EF-72 ; décision D2 du plan 6-B |
+| EF-79 | Chaque réservation garde le tarif par place en vigueur à sa création (jour ou nuit, HR-18) ; l'historique montre le prix annoncé à l'époque, même après un changement de tarif, et le montant dû | P2 | EF-72 ; RM-23 ; décision D2 du plan 6-B |
 | EF-80 | L'administrateur renomme une ligne et un arrêt | P2 | EF-28 ; plan 6-B |
 | EF-81 | La désactivation d'une ligne, et le réimport de son GeoJSON, sont refusés tant qu'un service est ouvert dessus ; la réponse liste les taxis concernés | P2 | EF-28 ; plan 6-B (P1) |
 | EF-82 | L'administrateur supprime une ligne qui n'a jamais servi ; une ligne déjà utilisée peut seulement être désactivée | P2 | EF-28 ; plan 6-B |
@@ -463,7 +465,7 @@ Les valeurs cibles sont des objectifs de départ, à mesurer avec le simulateur 
 | HR-16 | Les recettes estimées du résumé de la journée (EF-67) se calculent avec le tarif par place indicatif (HR-2) | Vérifier le tarif ; dire dans l'app que c'est une estimation |
 | HR-17 | Procédure du support pour vérifier l'identité de quelqu'un qui a oublié son mot de passe (EF-59) | Hors du système ; à décrire dans le rapport (par exemple rappel sur le numéro du compte) |
 | HR-18 | Le tarif de nuit s'applique de 20 h à 6 h, heure de Rabat (= UTC, décision de 4D). Paramètres `nuit_debut_h` et `nuit_fin_h` (partie 6-B, D1) | Demander aux chauffeurs ou aux autorités à quelle heure commence la majoration ; changer les deux paramètres si besoin |
-| HR-19 | Sur un trajet croisé (RM-09), le client paie le tarif de la ligne du taxi dans lequel il monte (cohérent avec H3 : un tarif par place quel que soit le point de descente) | À faire confirmer par l'encadrant avec RM-09 |
+| HR-19 | Sur un trajet croisé (RM-09), le client paie le tarif de la ligne du taxi dans lequel il monte (cohérent avec H3 : un tarif par place quel que soit le point de descente) | Levée : validé par l'encadrant, « Le tarif est fixe. Quand le client entre dans le taxi, que le chauffeur démarre et commence son trajet, le tarif doit être payé. » (RM-23) |
 | HR-20 | Les distances de marche de RM-09 sont à vol d'oiseau, parcourues à 1,2 m/s. Le vrai chemin à pied est plus long (rues, traversées), et l'OSRM du projet n'a que le profil voiture | Mesurer quelques trajets à pied sur place, ou ajouter un profil piéton à OSRM |
 | HR-21 | Poids du coût V2 : 1,5 pour l'attente et la marche, 1 pour le temps à bord ; une étoile de moins coûte 30 s ; un chauffeur sans note compte pour 4. La méta-analyse de Wardman (2004), sur 171 études britanniques de 1963 à 2000, trouve en moyenne 1,68 fois le temps à bord pour la marche et 1,76 pour l'attente, et recommande 2 et 2,5. Ces valeurs viennent d'un autre pays et d'autres modes ; 1,5 reste donc une hypothèse, testée par l'étude de sensibilité de 6-C (jeux 1, 1,5 et 2), où passer de 1 à 2 change très peu le classement (resultats-6c.md) | Demander aux usagers ce qui les gêne le plus entre attendre, marcher et rouler ; refaire l'étude de sensibilité avec des données réelles |
 | HR-22 | Le temps à bord du score V2 est calculé à 20 km/h (vitesse commerciale, la même que le repli de l'ETA) | Mesurer les temps de parcours réels par ligne et par créneau |
@@ -471,7 +473,7 @@ Les valeurs cibles sont des objectifs de départ, à mesurer avec le simulateur 
 
 ## 7. Points soumis à l'encadrant
 
-L'encadrant a répondu en décembre 2026 (partie 1, points 3 à 11). Il reste un point ouvert, V6.
+L'encadrant a répondu en décembre 2026 (partie 1, points 3 à 12). Il reste un point ouvert, V6.
 
 | N° | Point | Proposition | Statut et réponse |
 | --- | --- | --- | --- |
@@ -485,3 +487,4 @@ L'encadrant a répondu en décembre 2026 (partie 1, points 3 à 11). Il reste un
 | V8 | Seuil des annulations répétées | 3 annulations après acceptation en 30 jours (RM-08, EF-34) | Validé par l'encadrant : « raisonnable pour limiter les abus » |
 | V9 | HR-11 : 2 places gardées au départ en pointe | Hypothèse du calibrage du simulateur à l'étape 4 | Rejetée par l'encadrant : « Non, la priorité est toujours pour les clients de la station. Si le taxi est plein, le client qui n'est pas à la station doit attendre qu'un taxi soit libre sur le trajet pour le commander. » |
 | V10 | RM-11 : taxi encore à la station | Jamais proposé tant qu'il n'a pas quitté la station | Modifiée par l'encadrant : « Réservation possible si le client est à côté du chauffeur, dans la station, pour que le chauffeur puisse l'accepter immédiatement. » |
+| V11 | HR-19 : tarif d'un trajet croisé | Tarif de la ligne du taxi, par place, quel que soit le point de descente | Validé par l'encadrant : « Le tarif est fixe. Quand le client entre dans le taxi, que le chauffeur démarre et commence son trajet, le tarif doit être payé. » (RM-23) |

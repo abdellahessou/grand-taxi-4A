@@ -30,7 +30,7 @@ Sortie du second test avant la correction (dépose) :
     Received: "A_BORD"
 ```
 
-Les deux commits sont consultables dans la pull request de la partie 6-C, même si elle est fusionnée en un seul commit.
+Les deux commits sont consultables dans la pull request de la partie 6-C. La fusion se fait avec un commit de fusion, donc ils restent aussi visibles dans `main`.
 
 ## 2. Base de données : migration 018
 
@@ -183,25 +183,31 @@ La création d'une réservation projette maintenant les deux points sur le trac�
 
 Toutes les réponses étaient correctes dans les deux cas, et ENF-02 reste respectée. L'écart en faveur de 6-C ne prouve pas que le code est plus rapide : il n'y a qu'une exécution de chaque côté.
 
-## 9. Tests
+## 9. Montant dû (RM-23)
+
+L'encadrant a répondu sur HR-19 pendant cette partie : « Le tarif est fixe. Quand le client entre dans le taxi, que le chauffeur démarre et commence son trajet, le tarif doit être payé. » Le tarif d'un trajet croisé n'est donc plus une hypothèse ouverte. HR-19 et H3 sont validées dans le cahier des charges, et la règle RM-23 en découle : le prix entier (nombre de places × tarif de la ligne du taxi) est dû dès l'état À bord, quel que soit le point de descente.
+
+`montantDh` était calculé pour tous les états, même pour une réservation annulée ou expirée. Il reste le prix annoncé. Le nouveau champ `montantDuDh` vaut `montantDh` pour `A_BORD` et `TERMINEE`, et 0 pour les autres états. Il est renvoyé dans l'historique du client et dans le détail d'un service du chauffeur. Les apps n'affichent pas encore ces montants.
+
+## 10. Tests
 
 | Suite | `main` (6-B) | 6-C | Résultat |
 |---|---|---|---|
 | Unitaires de l'API | 287 | 315 | tous passent |
-| Intégration | 200 | 215 | tous passent |
+| Intégration | 200 | 225 | tous passent |
 | Concurrence ENF-01 (100 essais de 50 clients) | 1 | 1 | 0 surréservation |
 | Apps Flutter | non relancé | 90 | tous passent |
 | Back-office | non relancé | 40 | tous passent |
 
-Les nouveaux tests d'intégration couvrent les deux défauts de la section 1, les trois distances de RM-09, la règle D4, l'exemple du cahier des charges (de Souissi vers Hay Riad), le scénario complet d'une déviation, les deux exemptions, la dépose suspendue et la concurrence entre une réservation et une entrée en déviation, rejouée 5 fois. Quatre fichiers de tests d'intégration existants ont été adaptés : les réponses contiennent de nouveaux champs, deux seuils s'ajoutent, et OSRM est appelé une fois par ligne retenue.
+Les nouveaux tests d'intégration couvrent les deux défauts de la section 1, les trois distances de RM-09, la règle D4, l'exemple du cahier des charges (de Souissi vers Hay Riad), le scénario complet d'une déviation, les deux exemptions, la dépose suspendue et la concurrence entre une réservation et une entrée en déviation, rejouée 5 fois. Dix autres portent sur le montant dû (RM-23) : un par état de la réservation, plus un trajet croisé terminé. Quatre fichiers de tests d'intégration existants ont été adaptés : les réponses contiennent de nouveaux champs, deux seuils s'ajoutent, et OSRM est appelé une fois par ligne retenue.
 
 Les tests ont tourné sur PostgreSQL 16 et Node 24. La CI utilise PostgreSQL 18.
 
-## 10. Un défaut trouvé dans le simulateur
+## 11. Un défaut trouvé dans le simulateur
 
 Pendant la mesure à ×1, j'ai vu que les taxis arrivaient au terminus en quelques minutes. Ils avançaient de 5 s simulées à chaque position, mais une position partait toutes les 1,1 s réelles : à ×1, ils roulaient environ 4,5 fois trop vite. Le défaut date de 4D-2 et touche les accélérations inférieures à ×4,5. Il est corrigé dans le commit `7da9e82`, et la première mesure à ×1 a été jetée puis refaite. Les simulations publiées en 4D, 5B-bis et 6-0 ont été faites à ×5 ou plus et ne sont pas concernées.
 
-## 11. Limites
+## 12. Limites
 
 - Les simulations V1 contre V2 et l'étude de sensibilité ont été faites à ×20 seulement, avec une seule graine, pour tenir dans le temps. En 6-0, le passage à ×5 avait changé le signe d'un résultat : ces chiffres ne permettent pas de conclure sur le temps gagné par V2.
 - La sonde a été lancée une seule fois. Ses tours sont espacés d'une minute, donc ils voient en partie les mêmes taxis : les 314 recherches ne sont pas indépendantes.
@@ -211,8 +217,7 @@ Pendant la mesure à ×1, j'ai vu que les taxis arrivaient au terminus en quelqu
 - Les positions simulées sont exactement sur le tracé, sans erreur GPS. L'absence de fausse alerte est à confirmer sur la route.
 - L'API a été coupée puis relancée pendant la dernière minute de la mesure à ×1. Les 9 détections étaient déjà faites.
 - Pendant une déviation, la dépose automatique est suspendue. Même après « Je descends ici » (RM-17), le chauffeur doit appuyer sur « DÉPOSÉ ».
-- Le tarif d'un trajet croisé (HR-19) reste à valider par l'encadrant.
 
-## 12. Reporté
+## 13. Reporté
 
 Le journal des déviations (P1) est classé en extension. L'heure d'arrivée dans l'app (D8) et les sons distincts du chauffeur sont hors de la version réduite.
