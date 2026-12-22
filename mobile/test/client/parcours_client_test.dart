@@ -232,6 +232,16 @@ void main() {
     expect(find.text('Le taxi n° 142 est arrivé'), findsOneWidget);
   });
 
+  testWidgets('6-E : « taxi en déviation » reçu à la connexion, avant la lecture de la réservation', (
+    tester,
+  ) async {
+    // Même cas que ci-dessus pour RM-16 : le bandeau doit être là dès que le suivi s'ouvre.
+    await app.demarrer(tester);
+    app.prise.pousser('taxi:deviation', {'serviceId': 's-1', 'reservationId': 'r-1'});
+    await pousserEtat(tester, 'ACCEPTEE');
+    expect(find.byKey(const Key('bandeau-deviation')), findsOneWidget);
+  });
+
   testWidgets('EF-65 : immatriculation en grand de l’acceptation à la dépose, rappel au point', (
     tester,
   ) async {
