@@ -26,8 +26,8 @@ Convention : les coordonnées sont en `[longitude, latitude]` (WGS 84, ordre Geo
 | S2' | GeoJSON, version 1 : `6072d5c8`, `21ba3f55`, `963e9eb2`, `8a5a4c7b` (mêmes lignes, même ordre) | Idem, version antérieure | Envoyés par toi | 08/12/2026, 17:23 UTC |
 | S3 | OSRM v26.11.0 (`ghcr.io/project-osrm/osrm-backend:v26.11.0-debian`), profil voiture (`/opt/car.lua`), algorithme MLD, service `route/v1/driving` avec `overview=full&geometries=geojson` | Calcul d'itinéraire sur la carte | Lancé sur ta machine par `osrm/preparer.ps1` puis `npm run recaler:traces` | 09/12/2026 |
 | S4 | Extrait OpenStreetMap du Maroc, `https://download.geofabrik.de/africa/morocco-latest.osm.pbf`, découpé sur `RABAT_BBOX` | Données cartographiques communautaires | Téléchargé par `preparer.ps1` sur ta machine | **Date de l'extrait non connue** (fichier « latest » ; la date du téléchargement n'a pas été notée) |
-| S5 | Cahier des charges, étape 2B (Claude Doc, rév. 11) | Analyse de S1 et S2 | Rédigé par moi | 08/12/2026, HR-10 ajouté le 09/12/2026 |
-| S6 | Protocole de relevé, étape 2A (Claude Doc) | Méthode prévue, pas de données | Rédigé par moi | Avant le 08/12/2026 |
+| S5 | Cahier des charges, étape 2B (document en ligne, rév. 11) | Analyse de S1 et S2 | Rédigé par moi | 08/12/2026, HR-10 ajouté le 09/12/2026 |
+| S6 | Protocole de relevé, étape 2A (document en ligne) | Méthode prévue, pas de données | Rédigé par moi | Avant le 08/12/2026 |
 | S7 | GeoJSON actuels du dépôt (`backend/data/geojson/*.geojson`) | S2 avec arrêts déplacés par moi et tracé recalculé par OSRM | Fichiers modifiés le 09/12/2026 | 09/12/2026 |
 | S8 | Mes calculs du 10/12/2026 (longueur des tracés et abscisse des arrêts par la formule de haversine, rayon 6 371 008,8 m) | Calcul géométrique | Script Python sur S7 | 10/12/2026 |
 | S9 | Réponse de l'encadrant sur HR-19 : « Le tarif est fixe. Quand le client entre dans le taxi, que le chauffeur démarre et commence son trajet, le tarif doit être payé. » | Réelle | Transmise par toi | 22/12/2026 |
