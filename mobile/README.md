@@ -264,9 +264,19 @@ Le 15/12/2026, le contrôle intelligent des applications a bloqué
 `flutter run` et `flutter build` échouaient donc, alors que `flutter analyze`, Docker, adb et
 l'émulateur marchaient encore. Un redémarrage du PC a levé le blocage. On ne désactive pas ce
 contrôle : une fois coupé, Windows ne permet de le réactiver qu'en réinstallant le système.
-Si le blocage revient, un plan de repli existe (non mis en place) : construire l'APK et lancer
-les tests dans le conteneur `ghcr.io/cirruslabs/flutter:3.50.3`, puis installer l'APK avec
-l'adb du poste.
+
+Le 22/12/2026, il a bloqué `flutter_tester.exe`, le programme qui exécute les tests : chaque fichier
+de test échoue alors au chargement (« Une stratégie de contrôle d'application a bloqué ce
+fichier »), sans qu'aucun test ait tourné. Si un redémarrage ne suffit pas, les tests passent dans
+Docker, sans rien changer à Windows. Depuis `mobile/`, dans PowerShell :
+
+```powershell
+docker run --rm -v "${PWD}:/src:ro" -v flutter-sdk:/opt -e PUB_CACHE=/opt/pub buildpack-deps:bookworm bash -c 'set -e; [ -d /opt/flutter ] || git clone -q -b 3.50.3 --depth 1 https://github.com/flutter/flutter /opt/flutter; mkdir /t; cd /src; tar --exclude=./build --exclude=./.dart_tool -cf - . | tar -xf - -C /t; cd /t; export PATH=/opt/flutter/bin:$PATH; flutter pub get; flutter test'
+```
+
+Le dossier `mobile/` est monté en lecture seule et copié dans le conteneur. Flutter 3.50.3 est
+téléchargé la première fois, puis gardé dans le volume `flutter-sdk`
+(`docker volume rm flutter-sdk` pour le supprimer).
 
 ## Tuiles OpenStreetMap
 
