@@ -220,6 +220,17 @@ void main() {
     expect(find.text('Demande envoyée'), findsOneWidget);
   });
 
+  testWidgets('6-D : « taxi au point » reçu à la connexion, avant la lecture de la réservation', (
+    tester,
+  ) async {
+    // Redémarrage de l'app : le serveur renvoie l'événement dès la connexion, alors que
+    // GET /reservations/courante n'a pas encore répondu.
+    await app.demarrer(tester);
+    app.prise.pousser('taxi:au-point', {'reservationId': 'r-1'});
+    await pousserEtat(tester, 'EN_APPROCHE');
+    expect(find.text('Le taxi n° 142 est arrivé'), findsOneWidget);
+  });
+
   testWidgets('parcours complet : attente (compte à rebours sur l’heure du serveur), suivi '
       'avec ETA, à bord, « Je descends ici », fin, note et signalement', (tester) async {
     await app.demarrer(tester);
