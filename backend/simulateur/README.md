@@ -15,6 +15,7 @@ ioredis, @nestjs/jwt) : aucune dépendance ajoutée.
 | `npm run simulateur -- --nettoyer`        | Supprime tout ce que le simulateur a créé                   |
 | `npm run mesure:temps-reel`               | Mesures ENF-03 et ENF-06 (D14d)                             |
 | `npm run simulateur:paires -- a.json s.json` | Comparaison par paires app / signe (6-0)                 |
+| `npm run mesure:classement`               | Sonde du classement, pendant une simulation (6-C)           |
 
 Options :
 
@@ -121,6 +122,10 @@ avant « client absent » (120 s), seuils ENF-05 (20 s et 60 s).
   dure moins de 30 s réelles et n'est pas détecté. La mesure du délai de détection se fait donc
   à ×1. Hors déviation jouée, toute position déclarée hors tracé et toute entrée en déviation
   sont comptées comme fausses alertes.
+- Sonde du classement : `npm run mesure:classement -- --tours 10 --pause-s 60`, pendant qu'une
+  simulation tourne. Elle lance 80 recherches par tour et reclasse chaque liste reçue avec V1 et
+  trois jeux de poids. Tous les jeux voient les mêmes candidats, ce que deux simulations jumelles ne
+  garantissent pas. L'API doit tourner en `CLASSEMENT=v2`.
 
 ## Mode historique
 
