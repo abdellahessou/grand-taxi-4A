@@ -24,6 +24,7 @@ refresh token est révoqué aussitôt.
 | Écran | ADMIN | SUPPORT | Réf. |
 |---|---|---|---|
 | Chauffeurs : validation du chauffeur, du véhicule et de l'agrément | oui | | EF-27 |
+| Carte en direct (6-D) : taxis en service, état, places libres, ancienneté de la position ; filtre par ligne, compteur par état, fiche du taxi | oui | | EF-70, RM-25 |
 | Lignes et villes : carte OpenStreetMap, import GeoJSON, activation ; fiche d'une ligne (6-B) : tarifs et historique, renommage de la ligne et des arrêts, suppression, export GeoJSON, lien vers les statistiques | oui | | EF-28, EF-72, EF-80 à EF-83 |
 | Paramètres : 3 seuils bornés, dernière modification (qui, quand) | oui | | EF-29 |
 | Statistiques : demandes par ligne et par heure, taux d'expiration et de refus | oui | | EF-30 |
