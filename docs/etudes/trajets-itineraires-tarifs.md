@@ -101,7 +101,7 @@ Le taxi part plein (`places_libres_depart` = 0).
 
 Bilan : 3 montées (4 passagers), 4 descentes (5 passagers). Le compteur de places est cohérent d'un point à l'autre (vérifié le 10/12/2026). La descente finale à Hay Riad n'est pas un point du fichier.
 
-Version S2' (17:23), remplacée : 3 points seulement, montée 08:38 au rond-point Souissi (1 passager, 0 place après), descente 08:47 et montée 08:48 à l'avenue Annakhil (1 passager chacune). La montée de 08:38 laissait 0 place sans descente préalable, ce que le CDC (section 0) a signalé comme anomalie.
+Version S2' (17:23), remplacée : 3 points seulement, montée 08:38 au rond-point Souissi (1 passager, 0 place après), descente 08:47 et montée 08:48 à l'avenue Annakhil (1 passager chacune). La montée de 08:38 laissait 0 place sans descente préalable, ce que le CDC (section 0) avait signalé comme anomalie.
 
 **Longueurs (S2, S3, S8)**
 
@@ -384,7 +384,7 @@ Un même lieu peut avoir deux positions selon le sens. Pour les arrêts déplac�
 
 - `tarif_dh`, `duree_min` et `longueur_km` des GeoJSON reprennent exactement les colonnes Tarif, Durée et Longueur du tableur.
 - La version 2 des GeoJSON (17:43) a été refaite pour coller au tableur : le nombre de points montée et descente est égal aux colonnes « Nb montées / descentes en route ».
-- Le tableau d'écarts de la section 0 du CDC (3/4 contre 2/1, 2/3 contre 1/1, 2/4 contre 1/2, 1/3 contre 0/1) et l'anomalie de 08:38 portent sur la version 1 (17:23). Ils ne s'appliquent plus à la version 2. **Le CDC n'a pas été mis à jour sur ce point.**
+- Le tableau d'écarts de la section 0 du CDC (3/4 contre 2/1, 2/3 contre 1/1, 2/4 contre 1/2, 1/3 contre 0/1) et l'anomalie de 08:38 portaient sur la version 1 (17:23). Ils ne s'appliquent plus à la version 2. Le CDC est à jour depuis le 22/12/2026 : sa section 0 compare les deux versions et garde la première comme historique.
 - Les noms de fichiers cités dans le tableur (`agdal_hayriad_aller.geojson`, etc.) ne sont pas ceux du dépôt (`agdal-hay-riad.geojson`, etc.).
 - En base (migration et `npm run importer:geojson`), les 4 lignes et les 20 arrêts sont importés depuis S7. `longueur_m` est calculé par `ST_Length` sur le type geography et chaque arrêt reçoit une abscisse `abscisse_m` le long du tracé. Les abscisses « S7 » de la section 3 sont mes calculs de haversine. Elles diffèrent de celles de la base de 33 m au plus, parce que la base multiplie `longueur_m` par la fraction de `ST_LineLocatePoint`, calculée en degrés. Les deux arrêts « Avenue Moulay Hassan » font exception (286 m et 121 m d'écart) : leur abscisse en base suit la règle du premier passage (HR-12).
 
@@ -432,7 +432,6 @@ Les positions des montées et descentes n'ont pas été déplacées. Elles n'ont
 | M14 | Recouvrement exact des tracés Agdal → Hay Riad et Bab Chellah → Hay Riad | Non mesuré |
 | M15 | Distance au tracé final des points de montée et de descente | Non mesurée |
 | M16 | Écarts de longueur avec le tableur (+0,22 / +1,29 / +0,20 / +0,80 km) | Expliqués pour Hay Riad → Agdal (HR-10), pas analysés en détail pour les trois autres |
-| M17 | Mise à jour de la section 0 du CDC après la version 2 des GeoJSON | Non faite |
 | M18 | Lien entre « Station Agdal » et « Agdal » (arrivée du retour) | Même coordonnées, même lieu non confirmé |
 
 Pour lever M1 à M3, il faudra une vérification sur place ou auprès des autorités, comme prévu dans le CDC. Pour M6, M7 et M13, le protocole de l'étape 2A (OsmAnd ou GPS Logger, export GPX, conversion dans geojson.io) reste la méthode prévue.
