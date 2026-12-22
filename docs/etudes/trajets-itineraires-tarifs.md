@@ -1,6 +1,6 @@
 # Trajets, itinéraires et tarifs : inventaire des données du projet
 
-PFA Grand taxi intra-ville, Rabat. Fichier compilé le 10/12/2026, règle de tarif mise à jour le 22/12/2026 (réponse de l'encadrant, RM-23).
+PFA Grand taxi intra-ville, Rabat. Fichier compilé le 10/12/2026, mis à jour le 22/12/2026 : règle de tarif (RM-23), détours et trajet croisé (RM-09), boucles des tracés et abscisses en base (partie 5B-bis).
 
 ## 0. À lire avant tout
 
@@ -10,7 +10,7 @@ PFA Grand taxi intra-ville, Rabat. Fichier compilé le 10/12/2026, règle de tar
 2. les huit fichiers GeoJSON que tu as envoyés (marqués « SIMULÉ ») ;
 3. les calculs d'itinéraire faits par OSRM sur les données OpenStreetMap, lancés sur ta machine ;
 4. mes propres analyses et calculs sur ces fichiers (CDC, recalage, détection de boucles, distances) ;
-5. une réponse de l'encadrant (source réelle), pour la règle de tarif seulement : elle ne donne aucun montant.
+5. des réponses de l'encadrant (source réelle), pour les règles de tarif et de détour : aucune ne donne de montant en dirhams.
 
 Le tableur le dit lui-même : « Les tarifs (6–7 DH) et les tracés GPS sont des estimations à vérifier. » Aucune valeur de ce fichier n'est vérifiée sur le terrain. Les montants en dirhams, les durées, les heures de pointe et les positions des stations restent des **hypothèses** (HR-1, HR-2, HR-3, HR-7, HR-10 du CDC), tout comme les heures de nuit (HR-18).
 
@@ -31,6 +31,7 @@ Convention : les coordonnées sont en `[longitude, latitude]` (WGS 84, ordre Geo
 | S7 | GeoJSON actuels du dépôt (`backend/data/geojson/*.geojson`) | S2 avec arrêts déplacés par moi et tracé recalculé par OSRM | Fichiers modifiés le 09/12/2026 | 09/12/2026 |
 | S8 | Mes calculs du 10/12/2026 (longueur des tracés et abscisse des arrêts par la formule de haversine, rayon 6 371 008,8 m) | Calcul géométrique | Script Python sur S7 | 10/12/2026 |
 | S9 | Réponse de l'encadrant sur HR-19 : « Le tarif est fixe. Quand le client entre dans le taxi, que le chauffeur démarre et commence son trajet, le tarif doit être payé. » | Réelle | Transmise par toi | 22/12/2026 |
+| S10 | Réponses de l'encadrant sur le trajet du taxi : « Le chauffeur respecte son trajet même s'il n'a plus qu'un dernier client, sauf si le trajet est coupé par des travaux ou un incendie. » ; prendre un taxi d'une ligne croisée, « c'est le choix du client, parce que le taxi respecte toujours son trajet de ligne posé par le back-office » | Réelle | Transmises par toi, CDC partie 1 (points 1 et 8) | Partie 5B, puis décembre 2026 |
 
 ## 2. Vue d'ensemble des lignes
 
@@ -181,13 +182,15 @@ L'écart de 1,29 km avec la longueur déclarée vient en grande partie du début
 
 **Arrêts**
 
-| Ordre | Type | Nom | Coordonnées S2 | Coordonnées actuelles S7 | Abscisse S7 (m) | Écart au tracé (m) |
-|---|---|---|---|---|---|---|
-| 1 | départ | Station Bab Chellah | -6.833, 34.018 | inchangé | 0 | 0 |
-| 2 | arrêt | Avenue Moulay Hassan | -6.84, 34.01 | -6.84074, 34.01202 | 1 608 | 0 |
-| 3 | arrêt | Agdal, avenue de France | -6.847, 34.002 | inchangé | 3 043 | 15 |
-| 4 | arrêt | Rond-point Souissi | -6.8605, 33.983 | -6.86264, 33.98444 | 5 758 | 0 |
-| 5 | arrivée | Hay Riad, Mahaj Riad | -6.872, 33.959 | inchangé | 9 601 | 0 |
+| Ordre | Type | Nom | Coordonnées S2 | Coordonnées actuelles S7 | Abscisse S7 (m) | Abscisse en base (m) | Écart au tracé (m) |
+|---|---|---|---|---|---|---|---|
+| 1 | départ | Station Bab Chellah | -6.833, 34.018 | inchangé | 0 | 0 | 0 |
+| 2 | arrêt | Avenue Moulay Hassan | -6.84, 34.01 | -6.84074, 34.01202 | 1 608 | 1 322 | 0 |
+| 3 | arrêt | Agdal, avenue de France | -6.847, 34.002 | inchangé | 3 043 | 3 019 | 15 |
+| 4 | arrêt | Rond-point Souissi | -6.8605, 33.983 | -6.86264, 33.98444 | 5 758 | 5 746 | 0 |
+| 5 | arrivée | Hay Riad, Mahaj Riad | -6.872, 33.959 | inchangé | 9 601 | 9 596 | 0 |
+
+L'arrêt « Avenue Moulay Hassan » est à 1 322 m en base depuis la partie 5B-bis (1 600 m avant). Le tracé passe deux fois à 1 m de cet arrêt et la base retient le premier passage, alors que mon calcul de haversine avait pris le second. Le bon côté de l'avenue reste à vérifier sur place (HR-12).
 
 **Montées et descentes (S2 version 2, identiques dans S7)**
 
@@ -230,13 +233,15 @@ Version S2' : descente 10:18 et montée 10:19 à l'avenue de France (1 passager 
 
 **Arrêts**
 
-| Ordre | Type | Nom | Coordonnées S2 | Coordonnées actuelles S7 | Abscisse S7 (m) | Écart au tracé (m) |
-|---|---|---|---|---|---|---|
-| 1 | départ | Station Hay Riad | -6.872, 33.959 | -6.87046, 33.95861 | 0 | 0 |
-| 2 | arrêt | Rond-point Souissi | -6.8605, 33.983 | -6.86262, 33.98425 | 3 887 | 0 |
-| 3 | arrêt | Agdal, avenue de France | -6.847, 34.002 | -6.8456, 34.00198 | 7 354 | 0 |
-| 4 | arrêt | Avenue Moulay Hassan | -6.84, 34.01 | inchangé | 8 908 | 62 |
-| 5 | arrivée | Station Bab Chellah | -6.833, 34.018 | inchangé | 10 199 | 0 |
+| Ordre | Type | Nom | Coordonnées S2 | Coordonnées actuelles S7 | Abscisse S7 (m) | Abscisse en base (m) | Écart au tracé (m) |
+|---|---|---|---|---|---|---|---|
+| 1 | départ | Station Hay Riad | -6.872, 33.959 | -6.87046, 33.95861 | 0 | 0 | 0 |
+| 2 | arrêt | Rond-point Souissi | -6.8605, 33.983 | -6.86262, 33.98425 | 3 887 | 3 919 | 0 |
+| 3 | arrêt | Agdal, avenue de France | -6.847, 34.002 | -6.8456, 34.00198 | 7 354 | 7 346 | 0 |
+| 4 | arrêt | Avenue Moulay Hassan | -6.84, 34.01 | inchangé | 8 908 | 8 787 | 62 |
+| 5 | arrivée | Station Bab Chellah | -6.833, 34.018 | inchangé | 10 199 | 10 192 | 0 |
+
+L'arrêt « Avenue Moulay Hassan » est à 8 787 m en base depuis la partie 5B-bis (8 892 m avant). Il est à 62–67 m des deux passages du tracé, et la base retient le premier (HR-12).
 
 La station Hay Riad n'a plus la même position dans ce fichier (-6.87046, 33.95861) que dans `hay-riad-agdal.geojson` (-6.872, 33.959). L'écart vient du déplacement fait le 09/12/2026 pour supprimer une boucle. Les deux positions restent approximatives (HR-10). L'avenue Moulay Hassan reste à 62 m du tracé : c'est l'écart le plus grand des quatre fichiers.
 
@@ -327,13 +332,18 @@ Les durées OSRM des quatre tracés finaux n'ont pas été notées.
 
 ## 6. Détours
 
-| Indicateur | Valeur | Sources |
-|---|---|---|
-| Détour accepté par le chauffeur | 0 min (C03, C07, C09) ; 3 à 5 min pour les autres (C01 : 3, C02 : 5, C04 : 4 et 1 km max le soir, C05 : 3, C06 : 3, C08 : 4, C10 : 3) | Question C8 |
-| Détour accepté par l'usager | 3 à 10 min, 5 min le plus souvent (U01 : 5, U02 : 3, U04 : 5, U06 : 10, U08 : 5, U09 : 5, U10 : 3, U13 : 5) | Question U7 |
-| Proposition de l'onglet Encadrant (Q4) | corridor de 300 m, aucun détour en milieu de ligne, 3 min au plus en fin de ligne | Proposition à faire valider, pas une réponse de l'encadrant |
-| Remarques terrain (synthèse) | trajet croisé en V1 entre lignes qui partagent un tronçon, détour de 5 min au plus | Simulé |
-| CDC | 3 min retenues (RM-09), seuil à calibrer (HR-5) | Ma proposition |
+Le taxi ne fait aucun détour. C'est la réponse de l'encadrant (S10), et RM-09 la reprend : le chauffeur respecte son trajet, même avec un dernier client à bord. S'il est forcé de quitter son tracé par des travaux ou un incendie, c'est une déviation imposée, traitée par RM-16.
+
+Les réponses simulées sur le détour restent dans ce tableau comme historique.
+
+| Indicateur | Valeur | Sources | Statut |
+|---|---|---|---|
+| Règle retenue | aucun détour ; dépose sur le tracé et fin à pied d'au plus `marche_max_m` (500 m) | S10 ; RM-09 | Validé par l'encadrant |
+| Détour accepté par le chauffeur | 0 min (C03, C07, C09) ; 3 à 5 min pour les autres (C01 : 3, C02 : 5, C04 : 4 et 1 km max le soir, C05 : 3, C06 : 3, C08 : 4, C10 : 3) | Question C8 | Réponses simulées, contredites par l'encadrant, non retenues |
+| Détour accepté par l'usager | 3 à 10 min, 5 min le plus souvent (U01 : 5, U02 : 3, U04 : 5, U06 : 10, U08 : 5, U09 : 5, U10 : 3, U13 : 5) | Question U7 | Réponses simulées, contredites par l'encadrant, non retenues |
+| Proposition de l'onglet Encadrant (Q4) | corridor de 300 m, aucun détour en milieu de ligne, 3 min au plus en fin de ligne | Proposition de l'étude, pas une réponse de l'encadrant | Remplacée par S10 : aucun détour, en fin de ligne non plus |
+| Remarques terrain (synthèse) | trajet croisé en V1 entre lignes qui partagent un tronçon, détour de 5 min au plus | Remarques terrain | Simulé, contredit par l'encadrant, non retenu |
+| Première version de RM-09 | 3 min en fin de ligne | Ma proposition dans le CDC | Supprimée depuis la réponse de l'encadrant |
 
 ## 7. Relations entre les données
 
@@ -344,7 +354,11 @@ Les deux lignes passent par le rond-point Souissi et finissent (ou commencent) �
 - Agdal → Hay Riad : Station Agdal, Ibn Sina, **Souissi**, Annakhil, **Hay Riad**.
 - Bab Chellah → Hay Riad : Bab Chellah, Moulay Hassan, avenue de France, **Souissi**, **Hay Riad**.
 
-Le tableur dit que la ligne Bab Chellah « partage le tronçon Agdal → Hay Riad avec la ligne 1 ». Le CDC prend Souissi → Hay Riad comme exemple de trajet croisé. Deux limites à noter :
+Le tableur dit que la ligne Bab Chellah « partage le tronçon Agdal → Hay Riad avec la ligne 1 ». Souissi → Hay Riad est donc un trajet direct sur les deux lignes : les deux arrêts sont à moins de 40 m des deux tracés aller (calcul PostGIS du 22/12/2026). Un client qui fait ce trajet peut prendre un taxi de l'une ou de l'autre ligne.
+
+Un trajet est croisé, au sens de RM-09, quand la destination du client est à plus de `corridor_m` (300 m) et à au plus `marche_max_m` (500 m) du tracé. Le taxi dépose alors le client au point du tracé le plus proche, et le client finit à pied. Exemple : le même client part de Souissi, mais sa destination est à 400 m du tracé. Au-delà de 500 m, la ligne n'est pas proposée.
+
+Deux limites à noter sur le tronçon commun :
 
 - la ligne Bab Chellah n'a pas d'arrêt « Avenue Annakhil » ni « Avenue Ibn Sina » dans son fichier, et son arrêt Agdal est « avenue de France », pas « Station Agdal » ;
 - après recalage, le rond-point Souissi a exactement les mêmes coordonnées dans les deux trajets aller (-6.86264, 33.98444) et dans les deux trajets retour (-6.86262, 33.98425). En revanche, je n'ai pas mesuré sur quelle longueur les deux tracés OSRM se superposent vraiment entre Souissi et Hay Riad.
@@ -372,7 +386,7 @@ Un même lieu peut avoir deux positions selon le sens. Pour les arrêts déplac�
 - La version 2 des GeoJSON (17:43) a été refaite pour coller au tableur : le nombre de points montée et descente est égal aux colonnes « Nb montées / descentes en route ».
 - Le tableau d'écarts de la section 0 du CDC (3/4 contre 2/1, 2/3 contre 1/1, 2/4 contre 1/2, 1/3 contre 0/1) et l'anomalie de 08:38 portent sur la version 1 (17:23). Ils ne s'appliquent plus à la version 2. **Le CDC n'a pas été mis à jour sur ce point.**
 - Les noms de fichiers cités dans le tableur (`agdal_hayriad_aller.geojson`, etc.) ne sont pas ceux du dépôt (`agdal-hay-riad.geojson`, etc.).
-- En base (migration et `npm run importer:geojson`), les 4 lignes et les 20 arrêts sont importés depuis S7. `longueur_m` est calculé par `ST_Length` sur le type geography et chaque arrêt reçoit une abscisse `abscisse_m` le long du tracé. Les abscisses de la section 3 sont mes calculs de haversine et peuvent différer de quelques mètres de celles de PostGIS.
+- En base (migration et `npm run importer:geojson`), les 4 lignes et les 20 arrêts sont importés depuis S7. `longueur_m` est calculé par `ST_Length` sur le type geography et chaque arrêt reçoit une abscisse `abscisse_m` le long du tracé. Les abscisses « S7 » de la section 3 sont mes calculs de haversine. Elles diffèrent de celles de la base de 33 m au plus, parce que la base multiplie `longueur_m` par la fraction de `ST_LineLocatePoint`, calculée en degrés. Les deux arrêts « Avenue Moulay Hassan » font exception (286 m et 121 m d'écart) : leur abscisse en base suit la règle du premier passage (HR-12).
 
 ## 8. Historique du recalage des itinéraires (09/12/2026)
 
@@ -393,7 +407,7 @@ Un même lieu peut avoir deux positions selon le sens. Pour les arrêts déplac�
 | hay-riad-bab-chellah | Agdal, avenue de France | -6.847, 34.002 | -6.8456, 34.00198 |
 | hay-riad-bab-chellah | Départ Station Hay Riad | -6.872, 33.959 | -6.87046, 33.95861 |
 
-5. Nouveau passage OSRM, lancé par toi : 6,32 / 9,60 / 7,39 / 10,20 km, plus aucune boucle. Import en base : 4 lignes, 20 arrêts. Tests d'intégration : 14 réussis.
+5. Nouveau passage OSRM, lancé par toi : 6,32 / 9,60 / 7,39 / 10,20 km. Les grandes boucles ont disparu, mais trois tracés sur quatre repassent encore près d'eux-mêmes (`ST_IsSimple` faux) : Bab Chellah → Hay Riad (de 1 250 à 1 650 m), Hay Riad → Agdal (de 6 000 à 6 450 m) et Hay Riad → Bab Chellah (petit rond-point de 8 850 à 8 935 m). Seul Agdal → Hay Riad est simple. Le critère du point 3 (plus de 300 m de tracé entre deux points proches) laisse passer ces cas : l'écart y est d'environ 300 m ou moins. Les effets sur les abscisses et la correction sont décrits dans [resultats-5bbis.md](../rapport/resultats-5bbis.md). Import en base : 4 lignes, 20 arrêts. Tests d'intégration : 14 réussis.
 6. Décision (ta réponse du 09/12/2026) : les tracés restent tels quels. Le détour au départ de Hay Riad est présenté dans le rapport comme imposé par le réseau OpenStreetMap utilisé par OSRM, pour une position de station approximative. Ajouté au CDC comme HR-10.
 
 Les positions des montées et descentes n'ont pas été déplacées. Elles n'ont pas été recalées sur le nouveau tracé et je n'ai pas mesuré leur distance au tracé final.

@@ -343,7 +343,7 @@ describe('RM-09 : trajet croisé avec fin à pied', () => {
     expect(await fx.compteurs(taxi.serviceId)).toMatchObject({ places_reservees: 0 });
   });
 
-  it('exemple du CDC : de Souissi vers Hay Riad, les deux lignes qui partagent le tronçon', async () => {
+  it('exemple du CDC : de Souissi vers une destination à 400 m du tronçon commun aux deux lignes', async () => {
     // Dans la base de test, Agdal → Hay Riad et Bab Chellah → Hay Riad se confondent entre
     // environ 600 m et 4 700 m du premier tracé (Ibn Sina → Souissi → Hay Riad).
     const bc = await fx.ligneId('Bab Chellah → Hay Riad');
