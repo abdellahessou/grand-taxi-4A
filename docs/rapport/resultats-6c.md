@@ -199,7 +199,7 @@ L'encadrant a répondu sur HR-19 pendant cette partie : « Le tarif est fixe. Qu
 | Apps Flutter | non relancé | 90 | tous passent |
 | Back-office | non relancé | 40 | tous passent |
 
-Les nouveaux tests d'intégration couvrent les deux défauts de la section 1, les trois distances de RM-09, la règle D4, l'exemple du cahier des charges (de Souissi vers Hay Riad), le scénario complet d'une déviation, les deux exemptions, la dépose suspendue et la concurrence entre une réservation et une entrée en déviation, rejouée 5 fois. Dix autres portent sur le montant dû (RM-23) : un par état de la réservation, plus un trajet croisé terminé. Quatre fichiers de tests d'intégration existants ont été adaptés : les réponses contiennent de nouveaux champs, deux seuils s'ajoutent, et OSRM est appelé une fois par ligne retenue.
+Les nouveaux tests d'intégration couvrent les deux défauts de la section 1, les trois distances de RM-09, la règle D4, l'exemple du cahier des charges (de Souissi vers une destination à 400 m du tronçon commun aux deux lignes), le scénario complet d'une déviation, les deux exemptions, la dépose suspendue et la concurrence entre une réservation et une entrée en déviation, rejouée 5 fois. Dix autres portent sur le montant dû (RM-23) : un par état de la réservation, plus un trajet croisé terminé. Quatre fichiers de tests d'intégration existants ont été adaptés : les réponses contiennent de nouveaux champs, deux seuils s'ajoutent, et OSRM est appelé une fois par ligne retenue.
 
 Les tests ont tourné sur PostgreSQL 16 et Node 24. La CI utilise PostgreSQL 18.
 
