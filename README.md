@@ -546,6 +546,8 @@ Plan 6-B validé le 20/12/2026 en version réduite (EF-72, EF-78 à EF-83). Migr
   du taxi (`tarif_place_dh`, `tarif_nuit`). Les réponses de réservation ajoutent `tarifPlaceDh`,
   `tarifNuit` et `montantDh`. Les prix des réservations antérieures à 6-B sont reconstitués avec
   le tarif de la ligne au moment de la migration (D2).
+- **Montant dû** (RM-23) : `montantDh` est le prix annoncé, quel que soit l'état. `montantDuDh` est
+  ce que le client doit : le même prix en `A_BORD` et `TERMINEE`, 0 dans les autres états.
 - **Nuit** : de `nuit_debut_h` (20) à `nuit_fin_h` (6), heure UTC de `demandee_le`, hypothèse HR-18.
 - **Tarifs et import** : seule une nouvelle ligne prend les tarifs du fichier (`tarif_dh`, et
   `tarif_nuit_dh` s'il est présent). Pour une ligne qui existe déjà, `POST /admin/lignes` et

@@ -373,9 +373,13 @@ describe('A5 : « Je descends ici » (RM-17)', () => {
 
   it('projette la dernière position sur le tracé, puis la détection termine la course', async () => {
     const { taxi, ws, client, id } = await aBord(3000, 36);
+    const prix = (await http().get(`/reservations/${id}`).set(bearer(client))).body.montantDh;
+    expect(prix).toBeGreaterThan(0);
     const r = await changer(client, id);
     expect(r.status).toBe(200);
     expect(r.body.etat).toBe('A_BORD');
+    // RM-23 : descendre avant le point prévu ne change pas le prix.
+    expect(r.body).toMatchObject({ montantDh: prix, montantDuDh: prix });
     expect(Math.abs(r.body.abscisseDeposeM - 3000)).toBeLessThanOrEqual(5);
 
     const g = await pool.query<{ d: number; tol: number }>(
@@ -391,6 +395,8 @@ describe('A5 : « Je descends ici » (RM-17)', () => {
     // Le taxi s'arrête 150 m plus loin : hors des 100 m ordinaires, dans la tolérance.
     await position(ws, taxi, 3150, 3);
     expect(await etat(id)).toBe('TERMINEE');
+    const fin = await http().get(`/reservations/${id}`).set(bearer(client));
+    expect(fin.body).toMatchObject({ montantDh: prix, montantDuDh: prix });
     expect(await fx.compteurs(taxi.serviceId)).toMatchObject({
       places_occupees: 0,
       places_reservees: 0,

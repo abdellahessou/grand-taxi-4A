@@ -9,6 +9,7 @@ import { PoolClient } from 'pg';
 import { codePg, contraintePg, PG_UNICITE } from '../commun/erreurs-pg';
 import { DatabaseService } from '../database/database.module';
 import { EtatTaxiStore } from '../etat-taxi/etat-taxi.store';
+import { sqlMontants } from '../reservations/montants';
 import { DemarrerServiceDto } from './dto/service.dto';
 
 /** D1 a (5C) : véhicule du chauffeur, pour choisir celui du service. */
@@ -65,6 +66,8 @@ export interface DetailServicePasse extends ServicePasse {
     tarifPlaceDh: number;
     tarifNuit: boolean;
     montantDh: number;
+    /** RM-23 : montant dû, 0 si le client n'est jamais monté. */
+    montantDuDh: number;
   }[];
 }
 
@@ -314,11 +317,11 @@ export class ServicesTaxiService {
     );
     if (r.rows.length === 0) throw new NotFoundException('Service introuvable');
     const resa = await this.db.query<DetailServicePasse['reservations'][number]>(
-      `SELECT id, demandee_le AS "demandeeLe", nb_places AS "nbPlaces", etat,
-              motif_annulation AS "motifAnnulation", trajet_croise AS "trajetCroise",
-              terminee_le AS "termineeLe", tarif_place_dh::float AS "tarifPlaceDh",
-              tarif_nuit AS "tarifNuit", (nb_places * tarif_place_dh)::float AS "montantDh"
-         FROM reservation WHERE service_id = $1 ORDER BY demandee_le`,
+      `SELECT r.id, r.demandee_le AS "demandeeLe", r.nb_places AS "nbPlaces", r.etat,
+              r.motif_annulation AS "motifAnnulation", r.trajet_croise AS "trajetCroise",
+              r.terminee_le AS "termineeLe", r.tarif_place_dh::float AS "tarifPlaceDh",
+              r.tarif_nuit AS "tarifNuit", ${sqlMontants('r')}
+         FROM reservation r WHERE r.service_id = $1 ORDER BY r.demandee_le`,
       [id],
     );
     return { ...r.rows[0], reservations: resa.rows };

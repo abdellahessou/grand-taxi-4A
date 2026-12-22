@@ -29,6 +29,7 @@ import {
   MotifAnnulation,
   transition,
 } from './etats';
+import { sqlMontants } from './montants';
 
 export interface Point {
   lon: number;
@@ -66,6 +67,8 @@ export interface Reservation {
   tarifPlaceDh: number;
   tarifNuit: boolean;
   montantDh: number;
+  /** RM-23 : montant dû, égal à montantDh dès À bord (A_BORD, TERMINEE), 0 dans les autres états. */
+  montantDuDh: number;
   /** A3 (5B) : de quoi afficher les écrans attente, suivi, fin et historique après un redémarrage. */
   numeroTaxi: string;
   ligneNom: string;
@@ -114,7 +117,7 @@ const COLONNES = `r.id, r.service_id AS "serviceId", r.client_id AS "clientId",
   r.demandee_le AS "demandeeLe", r.expire_le AS "expireLe",
   r.terminee_le AS "termineeLe",
   r.tarif_place_dh::float AS "tarifPlaceDh", r.tarif_nuit AS "tarifNuit",
-  (r.nb_places * r.tarif_place_dh)::float AS "montantDh",
+  ${sqlMontants('r')},
   (SELECT v.numero_taxi FROM service_taxi s JOIN vehicule v ON v.id = s.vehicule_id
     WHERE s.id = r.service_id) AS "numeroTaxi",
   (SELECT l.nom FROM service_taxi s JOIN ligne l ON l.id = s.ligne_id
