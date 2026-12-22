@@ -13,6 +13,9 @@ mobile/android/app/src/*/google-services.json
 osrm/data/
 *.osm.pbf
 
+# Sauvegarde écrite par un redis-server lancé hors de Docker
+dump.rdb
+
 # Systèmes et éditeurs
 .DS_Store
 Thumbs.db
