@@ -92,3 +92,27 @@ tr.choisie td { background: #eef4fb; }
 .profil dd { margin: 0; }
 .fiche-ligne h3 { font-size: 1rem; margin: 1rem 0 0.25rem; }
 label.case { flex-direction: row; align-items: center; }
+
+/* 6-D : carte en direct. Chaque état a une forme et une lettre : la couleur ne suffit jamais. */
+.carte-direct { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 1rem; align-items: start; }
+.carte-direct .fond { height: min(72vh, 680px); border-radius: 8px; border: 1px solid var(--bord); }
+.carte-direct.perdue .leaflet-marker-pane { filter: grayscale(1); opacity: 0.55; }
+.carte-direct aside > * { margin-top: 0; }
+.legende { list-style: none; padding: 0; margin: 0 0 1rem; }
+.legende li { display: flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0; }
+.legende .nombre { margin-left: auto; font-weight: 700; }
+.legende small { display: block; color: var(--discret); }
+.legende svg { flex: none; }
+.marqueur-taxi { background: none; border: 0; }
+.marqueur-taxi span {
+  position: absolute; top: 25px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  background: var(--surface); color: var(--texte); border: 1px solid var(--bord); border-radius: 4px;
+  padding: 0 3px; font: 600 11px/14px system-ui, sans-serif;
+}
+.marqueur-taxi.choisi span { background: var(--texte); color: #fff; }
+.marqueur-taxi:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.connexion-perdue { border: 1px solid var(--erreur); background: #fbe9e7; border-radius: 8px; padding: 0.5rem 0.75rem; }
+.fiche-taxi dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 0.75rem; margin: 0.5rem 0; }
+.fiche-taxi dt { color: var(--discret); }
+.fiche-taxi dd { margin: 0; }
+@media (max-width: 1000px) { .carte-direct { grid-template-columns: 1fr; } }

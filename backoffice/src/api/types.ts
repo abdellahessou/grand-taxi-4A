@@ -219,3 +219,29 @@ export interface ReservationDetail {
   motifAnnulation: string | null;
   transitions: { de: string | null; vers: string; acteur: string; horodatage: string }[];
 }
+
+/** EF-70 (6-D) : états d'un taxi sur la carte en direct. */
+export type EtatCarte = 'NON_A_JOUR' | 'EN_DEVIATION' | 'A_LA_STATION' | 'PLEIN' | 'EN_ROUTE';
+
+export interface TaxiCarte {
+  serviceId: string;
+  numeroTaxi: string;
+  ligneId: string;
+  ligneNom: string;
+  capacite: number;
+  placesLibres: number;
+  /** État du marqueur : le plus prioritaire de etats. */
+  etat: EtatCarte;
+  etats: EtatCarte[];
+  /** null : le serveur n'a aucune position pour ce taxi. */
+  position: { lat: number; lon: number } | null;
+  agePositionS: number | null;
+  retireDeLaRecherche: boolean;
+}
+
+export interface CarteEnDirect {
+  releveLe: string;
+  /** Seuils de la table parametre : l'écran les affiche, il ne les connaît pas d'avance. */
+  seuils: { nonAJourS: number; retraitS: number; deviationS: number };
+  taxis: TaxiCarte[];
+}

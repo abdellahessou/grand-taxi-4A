@@ -126,7 +126,12 @@ export class ClientApi {
     this.stockage.ecrire(null);
   }
 
-  private async envoyer(methode: string, chemin: string, corps?: unknown): Promise<Response> {
+  private async envoyer(
+    methode: string,
+    chemin: string,
+    corps?: unknown,
+    signal?: AbortSignal,
+  ): Promise<Response> {
     const entetes: Record<string, string> = {};
     if (corps !== undefined) entetes['Content-Type'] = 'application/json';
     if (this.acces) entetes.Authorization = `Bearer ${this.acces}`;
@@ -135,6 +140,7 @@ export class ClientApi {
         method: methode,
         headers: entetes,
         body: corps === undefined ? undefined : JSON.stringify(corps),
+        signal,
       });
     } catch {
       throw new ErreurApi('API injoignable : vérifiez la connexion', null);
@@ -160,13 +166,21 @@ export class ClientApi {
     return this.enCours;
   }
 
-  /** Requête authentifiée ; renvoie le corps JSON, ou null pour une réponse vide (204). */
-  async requete<T>(methode: string, chemin: string, corps?: unknown): Promise<T> {
+  /**
+   * Requête authentifiée ; renvoie le corps JSON, ou null pour une réponse vide (204).
+   * 6-D : signal permet d'abandonner une requête restée sans réponse.
+   */
+  async requete<T>(
+    methode: string,
+    chemin: string,
+    corps?: unknown,
+    signal?: AbortSignal,
+  ): Promise<T> {
     if (!this.acces && this.refresh) await this.rafraichir();
-    let r = await this.envoyer(methode, chemin, corps);
+    let r = await this.envoyer(methode, chemin, corps, signal);
     if (r.status === 401 && this.refresh) {
       if (await this.rafraichir()) {
-        r = await this.envoyer(methode, chemin, corps);
+        r = await this.envoyer(methode, chemin, corps, signal);
       } else {
         this.oublier();
         this.ecouteurs.forEach((f) => f());
@@ -185,7 +199,8 @@ export class ClientApi {
     return (texte ? JSON.parse(texte) : null) as T;
   }
 
-  get = <T>(chemin: string) => this.requete<T>('GET', chemin);
+  get = <T>(chemin: string, signal?: AbortSignal) =>
+    this.requete<T>('GET', chemin, undefined, signal);
   post = <T>(chemin: string, corps?: unknown) => this.requete<T>('POST', chemin, corps);
   patch = <T>(chemin: string, corps: unknown) => this.requete<T>('PATCH', chemin, corps);
   put = <T>(chemin: string, corps: unknown) => this.requete<T>('PUT', chemin, corps);

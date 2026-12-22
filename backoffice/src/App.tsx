@@ -22,8 +22,12 @@ const PageStatistiques = lazy(() =>
   import('./pages/Statistiques').then((m) => ({ default: m.PageStatistiques })),
 );
 
+// Leaflet n'est chargé qu'à l'ouverture de la carte, comme dans la fiche d'une ligne.
+const PageCarte = lazy(() => import('./pages/Carte').then((m) => ({ default: m.PageCarte })));
+
 const PAGES: Record<string, React.ComponentType> = {
   '/chauffeurs': PageChauffeurs,
+  '/carte': PageCarte,
   '/echeances': PageEcheances,
   '/lignes': PageLignes,
   '/parametres': PageParametres,
