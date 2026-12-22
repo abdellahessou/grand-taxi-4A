@@ -559,6 +559,29 @@ Plan 6-B validé le 20/12/2026 en version réduite (EF-72, EF-78 à EF-83). Migr
   casse, index uniques de la migration 017). Réimporter l'ancien fichier après un renommage crée
   une seconde ligne.
 
+## Trajet croisé, déviation et classement V2 (partie 6-C)
+
+Plan 6-C validé en version réduite (EF-29, EF-40, EF-41, RM-09, RM-16). Migration
+`018.do.appariement-v2.sql`. Résultats : [docs/rapport/resultats-6c.md](docs/rapport/resultats-6c.md).
+
+- **Points projetés** : `POST /recherches` et `POST /reservations` reçoivent les points choisis par
+  le client. Le serveur calcule la montée et la descente sur le tracé de chaque ligne
+  (`points_trajet`). `priseEnCharge` et `depose` sont donc des points du tracé ; les points d'origine
+  sont dans `positionClient` et `destinationClient`, avec `marcheDepartM` et `marcheArriveeM`.
+- **Trajet croisé** (RM-09) : destination à plus de `corridor_m` (300 m) et au plus `marche_max_m`
+  (500 m) du tracé. Le taxi ne fait aucun détour, le client finit à pied. Une ligne qui ne raccourcit
+  pas la marche est écartée.
+- **Classement V2** (RM-10) : coût = 1,5 × attente + temps à bord + 1,5 × marche + 30 s × (5 − note),
+  poids en hypothèse HR-21. `CLASSEMENT=v1` et `POIDS_CLASSEMENT=attente,aBord,marche` ne servent
+  qu'aux mesures du simulateur.
+- **Déviation** (RM-16) : un taxi à plus de `corridor_m` de son tracé pendant `deviation_s` (30 s)
+  sort de la recherche et refuse les réservations (409 `TAXI_EN_DEVIATION`). Événements
+  `taxi:deviation` et `taxi:retour-ligne` vers le client, `deviation` vers le chauffeur.
+- **Seuils** : `marche_max_m` (100 à 1000 m, jamais sous `corridor_m`) et `deviation_s` (15 à 120 s)
+  se règlent dans le back-office.
+- **Mesures** : options `--hors-corridor`, `--choix` et `--deviation` du
+  [simulateur](backend/simulateur/README.md), et `npm run mesure:classement`.
+
 ## Vérifications
 
 ```powershell
@@ -606,7 +629,7 @@ complet de la réservation, idempotence, expiration, compteur +1/−1 et concurr
 approche, attente et client absent, dépose automatique, gardes, surveillance, recherche, deux
 instances de l'API, changement de ligne et notifications. `app-client-5b.int-spec.ts` couvre la note
 et le recalcul de la moyenne, le signalement, « Je descends ici » (droits, état, position non à
-jour, point projeté, fin de course automatique) et la liste blanche de `/parametres/publics`. `backoffice-5d.int-spec.ts` couvre les droits ADMIN et SUPPORT, la recherche de comptes, la suspension (pas d'ADMIN, pas soi-même), le suivi des signalements, le masquage d'une évaluation, les annulations répétées, les bornes des paramètres et les créneaux en UTC (une réservation à 08:30 UTC tombe dans le créneau 08h). `trust-proxy-5d.int-spec.ts` garde le vrai limiteur de `/auth` : sans `TRUST_PROXY`, un `X-Forwarded-For` inventé est ignoré ; avec `TRUST_PROXY=1`, deux adresses ont chacune leur limite de 5 par minute. `lignes-6b.int-spec.ts` couvre les tarifs et leur historique, les tarifs inchangés par un réimport (API et script), le prix figé dans la réservation (jour, nuit, sans tarif de nuit, inchangé après une modification), `est_de_nuit` aux bornes, les renommages, la désactivation et le réimport refusés avec un service ouvert, la course entre une désactivation et une ouverture de service (rejouée 5 fois) et la suppression d'une ligne jamais utilisée. Les données créées sont supprimées à la
+jour, point projeté, fin de course automatique) et la liste blanche de `/parametres/publics`. `backoffice-5d.int-spec.ts` couvre les droits ADMIN et SUPPORT, la recherche de comptes, la suspension (pas d'ADMIN, pas soi-même), le suivi des signalements, le masquage d'une évaluation, les annulations répétées, les bornes des paramètres et les créneaux en UTC (une réservation à 08:30 UTC tombe dans le créneau 08h). `trust-proxy-5d.int-spec.ts` garde le vrai limiteur de `/auth` : sans `TRUST_PROXY`, un `X-Forwarded-For` inventé est ignoré ; avec `TRUST_PROXY=1`, deux adresses ont chacune leur limite de 5 par minute. `lignes-6b.int-spec.ts` couvre les tarifs et leur historique, les tarifs inchangés par un réimport (API et script), le prix figé dans la réservation (jour, nuit, sans tarif de nuit, inchangé après une modification), `est_de_nuit` aux bornes, les renommages, la désactivation et le réimport refusés avec un service ouvert, la course entre une désactivation et une ouverture de service (rejouée 5 fois) et la suppression d'une ligne jamais utilisée. `appariement-6c.int-spec.ts` couvre l'attente et la dépose d'un client à 200 m du tracé, le trajet croisé, la déviation (exclusion, avertissements, annulation non comptée, retour, station, terminus) et la course entre une réservation et une entrée en déviation (rejouée 5 fois). Les données créées sont supprimées à la
 fin, refresh tokens et clés Redis compris.
 
 `npm run test:concurrence` applique ENF-01 tel qu'il est écrit dans le cahier des charges : 100 essais
