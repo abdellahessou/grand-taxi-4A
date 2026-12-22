@@ -251,7 +251,7 @@ export class TaxiSimule {
       if (suivante < cible.abscisse) {
         this.passerDevant(this.abscisse, suivante);
         this.abscisse = suivante;
-        await this.envoyer(v);
+        await this.envoyer(v, this.ctx.horloge.pasMs());
         continue;
       }
       // Le taxi s'arrête exactement sur la cible : la détection (100 m) marche même à ×20.
@@ -260,8 +260,9 @@ export class TaxiSimule {
         cible.abscisse,
         cible.type === 'signe' ? cible.signeur : null,
       );
+      const dureeS = (cible.abscisse - this.abscisse) / (v / 3.6);
       this.abscisse = cible.abscisse;
-      await this.envoyer(0);
+      await this.envoyer(0, this.ctx.horloge.reelMs(dureeS));
       if (cible.type === 'terminus') return;
       if (cible.type === 'signe') await this.prendreSigne(cible.signeur);
       if (cible.type === 'descente') await this.deposerSigne(cible.passager);
@@ -496,7 +497,12 @@ export class TaxiSimule {
           reste = 0;
         }
       }
-      const accuse = await this.envoyerPoint(p, segment < chemin.length ? v : 0);
+      const dureeS = pasS - reste / (v / 3.6);
+      const accuse = await this.envoyerPoint(
+        p,
+        segment < chemin.length ? v : 0,
+        this.ctx.horloge.reelMs(dureeS),
+      );
       const maintenant = Date.now();
       if (segment >= chemin.length) positionsRetour = 1;
       if (accuse?.horsTrace && premierHorsTrace === null) premierHorsTrace = maintenant;
@@ -510,7 +516,8 @@ export class TaxiSimule {
     for (const arret of this.ligne.arrets) {
       if (arret.abscisseM <= this.abscisse) this.arretsFaits.add(arret.ordre);
     }
-    if (detectee === null) st.nonDetectees++;
+    // Un détour coupé par la fin de la simulation ne compte pas comme non détecté.
+    if (detectee === null) st.nonDetectees += this.arreter ? 0 : 1;
     else {
       for (let i = 0; i < 10 && this.enDeviationServeur && !this.arreter; i++) {
         await this.envoyer(0);
@@ -551,16 +558,20 @@ export class TaxiSimule {
   }
 
   /** EF-20 / D6d : position sur le tracé, à l'abscisse courante. */
-  private async envoyer(vitesse: number): Promise<void> {
-    await this.envoyerPoint(pointA(this.ligne.trace, this.ligne.cumul, this.abscisse), vitesse);
+  private async envoyer(vitesse: number, intervalleMs = 0): Promise<void> {
+    const p = pointA(this.ligne.trace, this.ligne.cumul, this.abscisse);
+    await this.envoyerPoint(p, vitesse, intervalleMs);
   }
 
   /**
    * EF-20 / D6d : position avec accusé de réception, jamais deux en moins de 1,1 s. 6-C : hors
    * déviation jouée, un accusé hors tracé ou en déviation est compté comme fausse alerte.
+   * intervalleMs : durée réelle du déplacement depuis la position précédente. Sans elle, un taxi
+   * avançait de 5 s simulées toutes les 1,1 s réelles, donc trop vite sous ×4,5 (corrigé en 6-C ;
+   * au-delà, les 1,1 s l'emportent et rien ne change).
    */
-  private async envoyerPoint(p: Coord, vitesse: number): Promise<Accuse | null> {
-    const attente = this.dernierEnvoi + 1100 - Date.now();
+  private async envoyerPoint(p: Coord, vitesse: number, intervalleMs = 0): Promise<Accuse | null> {
+    const attente = this.dernierEnvoi + Math.max(1100, intervalleMs) - Date.now();
     if (attente > 0) await pause(attente);
     this.vitesse = vitesse;
     this.dernierEnvoi = Date.now();
