@@ -75,6 +75,7 @@ class Reservation {
     required this.noteChauffeur,
     required this.noteDonnee,
     this.prenomClient,
+    this.immatriculation,
     this.transitions = const [],
     this.trajetCroise = false,
     this.destinationClient,
@@ -109,6 +110,7 @@ class Reservation {
       noteChauffeur: lireDoubleOuNul(json, 'noteChauffeur'),
       noteDonnee: (json['noteDonnee'] as num?)?.toInt(),
       prenomClient: json['prenomClient'] as String?,
+      immatriculation: json['immatriculation'] as String?,
       trajetCroise: json['trajetCroise'] == true,
       destinationClient: destination is Map ? point('destinationClient') : null,
       marcheArriveeM: (json['marcheArriveeM'] as num?)?.round(),
@@ -143,6 +145,10 @@ class Reservation {
   /// Option B (6-A) : prénom du client, envoyé par l'API de l'acceptation à la dépose
   /// seulement (ACCEPTEE, EN_APPROCHE, A_BORD) ; null avant et après.
   final String? prenomClient;
+
+  /// EF-65 (6-D) : immatriculation du taxi, envoyée au client seulement, de l'acceptation à la
+  /// dépose ; null avant et après, et toujours null dans l'app chauffeur.
+  final String? immatriculation;
   final List<TransitionReservation> transitions;
 
   /// RM-09 (6-C) : depose est le point de descente sur le tracé ; destinationClient le point
@@ -172,6 +178,7 @@ class Reservation {
     noteChauffeur: noteChauffeur,
     noteDonnee: noteDonnee ?? this.noteDonnee,
     prenomClient: prenomClient,
+    immatriculation: immatriculation,
     transitions: transitions,
     trajetCroise: trajetCroise,
     destinationClient: destinationClient,

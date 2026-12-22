@@ -117,6 +117,12 @@ class _Panneau extends ConsumerWidget {
               ),
               Text(t.suiviDetail(r.ligneNom, t.places(r.nbPlaces))),
               const SizedBox(height: 12),
+              IdentificationTaxi(
+                numero: r.numeroTaxi,
+                immatriculation: r.immatriculation,
+                auPoint: etat.taxiAuPoint && !aBord,
+              ),
+              const SizedBox(height: 12),
               FriseEtats(r.etat),
               const SizedBox(height: 12),
               if (etat.taxiEnDeviation)
@@ -162,6 +168,83 @@ class _Panneau extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// EF-65 (6-D) : numéro du taxi et immatriculation en grand, de l'acceptation à la dépose. Quand
+/// le taxi est au point de prise en charge, le bloc passe en couleur pleine et rappelle de
+/// vérifier l'immatriculation : plusieurs grands taxis identiques peuvent attendre au même
+/// endroit. La consigne est aussi écrite : la couleur seule ne suffit pas.
+class IdentificationTaxi extends StatelessWidget {
+  const IdentificationTaxi({
+    super.key,
+    required this.numero,
+    required this.immatriculation,
+    required this.auPoint,
+  });
+
+  final String numero;
+  final String? immatriculation;
+  final bool auPoint;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final texte = auPoint ? Colors.white : Couleurs.texteClair;
+    return Container(
+      key: const Key('identification-taxi'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: auPoint ? Couleurs.bleu : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Couleurs.bleu, width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (auPoint)
+            Row(
+              key: const Key('rappel-immatriculation'),
+              children: [
+                const Icon(Icons.visibility, color: Colors.white, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    t.suiviVerifier,
+                    style: TextStyle(color: texte, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          // Une seule ligne, réduite si besoin (petit écran, grande police).
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              children: [
+                Text(
+                  t.taxiNumero(numero),
+                  style: TextStyle(color: texte, fontSize: 20, fontWeight: FontWeight.w700),
+                ),
+                if (immatriculation != null) ...[
+                  const SizedBox(width: 16),
+                  Text(
+                    immatriculation!,
+                    key: const Key('immatriculation'),
+                    style: TextStyle(
+                      color: texte,
+                      fontSize: 32,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

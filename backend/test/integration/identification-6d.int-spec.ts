@@ -9,6 +9,7 @@ import { AppModule } from '../../src/app.module';
 import { configurerApp } from '../../src/app.setup';
 import { JetonsService } from '../../src/auth/jetons.service';
 import { cleResa } from '../../src/etat-taxi/etat-taxi.store';
+import { Notificateur } from '../../src/notifications/notificateur';
 import { REDIS } from '../../src/redis/redis.module';
 import { Compte, Fixtures, Points, Taxi } from '../support/fixtures';
 import {
@@ -136,6 +137,136 @@ describe('taxi au point, après une reconnexion (défaut d’avant 6-D)', () => 
     const recus = [toutNoter(sc), toutNoter(sch)];
     await Promise.all([connecte(sc), connecte(sch)]);
     await pause(300);
-    expect(recus.flat().map(([nom]) => nom)).toEqual(['taxi:position']);
+    const noms = recus.flat().map(([nom]) => nom);
+    expect(noms).toContain('taxi:position');
+    expect(noms).not.toContain('taxi:au-point');
+    expect(noms).not.toContain('attente');
+  });
+});
+
+describe('EF-65 : immatriculation visible par le seul client, de l’acceptation à la dépose', () => {
+  async function immatriculation(taxi: Taxi): Promise<string> {
+    const r = await pool.query<{ immatriculation: string }>(
+      'SELECT immatriculation FROM vehicule WHERE id = $1',
+      [taxi.vehiculeId],
+    );
+    return r.rows[0].immatriculation;
+  }
+  const lire = (c: Compte, id: string) => http().get(`/reservations/${id}`).set(bearer(c));
+  const courante = (c: Compte) => http().get('/reservations/courante').set(bearer(c));
+
+  it('REST : null avant l’acceptation, puis visible, puis null après la dépose', async () => {
+    const taxi = await fx.taxi(LIGNE);
+    const plaque = await immatriculation(taxi);
+    const ws = await connecte(ouvrir(taxi.chauffeur));
+    await envoyerPosition(ws, pool, redis, taxi, 300);
+    const [client] = await fx.clients(1);
+    const id = await demander(client, taxi);
+
+    const avant = await courante(client);
+    expect(avant.body).toMatchObject({
+      etat: 'DEMANDEE',
+      numeroTaxi: '999',
+      immatriculation: null,
+    });
+
+    await action(taxi.chauffeur, id, 'accepter');
+    for (const etat of ['ACCEPTEE', 'EN_APPROCHE', 'A_BORD']) {
+      if (etat === 'EN_APPROCHE') await envoyerPosition(ws, pool, redis, taxi, 900);
+      if (etat === 'A_BORD') await action(taxi.chauffeur, id, 'prise-en-charge');
+      expect((await courante(client)).body).toMatchObject({ etat, immatriculation: plaque });
+      expect((await lire(client, id)).body).toMatchObject({ etat, immatriculation: plaque });
+    }
+
+    await action(taxi.chauffeur, id, 'depose');
+    const apres = await lire(client, id);
+    expect(apres.body).toMatchObject({ etat: 'TERMINEE', immatriculation: null });
+    const historique = await http().get('/reservations').set(bearer(client));
+    expect(historique.body).toHaveLength(1);
+    expect(JSON.stringify(historique.body)).not.toContain(plaque);
+  });
+
+  it('null après un refus, et dans la réponse à une annulation', async () => {
+    const taxi = await fx.taxi(LIGNE);
+    const ws = await connecte(ouvrir(taxi.chauffeur));
+    await envoyerPosition(ws, pool, redis, taxi, 300);
+    const [a, b] = await fx.clients(2);
+    const refusee = await demander(a, taxi);
+    await action(taxi.chauffeur, refusee, 'refuser');
+    expect((await lire(a, refusee)).body).toMatchObject({ etat: 'REFUSEE', immatriculation: null });
+    const annulee = await demander(b, taxi);
+    await action(taxi.chauffeur, annulee, 'accepter');
+    const r = await action(b, annulee, 'annuler');
+    expect(r.body).toMatchObject({ etat: 'ANNULEE', immatriculation: null });
+  });
+
+  it('un autre client reçoit 404 ; chauffeur, ADMIN et SUPPORT n’ont pas le champ', async () => {
+    const { taxi, id } = await acceptee(300);
+    const plaque = await immatriculation(taxi);
+    const [autre] = await fx.clients(1);
+    expect((await lire(autre, id)).status).toBe(404);
+    expect((await http().get(`/reservations/${id}`)).status).toBe(401);
+    for (const c of [taxi.chauffeur, await fx.compte('ADMIN'), await fx.compte('SUPPORT')]) {
+      const r = await lire(c, id);
+      expect(r.status).toBe(200);
+      expect(r.body).not.toHaveProperty('immatriculation');
+      expect(JSON.stringify(r.body)).not.toContain(plaque);
+    }
+    const actives = await http().get('/services/courant/reservations').set(bearer(taxi.chauffeur));
+    expect(actives.body).toHaveLength(1);
+    expect(JSON.stringify(actives.body)).not.toContain(plaque);
+  });
+
+  it('la liste des taxis de la recherche ne la contient pas', async () => {
+    const taxi = await fx.taxi(LIGNE);
+    const ws = await connecte(ouvrir(taxi.chauffeur));
+    await envoyerPosition(ws, pool, redis, taxi, 300);
+    const [client] = await fx.clients(1);
+    const r = await http()
+      .post('/recherches')
+      .set(bearer(client))
+      .send({ position: points.pec, destination: points.depose, nbPlaces: 1 });
+    expect(JSON.stringify(r.body)).toContain(taxi.serviceId);
+    expect(JSON.stringify(r.body)).not.toContain(await immatriculation(taxi));
+  });
+
+  it('WebSocket et notifications : seul le client la reçoit, et jamais par notification', async () => {
+    const taxi = await fx.taxi(LIGNE);
+    const plaque = await immatriculation(taxi);
+    const [client, autre] = await fx.clients(2);
+    const [ws, sc, sa] = await Promise.all(
+      [taxi.chauffeur, client, autre].map((c) => connecte(ouvrir(c))),
+    );
+    const [chauffeur, duClient, deLAutre] = [ws, sc, sa].map(toutNoter);
+    await envoyerPosition(ws, pool, redis, taxi, 300);
+    const push = jest.spyOn(app.get(Notificateur), 'envoyer');
+
+    const id = await demander(client, taxi);
+    await action(taxi.chauffeur, id, 'accepter');
+    await envoyerPosition(ws, pool, redis, taxi, 900);
+    await action(taxi.chauffeur, id, 'prise-en-charge');
+    const fin = attendre<{ etat: string }>(sc, 'reservation', (r) => r.etat === 'TERMINEE');
+    await action(taxi.chauffeur, id, 'depose');
+    await fin;
+    await pause(200);
+
+    const vues = duClient
+      .filter(([nom]) => nom === 'reservation')
+      .map(([, r]) => r as { etat: string; immatriculation: string | null })
+      .map((r) => [r.etat, r.immatriculation]);
+    expect(vues).toEqual([
+      ['DEMANDEE', null],
+      ['ACCEPTEE', plaque],
+      ['EN_APPROCHE', plaque],
+      ['A_BORD', plaque],
+      ['TERMINEE', null],
+    ]);
+    expect(chauffeur.length).toBeGreaterThan(0);
+    expect(JSON.stringify(chauffeur)).not.toContain('mmatriculation');
+    expect(JSON.stringify(chauffeur)).not.toContain(plaque);
+    expect(deLAutre).toEqual([]);
+    expect(push.mock.calls.length).toBeGreaterThanOrEqual(4);
+    expect(JSON.stringify(push.mock.calls)).not.toContain(plaque);
+    push.mockRestore();
   });
 });

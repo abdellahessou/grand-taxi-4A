@@ -361,6 +361,9 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get suiviVerifier => 'Vérifiez l\'immatriculation avant de monter';
+
+  @override
   String get suiviConsigneApproche =>
       'Restez près du point de prise en charge : le chauffeur ne peut pas attendre longtemps.';
 

@@ -58,7 +58,8 @@ export class SuiviService implements OnModuleInit, OnModuleDestroy {
     const client = salleUtilisateur(r.clientId);
     const suivi = salleSuivi(r.serviceId);
 
-    await this.diffusion.emettre(client, 'reservation', r);
+    // EF-65 (6-D) : l'immatriculation ne part que dans la salle personnelle du client.
+    await this.diffusion.emettre(client, 'reservation', await this.reservations.pourClient(r));
     await this.diffusion.emettre(
       salleUtilisateur(e.chauffeurUtilisateurId),
       e.de === null ? 'demande' : 'reservation',
