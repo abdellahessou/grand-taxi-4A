@@ -273,8 +273,11 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
     final dans = json['absentPossibleDansS'];
     if (id is! String || dans is! num) return;
     final le = maintenant().add(Duration(seconds: dans.toInt()));
+    // 6-D : à chaque reconnexion, le serveur renvoie l'attente avec le temps qui reste. L'heure
+    // est corrigée, mais le son « client au point » ne sert qu'à la première annonce.
+    final dejaAnnoncee = state.absentPossibleLe.containsKey(id);
     state = state.copier(absentPossibleLe: {...state.absentPossibleLe, id: le});
-    unawaited(_sons.jouer(Alerte.clientAuPoint));
+    if (!dejaAnnoncee) unawaited(_sons.jouer(Alerte.clientAuPoint));
     _minuteries[id]?.cancel();
     _minuteries[id] = Timer(Duration(seconds: dans.toInt()), () {
       final encore = state.aPrendre.any((r) => r.id == id);

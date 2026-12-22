@@ -120,6 +120,10 @@ Map<String, Object?> reservationApi({
   'expireLe': expireLe,
   'termineeLe': etat == 'TERMINEE' ? '2026-12-13T10:20:00.000Z' : null,
   'numeroTaxi': '142',
+  // EF-65 (6-D) : envoyée au client de l'acceptation à la dépose seulement.
+  'immatriculation': const {'ACCEPTEE', 'EN_APPROCHE', 'A_BORD'}.contains(etat)
+      ? '12345-A-1'
+      : null,
   'ligneNom': 'Agdal → Hay Riad',
   'noteChauffeur': 4.6,
   'noteDonnee': noteDonnee,

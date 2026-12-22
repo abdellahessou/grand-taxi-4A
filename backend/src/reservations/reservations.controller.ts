@@ -49,11 +49,11 @@ export class ReservationsController {
   /** A5 / RM-17 : « Je descends ici », pendant À bord. */
   @Patch('reservations/:id/point-depose')
   @Roles('CLIENT')
-  changerPointDepose(
+  async changerPointDepose(
     @UtilisateurCourant() u: UtilisateurConnecte,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.reservations.changerPointDepose(id, u.id);
+    return this.reservations.pourClient(await this.reservations.changerPointDepose(id, u.id));
   }
 
   /** EF-05. 201 à la création ; 200 si la même clé d'idempotence est rejouée (D5c). */
@@ -66,13 +66,13 @@ export class ReservationsController {
   ) {
     const { reservation, rejouee } = await this.reservations.creer(u.id, dto);
     res.status(rejouee ? 200 : 201);
-    return reservation;
+    return this.reservations.pourClient(reservation);
   }
 
   @Get('reservations/courante')
   @Roles('CLIENT')
-  courante(@UtilisateurCourant() u: UtilisateurConnecte) {
-    return this.reservations.courante(u.id);
+  async courante(@UtilisateurCourant() u: UtilisateurConnecte) {
+    return this.reservations.pourClient(await this.reservations.courante(u.id));
   }
 
   @Get('reservations')
@@ -83,8 +83,13 @@ export class ReservationsController {
 
   @Get('reservations/:id')
   @Roles('CLIENT', 'CHAUFFEUR', 'ADMIN', 'SUPPORT')
-  detail(@UtilisateurCourant() u: UtilisateurConnecte, @Param('id', ParseUUIDPipe) id: string) {
-    return this.reservations.detail(id, u);
+  async detail(
+    @UtilisateurCourant() u: UtilisateurConnecte,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const r = await this.reservations.detail(id, u);
+    // EF-65 (6-D) : ni le chauffeur, ni l'ADMIN, ni le SUPPORT ne reçoivent l'immatriculation ici.
+    return u.role === 'CLIENT' ? this.reservations.pourClient(r) : r;
   }
 
   @Get('services/courant/reservations')
@@ -120,8 +125,11 @@ export class ReservationsController {
   @Post('reservations/:id/annuler')
   @Roles('CLIENT')
   @HttpCode(200)
-  annuler(@UtilisateurCourant() u: UtilisateurConnecte, @Param('id', ParseUUIDPipe) id: string) {
-    return this.action(id, 'annulerClient', u);
+  async annuler(
+    @UtilisateurCourant() u: UtilisateurConnecte,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.reservations.pourClient(await this.action(id, 'annulerClient', u));
   }
 
   /** Abandon par le chauffeur, refusé si le taxi roule (D10d). */

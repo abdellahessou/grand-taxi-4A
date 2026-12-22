@@ -14,7 +14,7 @@ import { DatabaseService } from '../database/database.module';
 import { EtatTaxi, EtatTaxiStore } from '../etat-taxi/etat-taxi.store';
 import { ParametresService, Seuils } from '../parametres/parametres.service';
 import { REDIS } from '../redis/redis.module';
-import { clientALaStation } from '../temps-reel/regles';
+import { absentPossibleDansS, clientALaStation } from '../temps-reel/regles';
 import { estTrajetCroise } from '../recherche/classement';
 import { COLONNES_SERVICE, ServiceTaxi } from '../services-taxi/services-taxi.service';
 import { CreerReservationDto } from './dto/reservation.dto';
@@ -82,6 +82,19 @@ export interface Reservation {
    */
   prenomClient: string | null;
 }
+
+/**
+ * EF-65 (6-D) : réservation telle que la voit son client. L'immatriculation sert à reconnaître
+ * le taxi ; elle n'est donc renseignée que de l'acceptation à la dépose, null avant et après.
+ * Elle n'est pas dans Reservation : cet objet part aussi au chauffeur, au back-office et aux
+ * notifications.
+ */
+export type ReservationClient<R extends Reservation = Reservation> = R & {
+  immatriculation: string | null;
+};
+
+/** États où le client doit pouvoir identifier son taxi (EF-65). */
+const ETATS_IDENTIFICATION: Etat[] = ['ACCEPTEE', 'EN_APPROCHE', 'A_BORD'];
 
 export interface TransitionHistorique {
   de: Etat | null;
@@ -315,7 +328,7 @@ export class ReservationsService {
       if (debut === null) {
         throw new ConflictException("Le taxi n'est pas encore au point de prise en charge");
       }
-      const restantS = Math.ceil((debut + s.attente_absent_s * 1000 - Date.now()) / 1000);
+      const restantS = absentPossibleDansS(debut, Date.now(), s);
       if (restantS > 0) {
         throw new ConflictException(`Client absent possible dans ${restantS} s`);
       }
@@ -465,6 +478,20 @@ export class ReservationsService {
     );
     if (r.rows.length === 0) throw new NotFoundException('Aucune réservation en cours');
     return r.rows[0];
+  }
+
+  /**
+   * EF-65 (6-D) : seul endroit qui ajoute l'immatriculation. À n'appeler que pour une réponse
+   * ou un événement destiné au client de cette réservation.
+   */
+  async pourClient<R extends Reservation>(r: R): Promise<ReservationClient<R>> {
+    if (!ETATS_IDENTIFICATION.includes(r.etat)) return { ...r, immatriculation: null };
+    const v = await this.db.query<{ immatriculation: string }>(
+      `SELECT v.immatriculation FROM service_taxi s JOIN vehicule v ON v.id = s.vehicule_id
+        WHERE s.id = $1`,
+      [r.serviceId],
+    );
+    return { ...r, immatriculation: v.rows[0]?.immatriculation ?? null };
   }
 
   /** EF-10 : les 50 dernières réservations du client, la plus récente d'abord. */

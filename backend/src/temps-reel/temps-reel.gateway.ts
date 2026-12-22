@@ -12,8 +12,10 @@ import { JetonsService } from '../auth/jetons.service';
 import type { UtilisateurConnecte } from '../auth/types';
 import { DatabaseService } from '../database/database.module';
 import { EtatTaxiStore, versDiffusion } from '../etat-taxi/etat-taxi.store';
+import { ParametresService } from '../parametres/parametres.service';
 import { DiffusionService, salleSuivi, salleUtilisateur } from './diffusion.service';
 import { AccusePosition, PositionsService } from './positions.service';
+import { absentPossibleDansS } from './regles';
 
 /** Événements sans typage strict (la charge de chaque événement est documentée à part). */
 type Evenements = Record<string, (...args: unknown[]) => void>;
@@ -42,6 +44,7 @@ export class TempsReelGateway implements OnGatewayInit, OnGatewayConnection {
     private readonly etatTaxi: EtatTaxiStore,
     private readonly diffusion: DiffusionService,
     private readonly positions: PositionsService,
+    private readonly parametres: ParametresService,
   ) {}
 
   /**
@@ -70,28 +73,63 @@ export class TempsReelGateway implements OnGatewayInit, OnGatewayConnection {
   }
 
   /**
-   * Chaque connexion rejoint la salle de son utilisateur. Un client dont la réservation est
-   * ACCEPTEE ou EN_APPROCHE rejoint aussi la salle du taxi : c'est le cas d'une reconnexion
-   * après une coupure, où il reçoit tout de suite la dernière position connue.
+   * Chaque connexion rejoint la salle de son utilisateur, puis reçoit ce qu'elle a pu manquer
+   * pendant une coupure ou un redémarrage de l'app.
    */
   async handleConnection(socket: SocketAuthentifie): Promise<void> {
     const u = socket.data.utilisateur;
     this.programmerExpiration(socket);
     await socket.join(salleUtilisateur(u.id));
-    if (u.role !== 'CLIENT') return;
     try {
-      const r = await this.db.query<{ service_id: string }>(
-        `SELECT service_id FROM reservation
-          WHERE client_id = $1 AND etat IN ('ACCEPTEE', 'EN_APPROCHE')`,
-        [u.id],
-      );
-      if (r.rows.length === 0) return;
-      const serviceId = r.rows[0].service_id;
-      await socket.join(salleSuivi(serviceId));
-      const taxi = await this.etatTaxi.lire(serviceId);
-      if (taxi) socket.emit('taxi:position', versDiffusion(taxi));
+      if (u.role === 'CLIENT') await this.reprendreClient(socket, u.id);
+      else if (u.role === 'CHAUFFEUR') await this.reprendreChauffeur(socket, u.id);
     } catch (err) {
-      this.logger.error(`Connexion du client ${u.id} : ${(err as Error).message}`);
+      this.logger.error(`Connexion de ${u.id} : ${(err as Error).message}`);
+    }
+  }
+
+  /**
+   * Client dont la réservation est ACCEPTEE ou EN_APPROCHE : il rejoint la salle du taxi et
+   * reçoit la dernière position connue. Si le taxi l'attend déjà au point, « taxi:au-point »
+   * est renvoyé (6-D) : l'événement d'origine n'est émis qu'une fois.
+   */
+  private async reprendreClient(socket: SocketAuthentifie, clientId: string): Promise<void> {
+    const r = await this.db.query<{ id: string; service_id: string }>(
+      `SELECT id, service_id FROM reservation
+        WHERE client_id = $1 AND etat IN ('ACCEPTEE', 'EN_APPROCHE')`,
+      [clientId],
+    );
+    if (r.rows.length === 0) return;
+    const { id: reservationId, service_id: serviceId } = r.rows[0];
+    await socket.join(salleSuivi(serviceId));
+    const taxi = await this.etatTaxi.lire(serviceId);
+    if (taxi) socket.emit('taxi:position', versDiffusion(taxi));
+    if ((await this.etatTaxi.debutAttente(reservationId)) !== null) {
+      socket.emit('taxi:au-point', { reservationId });
+    }
+  }
+
+  /**
+   * 6-D. Chauffeur qui attend un client au point : « attente » est renvoyé avec le temps qui
+   * reste vraiment, calculé depuis attente_debut (RM-07), et non avec les 2 min entières.
+   */
+  private async reprendreChauffeur(socket: SocketAuthentifie, chauffeurUid: string): Promise<void> {
+    const r = await this.db.query<{ id: string }>(
+      `SELECT r.id FROM reservation r
+         JOIN service_taxi s ON s.id = r.service_id
+         JOIN chauffeur ch ON ch.id = s.chauffeur_id
+        WHERE ch.utilisateur_id = $1 AND s.fin IS NULL AND r.etat IN ('ACCEPTEE', 'EN_APPROCHE')`,
+      [chauffeurUid],
+    );
+    if (r.rows.length === 0) return;
+    const seuils = await this.parametres.seuils();
+    for (const { id: reservationId } of r.rows) {
+      const debut = await this.etatTaxi.debutAttente(reservationId);
+      if (debut === null) continue;
+      socket.emit('attente', {
+        reservationId,
+        absentPossibleDansS: absentPossibleDansS(debut, Date.now(), seuils),
+      });
     }
   }
 

@@ -626,6 +626,12 @@ abstract class AppLocalizations {
   /// **'{ligne} · {places} réservée(s)'**
   String suiviDetail(String ligne, String places);
 
+  /// No description provided for @suiviVerifier.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vérifiez l\'immatriculation avant de monter'**
+  String get suiviVerifier;
+
   /// No description provided for @suiviConsigneApproche.
   ///
   /// In fr, this message translates to:

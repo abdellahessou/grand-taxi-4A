@@ -584,6 +584,34 @@ Plan 6-C validé en version réduite (EF-29, EF-40, EF-41, RM-09, RM-16). Migrat
 - **Mesures** : options `--hors-corridor`, `--choix` et `--deviation` du
   [simulateur](backend/simulateur/README.md), et `npm run mesure:classement`.
 
+## Identification du taxi et carte en direct (partie 6-D)
+
+Plan 6-D validé (EF-65, EF-70, RM-24, RM-25), sans migration ni dépendance. Résultats :
+[docs/rapport/resultats-6d.md](docs/rapport/resultats-6d.md).
+
+| Route | Rôle | Réf. |
+|---|---|---|
+| `GET /admin/taxis` : taxis en service, états, places libres, position et son ancienneté, seuils lus dans `parametre` | ADMIN | EF-70 |
+
+- **Immatriculation** (RM-24) : champ `immatriculation` ajouté aux réponses et aux événements
+  `reservation` destinés au client de la réservation. Il vaut `null` avant l'acceptation et après
+  la dépose. Le chauffeur, l'ADMIN et le SUPPORT ne reçoivent pas ce champ.
+- **Carte** : interrogation toutes les 5 s, arrêtée quand l'onglet est caché, jamais deux requêtes à
+  la fois. Les positions sont lues dans Redis en une seule requête groupée.
+- **Reconnexion** : le serveur renvoie `taxi:au-point` au client et `attente` au chauffeur, avec le
+  temps qui reste vraiment avant « client absent » (RM-07).
+
+Voir un taxi passer en déviation sur la carte (http://localhost:8080, compte ADMIN, « Carte en
+direct »), depuis `backend/` :
+
+```powershell
+npm run simulateur -- --deviation 60 --attente-station-s 40 --duree-min 10
+npm run simulateur -- --nettoyer    # ensuite : supprime les taxis et clients simulés
+```
+
+Le simulateur écrit « taxi N … : déviation à … m » ; le marqueur devient un triangle « D » une fois
+`deviation_s` (30 s) passé hors de la ligne. Garder l'accélération à 1 : ce délai est en temps réel.
+
 ## Vérifications
 
 ```powershell
@@ -631,7 +659,7 @@ complet de la réservation, idempotence, expiration, compteur +1/−1 et concurr
 approche, attente et client absent, dépose automatique, gardes, surveillance, recherche, deux
 instances de l'API, changement de ligne et notifications. `app-client-5b.int-spec.ts` couvre la note
 et le recalcul de la moyenne, le signalement, « Je descends ici » (droits, état, position non à
-jour, point projeté, fin de course automatique) et la liste blanche de `/parametres/publics`. `backoffice-5d.int-spec.ts` couvre les droits ADMIN et SUPPORT, la recherche de comptes, la suspension (pas d'ADMIN, pas soi-même), le suivi des signalements, le masquage d'une évaluation, les annulations répétées, les bornes des paramètres et les créneaux en UTC (une réservation à 08:30 UTC tombe dans le créneau 08h). `trust-proxy-5d.int-spec.ts` garde le vrai limiteur de `/auth` : sans `TRUST_PROXY`, un `X-Forwarded-For` inventé est ignoré ; avec `TRUST_PROXY=1`, deux adresses ont chacune leur limite de 5 par minute. `lignes-6b.int-spec.ts` couvre les tarifs et leur historique, les tarifs inchangés par un réimport (API et script), le prix figé dans la réservation (jour, nuit, sans tarif de nuit, inchangé après une modification), `est_de_nuit` aux bornes, les renommages, la désactivation et le réimport refusés avec un service ouvert, la course entre une désactivation et une ouverture de service (rejouée 5 fois) et la suppression d'une ligne jamais utilisée. `appariement-6c.int-spec.ts` couvre l'attente et la dépose d'un client à 200 m du tracé, le trajet croisé, la déviation (exclusion, avertissements, annulation non comptée, retour, station, terminus) et la course entre une réservation et une entrée en déviation (rejouée 5 fois). Les données créées sont supprimées à la
+jour, point projeté, fin de course automatique) et la liste blanche de `/parametres/publics`. `backoffice-5d.int-spec.ts` couvre les droits ADMIN et SUPPORT, la recherche de comptes, la suspension (pas d'ADMIN, pas soi-même), le suivi des signalements, le masquage d'une évaluation, les annulations répétées, les bornes des paramètres et les créneaux en UTC (une réservation à 08:30 UTC tombe dans le créneau 08h). `trust-proxy-5d.int-spec.ts` garde le vrai limiteur de `/auth` : sans `TRUST_PROXY`, un `X-Forwarded-For` inventé est ignoré ; avec `TRUST_PROXY=1`, deux adresses ont chacune leur limite de 5 par minute. `lignes-6b.int-spec.ts` couvre les tarifs et leur historique, les tarifs inchangés par un réimport (API et script), le prix figé dans la réservation (jour, nuit, sans tarif de nuit, inchangé après une modification), `est_de_nuit` aux bornes, les renommages, la désactivation et le réimport refusés avec un service ouvert, la course entre une désactivation et une ouverture de service (rejouée 5 fois) et la suppression d'une ligne jamais utilisée. `appariement-6c.int-spec.ts` couvre l'attente et la dépose d'un client à 200 m du tracé, le trajet croisé, la déviation (exclusion, avertissements, annulation non comptée, retour, station, terminus) et la course entre une réservation et une entrée en déviation (rejouée 5 fois). `identification-6d.int-spec.ts` couvre « taxi au point » après une reconnexion et les droits sur l'immatriculation (REST, WebSocket, notifications). `carte-6d.int-spec.ts` couvre les droits de `/admin/taxis`, chaque état, un taxi plein et en déviation, les seuils et la lecture groupée. Les données créées sont supprimées à la
 fin, refresh tokens et clés Redis compris.
 
 `npm run test:concurrence` applique ENF-01 tel qu'il est écrit dans le cahier des charges : 100 essais

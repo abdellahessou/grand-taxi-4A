@@ -312,6 +312,26 @@ void main() {
     expect(find.byKey(const Key('bouton-depose')), findsNothing);
   });
 
+  testWidgets('6-D : à la reconnexion, le compte à rebours reprend sans rejouer le son', (
+    tester,
+  ) async {
+    service = serviceApi(reservees: 2);
+    reservations = [reservationApi(etat: 'EN_APPROCHE')];
+    await demarrer(tester);
+    await rouler(tester, abscisse: 990, vitesse: 0);
+    fabrique.derniere!.pousser('attente', {'reservationId': 'r-1', 'absentPossibleDansS': 120});
+    await tester.pumpAndSettle();
+    expect(find.text('possible dans 2:00'), findsOneWidget);
+    expect(sons.jouees, [Alerte.clientAuPoint]);
+
+    // 40 s plus tard, le serveur renvoie l'attente avec le temps qui reste.
+    heure = heure.add(const Duration(seconds: 40));
+    fabrique.derniere!.pousser('attente', {'reservationId': 'r-1', 'absentPossibleDansS': 80});
+    await tester.pumpAndSettle();
+    expect(find.text('possible dans 1:20'), findsOneWidget);
+    expect(sons.jouees, [Alerte.clientAuPoint]);
+  });
+
   testWidgets('RM-16 (6-C) : bandeau de déviation par l’accusé et par l’événement, sans son', (
     tester,
   ) async {

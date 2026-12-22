@@ -291,3 +291,11 @@ Content-Type: application/json
   "destination": { "lon": {{ligne0.response.body.$.arrets[3].position.coordinates[0]}}, "lat": {{ligne0.response.body.$.arrets[3].position.coordinates[1]}} },
   "nbPlaces": 2
 }
+
+### 40. 6-D (EF-70) : carte en direct, taxis en service avec état, places et ancienneté (ADMIN, 200)
+GET {{api}}/admin/taxis
+Authorization: Bearer {{admin.response.body.jetons.acces}}
+
+### 41. 6-D (RM-25) : le même appel avec un compte client est refusé (403)
+GET {{api}}/admin/taxis
+Authorization: Bearer {{client.response.body.jetons.acces}}

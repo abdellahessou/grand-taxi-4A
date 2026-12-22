@@ -239,6 +239,8 @@ Ces règles viennent d'une décision du 19/12/2026, prise après l'étape 6-0. E
 | RM-20 | Un mot de passe temporaire est généré dans le back-office, à la création d'un compte chauffeur (ADMIN) ou quand un utilisateur a oublié son mot de passe (SUPPORT). Il est envoyé par SMS et doit être changé à la connexion suivante. En V1, l'envoi passe par une interface d'envoi de SMS avec un adaptateur « journal », comme les notifications ; un vrai fournisseur de SMS est une extension | Pas de récupération du mot de passe par courriel : le compte n'a qu'un téléphone. Le support peut vérifier l'identité par téléphone | Décision du 19/12/2026 |
 | RM-21 | Le numéro de CIN est une donnée sensible au sens de la loi 09-08. Il est visible en entier pour l'ADMIN seulement, masqué pour le SUPPORT (ex. AB12****), et n'est jamais envoyé aux apps mobiles. La page de confidentialité le cite | Minimisation (loi 09-08) : le support n'a pas besoin du numéro complet pour traiter un signalement | Décision du 19/12/2026 |
 | RM-22 | Le back-office affiche une alerte 30 jours avant la date de fin d'un permis de confiance ou d'un agrément, et tant que la pièce reste expirée. Ce qui se passe à l'expiration (simple alerte ou blocage du démarrage du service) n'est pas tranché (HR-14) | Un taxi dont l'agrément a expiré ne devrait pas être proposé aux clients | Décision du 19/12/2026 pour l'alerte ; effet de l'expiration ouvert |
+| RM-24 | L'immatriculation du taxi n'est envoyée qu'au client de la réservation, de l'acceptation à la dépose. Elle n'est ni dans les notifications, ni dans l'historique, ni dans la recherche, ni dans les réservations vues par le chauffeur, l'ADMIN ou le SUPPORT | Minimisation (loi 09-08) : le client en a besoin pour reconnaître son taxi, et seulement pendant la course | Décision du 22/12/2026 |
+| RM-25 | La carte en direct est réservée à l'ADMIN (D2 de la partie 6-D). La fiche d'un taxi ne montre ni le nom, ni le téléphone du chauffeur, ni l'immatriculation (D3) ; elle renvoie à la page des dossiers | Minimisation (loi 09-08) : la position d'un taxi est aussi celle de son chauffeur. Le SUPPORT n'en a pas besoin pour traiter un signalement, et la carte sert à surveiller le service, pas une personne | Décision du 22/12/2026 |
 
 ## 4. Cahier des charges : contexte, objectifs, acteurs, périmètre
 
@@ -390,12 +392,12 @@ Ces exigences s'ajoutent après l'étape 6-0. Leur priorité dit quand elles son
 | --- | --- | --- | --- |
 | EF-63 | Le client enregistre des lieux favoris (Maison, Travail) et les choisit comme destination en un appui | P2 | Décision du 19/12/2026 |
 | EF-64 | Le client partage son trajet en direct par un lien, valable jusqu'à la fin de la course | P2 | U02, U14 ; résultat de 6-0 |
-| EF-65 | À l'arrivée du taxi, l'app client affiche son numéro et son immatriculation pour que le client l'identifie | P2 | Résultat de 6-0 |
+| EF-65 | De l'acceptation à la dépose, l'app client affiche en grand le numéro et l'immatriculation du taxi. Quand le taxi est au point de prise en charge, elle rappelle de vérifier l'immatriculation avant de monter. L'immatriculation suit RM-24 | P2 | Résultat de 6-0 ; précisé le 22/12/2026 |
 | EF-66 | Le client dispose d'un bouton d'urgence qui appelle le 19 ou le 15 | P2 | Décision du 19/12/2026 ; sécurité du client |
 | EF-67 | Le chauffeur voit le résumé de sa journée : courses, places, recettes estimées. Les recettes sont une estimation, à partir du tarif indicatif (HR-2, HR-16) | P2 | Décision du 19/12/2026 |
 | EF-68 | Le chauffeur met son service en pause ; son taxi est retiré de la recherche jusqu'à la reprise | P2 | Décision du 19/12/2026 |
 | EF-69 | Le chauffeur signale un client | P2 | Décision du 19/12/2026 ; symétrique de EF-12 |
-| EF-70 | Le back-office affiche une carte en direct des taxis en service, avec leurs places libres | P2 | Résultat de 6-0 |
+| EF-70 | Le back-office affiche à l'ADMIN une carte en direct des taxis en service sur les tracés des lignes : numéro de taxi, ligne, places libres, ancienneté de la position. L'état du taxi se lit sans la couleur, par priorité : position non à jour, en déviation (RM-16), à la station, plein, en route. Filtre par ligne, compteur par état et fiche du taxi, limitée par RM-25 | P2 | Résultat de 6-0 ; précisé le 22/12/2026 |
 | EF-71 | L'administrateur déclare un tronçon fermé (travaux, incendie) ; la déclaration est prise en compte par la détection de la déviation imposée | P2 | RM-16 |
 | EF-72 | L'administrateur modifie les tarifs de jour et de nuit de chaque ligne | P2 | RM-12 |
 | EF-73 | L'administrateur crée les comptes du support dans le back-office | P2 | Décision du 19/12/2026 ; remplace le script creer:admin pour le rôle SUPPORT |
@@ -454,7 +456,7 @@ Les valeurs cibles sont des objectifs de départ, à mesurer avec le simulateur 
 - Pas de flotte réelle : toute démonstration passe par le simulateur.
 - Paiement en espèces à bord, hors de l'app.
 - Sécurité au volant : l'usage du téléphone en conduisant est encadré par le code de la route. La règle exacte et ses conséquences pour l'app chauffeur sont à vérifier (C04 craint un contrôle).
-- Données personnelles : le traitement des positions, des numéros de téléphone et, depuis RM-19, du numéro de CIN relève de la loi marocaine 09-08. Le projet applique la minimisation (ENF-12, RM-21), recueille un consentement à l'inscription et publie une page de confidentialité (EF-60). La déclaration à la CNDP n'est pas faite pour un PFA sans mise en production ; elle serait nécessaire avant toute mise en service.
+- Données personnelles : le traitement des positions, des numéros de téléphone et, depuis RM-19, du numéro de CIN relève de la loi marocaine 09-08. Le projet applique la minimisation (ENF-12, RM-21, RM-24, RM-25), recueille un consentement à l'inscription et publie une page de confidentialité (EF-60). La déclaration à la CNDP n'est pas faite pour un PFA sans mise en production ; elle serait nécessaire avant toute mise en service.
 
 ### 6.3 Hypothèses restantes
 

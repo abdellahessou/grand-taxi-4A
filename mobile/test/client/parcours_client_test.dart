@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grand_taxi/client/reservation_courante.dart';
 import 'package:grand_taxi/modeles/reservation.dart';
@@ -220,8 +221,59 @@ void main() {
     expect(find.text('Demande envoyée'), findsOneWidget);
   });
 
+  testWidgets('6-D : « taxi au point » reçu à la connexion, avant la lecture de la réservation', (
+    tester,
+  ) async {
+    // Redémarrage de l'app : le serveur renvoie l'événement dès la connexion, alors que
+    // GET /reservations/courante n'a pas encore répondu.
+    await app.demarrer(tester);
+    app.prise.pousser('taxi:au-point', {'reservationId': 'r-1'});
+    await pousserEtat(tester, 'EN_APPROCHE');
+    expect(find.text('Le taxi n° 142 est arrivé'), findsOneWidget);
+  });
+
+  testWidgets('EF-65 : immatriculation en grand de l’acceptation à la dépose, rappel au point', (
+    tester,
+  ) async {
+    // Écran peu haut (432 × 640) : le bloc et la carte doivent tenir ensemble.
+    tester.view.physicalSize = const Size(1080, 1600);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    await app.demarrer(tester);
+    Finder plaque() => find.descendant(
+      of: find.byKey(const Key('identification-taxi')),
+      matching: find.text('12345-A-1'),
+    );
+    const rappel = Key('rappel-immatriculation');
+
+    await pousserEtat(tester, 'ACCEPTEE');
+    expect(plaque(), findsOneWidget);
+    expect(find.text('Taxi n° 142'), findsOneWidget);
+    expect(tester.widget<Text>(plaque()).style!.fontSize, greaterThanOrEqualTo(28));
+    expect(find.byKey(rappel), findsNothing);
+    expect(tester.getSize(find.byType(FlutterMap)).height, greaterThan(200));
+
+    await pousserEtat(tester, 'EN_APPROCHE');
+    app.prise.pousser('taxi:au-point', {'reservationId': 'r-1'});
+    await tester.pumpAndSettle();
+    expect(plaque(), findsOneWidget);
+    expect(find.text('Vérifiez l\'immatriculation avant de monter'), findsOneWidget);
+
+    // À bord : le client garde l'immatriculation sous les yeux, sans le rappel.
+    await pousserEtat(tester, 'A_BORD');
+    expect(plaque(), findsOneWidget);
+    expect(find.byKey(rappel), findsNothing);
+
+    await pousserEtat(tester, 'TERMINEE');
+    expect(find.text('12345-A-1'), findsNothing);
+  });
+
   testWidgets('parcours complet : attente (compte à rebours sur l’heure du serveur), suivi '
       'avec ETA, à bord, « Je descends ici », fin, note et signalement', (tester) async {
+    // Taille d'un téléphone (432 × 960) : l'écran de test par défaut est en paysage.
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
     await app.demarrer(tester);
     await rechercherHayRiad(tester);
     await tester.tap(find.text('Taxi n° 142'));

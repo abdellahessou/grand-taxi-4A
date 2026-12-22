@@ -9,6 +9,17 @@ export function dateHeure(iso: string | null): string {
   return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
 
+/** Heure de Rabat à la seconde (6-D, relevés de la carte en direct). */
+export function heure(iso: string): string {
+  return new Date(iso).toISOString().slice(11, 19);
+}
+
+/** Ancienneté lisible : « 8 s », « 2 min 05 s ». */
+export function duree(s: number): string {
+  if (s < 60) return `${s} s`;
+  return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
+}
+
 export const LIBELLES_STATUT: Record<string, string> = {
   EN_ATTENTE: 'En attente',
   VALIDE: 'Validé',
