@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nest
 import { Roles, UtilisateurCourant } from '../auth/decorateurs';
 import type { UtilisateurConnecte } from '../auth/types';
 import { BackofficeService } from './backoffice.service';
+import { CarteService } from './carte.service';
 import {
   FiltreAnnulationsDto,
   FiltreEvaluationsDto,
@@ -19,7 +20,10 @@ import {
  */
 @Controller('admin')
 export class BackofficeController {
-  constructor(private readonly bo: BackofficeService) {}
+  constructor(
+    private readonly bo: BackofficeService,
+    private readonly carte: CarteService,
+  ) {}
 
   @Roles('ADMIN', 'SUPPORT')
   @Get('utilisateurs')
@@ -87,5 +91,15 @@ export class BackofficeController {
   @Get('villes')
   villes() {
     return this.bo.villes();
+  }
+
+  /**
+   * EF-70 (6-D) : carte en direct. ADMIN seulement : suivre la position des chauffeurs n'est
+   * pas utile à la modération (minimisation des données, loi 09-08).
+   */
+  @Roles('ADMIN')
+  @Get('taxis')
+  taxis() {
+    return this.carte.taxis();
   }
 }
