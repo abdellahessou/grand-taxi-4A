@@ -1,17 +1,18 @@
 # Trajets, itinéraires et tarifs : inventaire des données du projet
 
-PFA Grand taxi intra-ville, Rabat. Fichier compilé le 10/12/2026.
+PFA Grand taxi intra-ville, Rabat. Fichier compilé le 10/12/2026, règle de tarif mise à jour le 22/12/2026 (réponse de l'encadrant, RM-23).
 
 ## 0. À lire avant tout
 
-**Aucune recherche web n'a été faite sur les trajets, les itinéraires ou les tarifs.** Ce fichier ne contient donc aucune donnée issue d'internet, d'un site officiel, d'un arrêté préfectoral ou d'un relevé réel. Toutes les valeurs viennent de quatre provenances, détaillées en section 1 :
+**Aucune recherche web n'a été faite sur les trajets, les itinéraires ou les tarifs.** Ce fichier ne contient donc aucune donnée issue d'internet, d'un site officiel, d'un arrêté préfectoral ou d'un relevé réel. Toutes les valeurs viennent de cinq provenances, détaillées en section 1 :
 
 1. le tableur de l'étude de terrain que tu as envoyé (marqué « ÉTUDE DE TERRAIN SIMULÉE ») ;
 2. les huit fichiers GeoJSON que tu as envoyés (marqués « SIMULÉ ») ;
 3. les calculs d'itinéraire faits par OSRM sur les données OpenStreetMap, lancés sur ta machine ;
-4. mes propres analyses et calculs sur ces fichiers (CDC, recalage, détection de boucles, distances).
+4. mes propres analyses et calculs sur ces fichiers (CDC, recalage, détection de boucles, distances) ;
+5. une réponse de l'encadrant (source réelle), pour la règle de tarif seulement : elle ne donne aucun montant.
 
-Le tableur le dit lui-même : « Les tarifs (6–7 DH) et les tracés GPS sont des estimations à vérifier. » Aucune valeur de ce fichier n'est vérifiée sur le terrain. Les montants en dirhams, les durées, les heures de pointe et les positions des stations restent des **hypothèses** (HR-1, HR-2, HR-3, HR-7, HR-10 du CDC).
+Le tableur le dit lui-même : « Les tarifs (6–7 DH) et les tracés GPS sont des estimations à vérifier. » Aucune valeur de ce fichier n'est vérifiée sur le terrain. Les montants en dirhams, les durées, les heures de pointe et les positions des stations restent des **hypothèses** (HR-1, HR-2, HR-3, HR-7, HR-10 du CDC), tout comme les heures de nuit (HR-18).
 
 Convention : les coordonnées sont en `[longitude, latitude]` (WGS 84, ordre GeoJSON). Les dates sont au format JJ/MM/AAAA. Les heures d'envoi des fichiers sont en UTC.
 
@@ -29,6 +30,7 @@ Convention : les coordonnées sont en `[longitude, latitude]` (WGS 84, ordre Geo
 | S6 | Protocole de relevé, étape 2A (Claude Doc) | Méthode prévue, pas de données | Rédigé par moi | Avant le 08/12/2026 |
 | S7 | GeoJSON actuels du dépôt (`backend/data/geojson/*.geojson`) | S2 avec arrêts déplacés par moi et tracé recalculé par OSRM | Fichiers modifiés le 09/12/2026 | 09/12/2026 |
 | S8 | Mes calculs du 10/12/2026 (longueur des tracés et abscisse des arrêts par la formule de haversine, rayon 6 371 008,8 m) | Calcul géométrique | Script Python sur S7 | 10/12/2026 |
+| S9 | Réponse de l'encadrant sur HR-19 : « Le tarif est fixe. Quand le client entre dans le taxi, que le chauffeur démarre et commence son trajet, le tarif doit être payé. » | Réelle | Transmise par toi | 22/12/2026 |
 
 ## 2. Vue d'ensemble des lignes
 
@@ -294,13 +296,15 @@ Hypothèse H3 (S1, onglet Hypothèses) : « Le tarif est fixé par place et par 
 |---|---|---|---|
 | Tarif Agdal ↔ Hay Riad | 6 DH par place | Tableur (Relevés lignes), GeoJSON `tarif_dh`, CDC « Chiffres retenus » | Hypothèse HR-2, non vérifiée |
 | Tarif Bab Chellah ↔ Hay Riad | 7 DH par place | idem | Hypothèse HR-2, non vérifiée |
-| Majoration de nuit | environ +50 % | C02, U11 ; CDC | Hypothèse HR-2. Heure de début de la « nuit » inconnue |
+| Majoration de nuit | environ +50 % | C02, U11 ; CDC | Hypothèse HR-2 pour le taux, HR-18 pour les heures (20 h à 6 h, non vérifiées) |
 | Qui fixe le tarif | « les autorités » (C01), « la préfecture » (C07) | Réponses simulées | Non vérifié, aucun texte officiel consulté |
-| Prix identique quel que soit le point de descente | oui (C01, C07), réduit parfois pour un trajet très court (C04) | Réponses simulées | Non vérifié |
+| Prix identique quel que soit le point de descente | oui, sans réduction pour un trajet très court (celle citée par C04 n'est pas retenue) | S9 ; réponses simulées C01, C07 ; RM-23 | Validé par l'encadrant |
+| Prix d'un trajet croisé | tarif par place de la ligne du taxi | S9 ; RM-23 | Validé par l'encadrant |
+| Moment où le prix est dû | dès l'état À bord ; rien n'est dû si le client n'est jamais monté | S9 ; RM-23 | Validé par l'encadrant ; le cas du client jamais monté est déduit (RM-08) |
 | Paiement | espèces à bord | Remarques terrain (synthèse) ; RM-12 | Choix de périmètre |
 | Règle RM-12 du CDC | « Le tarif par place est affiché à titre indicatif par ligne, avec la mention de la majoration de nuit ; il est payé en espèces à bord » | CDC | Règle de conception, dépend de HR-2 |
 
-Le tarif est le même dans les deux sens d'une ligne dans toutes les sources. Aucune source ne donne de prix pour un trajet partiel ni pour un trajet croisé entre deux lignes.
+Le tarif est le même dans les deux sens d'une ligne dans toutes les sources. Un trajet partiel ou croisé coûte le tarif normal de la ligne du taxi, par place, et il est dû dès À bord. Cette règle vient de l'encadrant (S9, RM-23). Les montants de 6 et 7 DH auxquels elle s'applique restent une hypothèse (HR-2).
 
 ## 5. Temps, attentes et heures de pointe
 
@@ -399,9 +403,9 @@ Les positions des montées et descentes n'ont pas été déplacées. Elles n'ont
 | # | Information | État |
 |---|---|---|
 | M1 | Tarifs réels par ligne (6 et 7 DH) | Non vérifiés. Aucune source officielle consultée (HR-2) |
-| M2 | Majoration de nuit (taux exact, heure de début et de fin) | Non vérifiée ; « environ 50 % » vient de deux réponses simulées |
+| M2 | Majoration de nuit (taux exact, heure de début et de fin) | Non vérifiée ; « environ 50 % » vient de deux réponses simulées (HR-2), 20 h à 6 h est une hypothèse (HR-18) |
 | M3 | Autorité qui fixe le tarif, texte de référence, date de la dernière révision | Inconnus |
-| M4 | Tarif d'un trajet partiel, d'un trajet très court (C04), d'un trajet croisé | Aucune donnée |
+| M4 | Tarif d'un trajet partiel, d'un trajet très court (C04), d'un trajet croisé | Levé par l'encadrant (S9) : tarif normal de la ligne du taxi, dû dès À bord (RM-23) |
 | M5 | Tarif dans le sens retour | Supposé identique ; aucune source ne le distingue |
 | M6 | Position exacte des stations Agdal, Bab Chellah et Hay Riad | Approximative (HR-3, HR-10). Pas de relevé GPS |
 | M7 | Tracé réellement suivi par les taxis | Inconnu. Les tracés actuels sont des itinéraires voiture OSRM entre des arrêts supposés |
