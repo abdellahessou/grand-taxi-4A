@@ -1,5 +1,6 @@
 import type { Bbox } from '../../src/lignes/geojson';
 import {
+  absentPossibleDansS,
   actionsDetection,
   fenetreTaxi,
   actionsSurveillance,
@@ -217,5 +218,18 @@ describe('actionsSurveillance (D11d)', () => {
     expect(actionsSurveillance(70, { nonAJour: true, averti: true, retire: true }, SEUILS)).toEqual(
       { marquerNonAJour: false, avertir: false, retirer: false, annuler: false },
     );
+  });
+});
+
+describe('RM-07 (6-D) : temps qui reste avant « client absent »', () => {
+  const s = { attente_absent_s: 120 };
+  it.each([
+    [0, 120],
+    [40_000, 80],
+    [119_001, 1],
+    [120_000, 0],
+    [500_000, 0],
+  ])('après %i ms d’attente : %i s', (ecoule, reste) => {
+    expect(absentPossibleDansS(1_000_000, 1_000_000 + ecoule, s)).toBe(reste);
   });
 });

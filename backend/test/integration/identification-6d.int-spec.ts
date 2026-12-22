@@ -16,6 +16,8 @@ import {
   connecte,
   envoyerPosition,
   ouvrir as ouvrirSocket,
+  pause,
+  toutNoter,
 } from '../support/socket-test';
 
 /*
@@ -125,5 +127,15 @@ describe('taxi au point, après une reconnexion (défaut d’avant 6-D)', () => 
     await connecte(s);
     expect(await attente).toEqual({ reservationId: id, absentPossibleDansS: 0 });
     expect((await action(taxi.chauffeur, id, 'absent')).status).toBe(200);
+  });
+
+  it('rien n’est renvoyé tant que le taxi n’est pas au point', async () => {
+    const { taxi, client } = await acceptee(300);
+    const sc = ouvrir(client);
+    const sch = ouvrir(taxi.chauffeur);
+    const recus = [toutNoter(sc), toutNoter(sch)];
+    await Promise.all([connecte(sc), connecte(sch)]);
+    await pause(300);
+    expect(recus.flat().map(([nom]) => nom)).toEqual(['taxi:position']);
   });
 });

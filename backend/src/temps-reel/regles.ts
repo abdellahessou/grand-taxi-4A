@@ -302,3 +302,12 @@ export function exempteDeDeviation(
   if (aLaStation) return true;
   return !reservationActive && abscisse >= longueurM - seuils.terminus_distance_m;
 }
+
+/** RM-07 : secondes avant que « client absent » soit possible, 0 si l'attente est finie. */
+export function absentPossibleDansS(
+  debutAttente: number,
+  maintenant: number,
+  s: Pick<Seuils, 'attente_absent_s'>,
+): number {
+  return Math.max(0, Math.ceil((debutAttente + s.attente_absent_s * 1000 - maintenant) / 1000));
+}

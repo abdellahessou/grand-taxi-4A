@@ -14,7 +14,7 @@ import { DatabaseService } from '../database/database.module';
 import { EtatTaxi, EtatTaxiStore } from '../etat-taxi/etat-taxi.store';
 import { ParametresService, Seuils } from '../parametres/parametres.service';
 import { REDIS } from '../redis/redis.module';
-import { clientALaStation } from '../temps-reel/regles';
+import { absentPossibleDansS, clientALaStation } from '../temps-reel/regles';
 import { estTrajetCroise } from '../recherche/classement';
 import { COLONNES_SERVICE, ServiceTaxi } from '../services-taxi/services-taxi.service';
 import { CreerReservationDto } from './dto/reservation.dto';
@@ -315,7 +315,7 @@ export class ReservationsService {
       if (debut === null) {
         throw new ConflictException("Le taxi n'est pas encore au point de prise en charge");
       }
-      const restantS = Math.ceil((debut + s.attente_absent_s * 1000 - Date.now()) / 1000);
+      const restantS = absentPossibleDansS(debut, Date.now(), s);
       if (restantS > 0) {
         throw new ConflictException(`Client absent possible dans ${restantS} s`);
       }

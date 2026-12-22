@@ -63,6 +63,10 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
   /// Horloge du compte à rebours, remplacée dans les tests.
   static DateTime Function() maintenant = DateTime.now;
 
+  /// 6-D : dernière réservation annoncée « au point ». À la connexion, le serveur renvoie
+  /// l'événement avant que GET /reservations/courante ait répondu : on le garde pour elle.
+  String? _auPoint;
+
   @override
   EtatReservationCourante build() {
     final client = ref.watch(saveurProvider) == Saveur.client;
@@ -130,6 +134,7 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
   }
 
   void _surAuPoint(Json json) {
+    _auPoint = json['reservationId'] as String?;
     if (json['reservationId'] != state.reservation?.id) return;
     state = _copie(taxiAuPoint: true);
   }
@@ -179,7 +184,7 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
             ? (memeResa && state.echeance != null ? state.echeance : _echeance(r, heureServeur))
             : null,
         taxi: memeResa ? state.taxi : null,
-        taxiAuPoint: memeResa && state.taxiAuPoint,
+        taxiAuPoint: r.id == _auPoint,
         positionTaxiIndisponible: memeResa && state.positionTaxiIndisponible,
         taxiEnDeviation: memeResa && state.taxiEnDeviation,
         chargee: true,
