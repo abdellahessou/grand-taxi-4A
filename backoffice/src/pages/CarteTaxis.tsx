@@ -2,7 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { memo, useEffect, useMemo } from 'react';
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
-import type { LigneDetail, TaxiCarte } from '../api/types';
+import type { EtatCarte, LigneDetail, TaxiCarte } from '../api/types';
 import { APPARENCES, htmlMarqueur, rangerStations } from './etats-taxi';
 
 const RABAT: [number, number] = [33.99, -6.85];
@@ -10,6 +10,8 @@ const COULEURS_LIGNES = ['#1f4fd8', '#7b3fc4', '#d9480f', '#0b8a6e', '#b8860b', 
 /** Pas de la grille des taxis d'une station, en pixels : largeur d'un marqueur et de son numéro. */
 const PAS_X = 34;
 const PAS_Y = 42;
+/** États dessinés par-dessus les autres : un taxi en déviation ne se cache pas sous un autre. */
+const A_SURVEILLER = new Set<EtatCarte>(['EN_DEVIATION', 'NON_A_JOUR']);
 
 /** EF-70 (6-D) : tracés des lignes et marqueurs des taxis, sur fond OpenStreetMap. */
 export function CarteTaxis({
@@ -25,7 +27,7 @@ export function CarteTaxis({
 }) {
   const rangs = useMemo(() => rangerStations(taxis), [taxis]);
   return (
-    <MapContainer center={RABAT} zoom={13} className="fond">
+    <MapContainer center={RABAT} zoom={13} zoomSnap={0.5} className="fond">
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -60,7 +62,7 @@ function Cadrage({ lignes }: { lignes: LigneDetail[] }) {
   const cle = lignes.map((l) => l.id).join();
   useEffect(() => {
     const tous = lignes.flatMap(points);
-    if (tous.length > 0) carte.fitBounds(L.latLngBounds(tous), { padding: [30, 30] });
+    if (tous.length > 0) carte.fitBounds(L.latLngBounds(tous), { padding: [30, 30], animate: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cle résume lignes
   }, [carte, cle]);
   return null;
@@ -124,7 +126,7 @@ const MarqueurTaxi = memo(function MarqueurTaxi({
       position={[taxi.position!.lat, taxi.position!.lon]}
       icon={icone}
       title={`Taxi n° ${numeroTaxi} · ${APPARENCES[etat].libelle}`}
-      zIndexOffset={choisi ? 1000 : 0}
+      zIndexOffset={choisi ? 2000 : A_SURVEILLER.has(etat) ? 1000 : 0}
       eventHandlers={actions}
     />
   );
