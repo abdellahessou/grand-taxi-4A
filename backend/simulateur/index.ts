@@ -17,7 +17,16 @@ import { Contexte, Horloge, ResultatDemande, statistiquesVides } from './context
 import { demo } from './demo';
 import { genererHistorique } from './historique';
 import { writeFileSync } from 'node:fs';
-import { ABANDON_S, estFerie, generateur, lireHeure, planifierDemandes, resumer } from './modele';
+import {
+  ABANDON_S,
+  estFerie,
+  generateur,
+  lireHeure,
+  planifierDemandes,
+  porteAPorteS,
+  resumer,
+  tirerHorsCorridor,
+} from './modele';
 import { lireOptions, nombreTaxis, Options } from './options';
 import { TaxiSimule } from './taxi';
 
@@ -129,12 +138,27 @@ async function direct(p: Pool, o: Options): Promise<void> {
     o.absence,
     generateur(o.graine + 1),
   );
+  // 6-C (HR-23) : destinations hors corridor, tirées à part (graine + 2).
+  tirerHorsCorridor(plan, o.horsCorridor, generateur(o.graine + 2));
+  // 6-C (RM-16) : une déviation toutes les 3600 / n s simulées, confiée à un taxi tiré au
+  // hasard (graine + 3) qui la joue dès qu'il le peut (TaxiSimule.peutDevier).
+  const rngDeviation = generateur(o.graine + 3);
+  const periodeDeviationS = o.deviation > 0 ? 3600 / o.deviation : Infinity;
+  let prochaineDeviationS = periodeDeviationS / 2;
   let suivante = 0;
   let prochainBilan = Date.now() + 60_000;
   const demandes: Promise<void>[] = [];
   while (!arret && Date.now() < finReelle) {
     await pause(250);
     const maintenant = horloge.ecouleesS();
+    while (maintenant >= prochaineDeviationS) {
+      prochaineDeviationS += periodeDeviationS;
+      const libres = taxis.filter((t) => !t.deviationDemandee);
+      if (libres.length > 0) {
+        libres[Math.floor(rngDeviation() * libres.length)].deviationDemandee = true;
+        ctx.stats.deviation.demandees++;
+      }
+    }
     while (suivante < plan.length && plan[suivante].tS <= maintenant) {
       const d = plan[suivante++];
       // Premier client libre (pas de tirage : le générateur des taxis n'est pas touché).
@@ -199,6 +223,11 @@ async function direct(p: Pool, o: Options): Promise<void> {
     toutes: bilanFenetre(mesure),
     pointe: bilanFenetre(mesure.filter((r) => r.pointe)),
     horsPointe: bilanFenetre(mesure.filter((r) => !r.pointe)),
+    classementServeur: process.env.CLASSEMENT ?? 'v2',
+    poidsServeur: process.env.POIDS_CLASSEMENT ?? null,
+    horsCorridor: o.horsCorridor,
+    choix: o.choix,
+    sixC: bilan6c(mesure, s),
   };
   console.log(`\nMesure 6-0 (${o.client}), demandes faites avant les 30 dernières minutes :`);
   for (const [nom, b] of [
@@ -226,10 +255,58 @@ async function direct(p: Pool, o: Options): Promise<void> {
       );
     }
   }
+  const b6 = bilan.sixC;
+  console.log(
+    `\nMesure 6-C (classement ${bilan.classementServeur}${bilan.poidsServeur ? `, poids ${bilan.poidsServeur}` : ''}, ` +
+      `hors corridor ${Math.round(o.horsCorridor * 100)} %, choix ${o.choix}) :`,
+  );
+  console.log(
+    `  porte-à-porte des servis arrivés : ${b6.porteAPorte.n} clients, moyenne ${b6.porteAPorte.moyenneMin} min, ` +
+      `médiane ${b6.porteAPorte.medianeMin}, p90 ${b6.porteAPorte.p90Min}`,
+  );
+  console.log(
+    `  servis par un trajet croisé : ${b6.partCroises} % ; par une autre ligne : ${b6.partAutreLigne} % ; ` +
+      `marche moyenne ${b6.marcheMoyenneM} m ; premier taxi différent de V1 : ${b6.partPremierDifferentDeV1} % ` +
+      `de ${s.classement.recherches} recherches (${s.classement.plusieurs} avec au moins deux taxis, ` +
+      `${s.classement.plusieursLignes} avec au moins deux lignes)`,
+  );
+  const dv = s.deviation;
+  console.log(
+    `  déviations : ${dv.demandees} demandées, ${dv.jouees} jouées, ${dv.delaisDetectionS.length} détectées ` +
+      `(délai ${b6.detection.min}–${b6.detection.max} s, médiane ${b6.detection.mediane} s), ${dv.nonDetectees} non détectées ; ` +
+      `positions hors tracé hors déviation : ${dv.positionsHorsTrace} ; fausses alertes : ${dv.faussesAlertes}`,
+  );
   if (o.sortie) {
     writeFileSync(o.sortie, JSON.stringify({ ...bilan, resultats: s.resultats }, null, 2));
     console.log(`  bilan écrit dans ${o.sortie}`);
   }
+}
+
+/** 6-C : métriques de la comparaison V1 / V2 et des déviations. */
+function bilan6c(r: ResultatDemande[], s: ReturnType<typeof statistiquesVides>) {
+  const servis = r.filter((x) => x.issue === 'servi');
+  const pap = servis.map(porteAPorteS).filter((x): x is number => x !== null);
+  const pct = (n: number, d: number) => (d ? Math.round((1000 * n) / d) / 10 : 0);
+  const marches = servis.map((x) => (x.marcheDepartM ?? 0) + (x.marcheArriveeM ?? 0));
+  const det = [...s.deviation.delaisDetectionS].sort((a, b) => a - b);
+  const arrondi = (x: number | undefined) => (x === undefined ? null : Math.round(x * 10) / 10);
+  return {
+    porteAPorte: resumer(pap),
+    servisHorsCorridor: servis.filter((x) => x.horsCorridor).length,
+    partCroises: pct(servis.filter((x) => x.croise).length, servis.length),
+    partAutreLigne: pct(servis.filter((x) => x.autreLigne).length, servis.length),
+    marcheMoyenneM: marches.length
+      ? Math.round(marches.reduce((a, b) => a + b, 0) / marches.length)
+      : null,
+    partPremierDifferentDeV1: pct(s.classement.premierDifferentDeV1, s.classement.recherches),
+    classement: s.classement,
+    deviation: s.deviation,
+    detection: {
+      min: arrondi(det[0]),
+      mediane: arrondi(det[Math.floor((det.length - 1) / 2)]),
+      max: arrondi(det[det.length - 1]),
+    },
+  };
 }
 
 /** 6-0 : résumé d'un ensemble de demandes (mode app ou signe). */

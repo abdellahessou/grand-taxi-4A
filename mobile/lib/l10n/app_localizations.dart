@@ -368,6 +368,36 @@ abstract class AppLocalizations {
   /// **'Ligne croisée'**
   String get ligneCroisee;
 
+  /// No description provided for @trajetCroise.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ligne croisée · descente à {metres} m de votre destination'**
+  String trajetCroise(int metres);
+
+  /// No description provided for @marcheMinutes.
+  ///
+  /// In fr, this message translates to:
+  /// **'{minutes} min à pied en tout'**
+  String marcheMinutes(int minutes);
+
+  /// No description provided for @finMarche.
+  ///
+  /// In fr, this message translates to:
+  /// **'Il vous reste environ {metres} m à pied jusqu\'à votre destination.'**
+  String finMarche(int metres);
+
+  /// No description provided for @suiviDeviation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre taxi a quitté sa ligne (travaux ou imprévu). Vous pouvez annuler sans que cela compte contre vous.'**
+  String get suiviDeviation;
+
+  /// No description provided for @chDeviation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Hors ligne : vous n\'êtes plus proposé aux clients'**
+  String get chDeviation;
+
   /// No description provided for @nonAJour.
   ///
   /// In fr, this message translates to:

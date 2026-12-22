@@ -235,3 +235,70 @@ export function actionsSurveillance(
     annuler: ageS >= seuils.annulation_systeme_s,
   };
 }
+
+/** RM-16 (6-C) : état « hors tracé » gardé dans le hash du taxi entre deux positions. */
+export interface EtatHorsTrace {
+  /** Heure de réception (ms) de la première position hors corridor, null sur le tracé. */
+  horsTraceDepuis: number | null;
+  deviation: boolean;
+}
+
+export interface DecisionDeviation extends EtatHorsTrace {
+  /** Passage en déviation à cette position (effets à faire une fois). */
+  entrer: boolean;
+  /** Retour sur le tracé après une déviation (effets à faire une fois). */
+  sortir: boolean;
+  /** Position hors corridor : l'abscisse ne bouge pas et la détection est suspendue. */
+  geler: boolean;
+}
+
+/**
+ * RM-16, déviation imposée (partie 6-C). Un taxi à plus de corridor_m de son tracé (distance
+ * au tracé entier) depuis au moins deviation_s est « en déviation » ; il redevient normal à la
+ * première position revenue dans le corridor. La durée se mesure avec l'heure de réception du
+ * serveur (comme la surveillance) : une position perdue n'interrompt pas le compte.
+ * Dès la première position hors corridor, avant même deviation_s, l'abscisse est gelée : la
+ * projection d'un point loin du tracé n'a pas de sens et pourrait sauter vers un autre passage.
+ * Exemption (station, ou terminus passé sans réservation active) : pas de détection.
+ */
+export function etatDeviation(
+  distanceM: number,
+  precedent: EtatHorsTrace,
+  maintenant: number,
+  seuils: Pick<Seuils, 'corridor_m' | 'deviation_s'>,
+  exempte = false,
+): DecisionDeviation {
+  if (exempte || distanceM <= seuils.corridor_m) {
+    return {
+      horsTraceDepuis: null,
+      deviation: false,
+      entrer: false,
+      sortir: precedent.deviation,
+      geler: false,
+    };
+  }
+  const depuis = precedent.horsTraceDepuis ?? maintenant;
+  const deviation = maintenant - depuis >= seuils.deviation_s * 1000;
+  return {
+    horsTraceDepuis: depuis,
+    deviation,
+    entrer: deviation && !precedent.deviation,
+    sortir: false,
+    geler: true,
+  };
+}
+
+/**
+ * RM-16 : pas de détection à la station (positions de stations approximatives, HR-10) ni après
+ * le terminus quand le taxi n'a plus de réservation active (il fait demi-tour ou rentre).
+ */
+export function exempteDeDeviation(
+  aLaStation: boolean,
+  abscisse: number,
+  longueurM: number,
+  reservationActive: boolean,
+  seuils: Pick<Seuils, 'terminus_distance_m'>,
+): boolean {
+  if (aLaStation) return true;
+  return !reservationActive && abscisse >= longueurM - seuils.terminus_distance_m;
+}

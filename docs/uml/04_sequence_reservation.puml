@@ -19,23 +19,30 @@ actor Chauffeur
 Client -> AC : choisit la destination (Hay Riad)
 AC -> API : POST /recherches {position, destination, nbPlaces}
 API -> APP : chercherCandidats()
-APP -> PG : lignes qui desservent le départ et la destination\n(ST_DWithin, ST_LineLocatePoint)
+APP -> PG : lignes qui desservent le départ et la destination\n(points_trajet : montée et descente projetées sur chaque tracé,\ndépart <= corridor_m, destination <= marche_max_m)
+APP -> APP : RM-09 : trajet croisé si la descente est à plus de corridor_m\nde la destination ; ligne écartée si la marche ne fait rien gagner
 APP -> PG : services ouverts sur ces lignes, hors station,\navec assez de places libres
 APP -> R : positions des taxis (HGETALL taxi:{serviceId})
-APP -> APP : exclure position > 60 s ou taxi qui a dépassé le client\nmarquer nonAJour si position > 20 s
-APP -> OSRM : /table : ETA de tous les candidats vers le client\n(une seule requête)
+APP -> APP : exclure position > 60 s, taxi en déviation (RM-16)\nou taxi qui a dépassé le client ; marquer nonAJour si position > 20 s
+APP -> OSRM : /table : ETA des candidats vers leur point de montée\n(une requête par ligne retenue)
 alt OSRM ne répond pas en 1 s
   APP -> APP : repli : distance le long du tracé à 20 km/h
 end
-APP --> API : candidats classés (ETA, puis note)
-API --> AC : liste (places libres, ETA, note, n° du taxi, nonAJour)
+APP -> APP : coût V2 = 1,5 × attente + 1 × à bord\n+ 1,5 × marche + 30 s × (5 − note)
+APP --> API : candidats classés par coût croissant (EF-40)
+API --> AC : liste (places libres, ETA, note, n° du taxi, nonAJour,\ntrajet croisé, marches, coût)
 
 Client -> AC : choisit le taxi de Hassan, 2 places
-AC -> API : POST /reservations {service, n = 2, clé d'idempotence}
+AC -> API : POST /reservations {service, n = 2, départ, destination, clé d'idempotence}
 API -> RES : demander()
+RES -> R : taxi en déviation ? (HGET taxi:{serviceId} deviation)
+alt taxi en déviation (RM-16)
+  API --> AC : 409 TAXI_EN_DEVIATION
+end
 RES -> PG : BEGIN ; SELECT service FOR UPDATE
 alt n <= places libres
-  RES -> PG : INSERT réservation (DEMANDEE, expire_le = now + 30 s)\nUPDATE places_reservees += 2 ; COMMIT
+  RES -> PG : points_trajet() : points de montée et de descente sur le tracé
+  RES -> PG : INSERT réservation (DEMANDEE, expire_le = now + 30 s,\npoints projetés, position_client, destination_client, marches)\nUPDATE places_reservees += 2 ; COMMIT
   RES -> R : programmer l'expiration (ZADD expirations)
   RES -> R : PUBLISH ws:diffusion (nouvelle demande)
   R --> WS : message reçu par chaque instance

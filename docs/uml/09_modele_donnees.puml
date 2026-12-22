@@ -184,6 +184,11 @@ class Reservation {
   abscisse_pec_m : integer
   abscisse_depose_m : integer
   trajet_croise : boolean
+  {field} position_client : geometry(Point, 4326) [0..1]
+  {field} destination_client : geometry(Point, 4326) [0..1]
+  marche_depart_m : integer [0..1]
+  marche_arrivee_m : integer [0..1]
+  pendant_deviation : boolean
   tolerance_depose_m : integer [0..1]
   cle_idempotence : UUID <<unique>>
   demandee_le : timestamptz

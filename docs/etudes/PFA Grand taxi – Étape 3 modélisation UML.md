@@ -212,7 +212,7 @@ Le modèle sépare deux choses : les données durables dans PostgreSQL + PostGIS
 | `reservation` | Client, service, nombre de places (1 à 6), état, motif\_annulation (CLIENT, CHAUFFEUR, SYSTEME), points et abscisses de prise en charge et de dépose, expire\_le, clé d'idempotence, indicateur de trajet croisé ; index unique partiel : une réservation active par client en V1 | Cœur du cycle de vie |
 | `transition_etat` | Chaque changement d'état, avec l'acteur et l'heure | Traçabilité pour le support, données pour les statistiques, preuve pour les tests |
 | `evaluation`, `signalement` | Note de 1 à 5 par réservation, signalements | EF-11, EF-12, modération |
-| `parametre` | Seuils : expiration, corridor, détour, attente | EF-29 : modifiables sans redéployer |
+| `parametre` | Seuils : expiration, corridor, marche maximale, déviation, attente | EF-29 : modifiables sans redéployer |
 | `prevision_demande` | Passagers prévus par ligne et créneau, version du modèle | Sortie du module IA, lue par le back-office et l'app chauffeur |
 | `appareil_notification` | Jeton FCM par appareil | Notifications en arrière-plan |
 

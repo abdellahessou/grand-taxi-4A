@@ -113,6 +113,20 @@
     }
   },
   "ligneCroisee": "Ligne croisée",
+  "trajetCroise": "Ligne croisée · descente à {metres} m de votre destination",
+  "@trajetCroise": {
+    "placeholders": { "metres": { "type": "int" } }
+  },
+  "marcheMinutes": "{minutes} min à pied en tout",
+  "@marcheMinutes": {
+    "placeholders": { "minutes": { "type": "int" } }
+  },
+  "finMarche": "Il vous reste environ {metres} m à pied jusqu'à votre destination.",
+  "@finMarche": {
+    "placeholders": { "metres": { "type": "int" } }
+  },
+  "suiviDeviation": "Votre taxi a quitté sa ligne (travaux ou imprévu). Vous pouvez annuler sans que cela compte contre vous.",
+  "chDeviation": "Hors ligne : vous n'êtes plus proposé aux clients",
   "nonAJour": "Position non à jour depuis {s} s",
   "@nonAJour": {
     "placeholders": {

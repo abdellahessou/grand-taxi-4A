@@ -31,6 +31,12 @@ export const ETATS: Etat[] = [
 /** États où la réservation engage encore des places du taxi. */
 export const ETATS_ACTIFS: Etat[] = ['DEMANDEE', 'ACCEPTEE', 'EN_APPROCHE', 'A_BORD'];
 
+/**
+ * RM-23 : états où le client doit le prix. Il est monté dans le taxi, donc le prix entier est dû,
+ * quel que soit son point de descente. Dans tous les autres états, il n'est jamais monté.
+ */
+export const ETATS_PRIX_DU: Etat[] = ['A_BORD', 'TERMINEE'];
+
 export type Acteur = 'CLIENT' | 'CHAUFFEUR' | 'SYSTEME';
 export type MotifAnnulation = Acteur;
 

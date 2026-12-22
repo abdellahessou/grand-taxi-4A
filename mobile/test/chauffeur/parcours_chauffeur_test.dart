@@ -312,6 +312,38 @@ void main() {
     expect(find.byKey(const Key('bouton-depose')), findsNothing);
   });
 
+  testWidgets('RM-16 (6-C) : bandeau de déviation par l’accusé et par l’événement, sans son', (
+    tester,
+  ) async {
+    service = serviceApi();
+    await demarrer(tester);
+    await rouler(tester, abscisse: 600);
+    expect(find.byKey(const Key('bandeau-deviation')), findsNothing);
+
+    // Accusé de position avec enDeviation : bandeau.
+    heure = heure.add(const Duration(seconds: 20));
+    fabrique.derniere!.accuser = (_, _) => {
+      'ok': true,
+      'abscisse': 600,
+      'aLaStation': false,
+      'horsTrace': true,
+      'enDeviation': true,
+    };
+    gps.flux.add(FixGps(const LatLng(33.995, -6.84), 30));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bandeau-deviation')), findsOneWidget);
+    expect(find.text("Hors ligne : vous n'êtes plus proposé aux clients"), findsOneWidget);
+    expect(sons.jouees, isEmpty, reason: 'version réduite : pas de son distinct');
+
+    // Événement de retour sur la ligne : le bandeau disparaît.
+    fabrique.derniere!.pousser('deviation', {'serviceId': 's-1', 'enDeviation': false});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bandeau-deviation')), findsNothing);
+    fabrique.derniere!.pousser('deviation', {'serviceId': 's-1', 'enDeviation': true});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bandeau-deviation')), findsOneWidget);
+  });
+
   testWidgets('demande annulée par le client : son distinct, retour à l’écran en route', (
     tester,
   ) async {

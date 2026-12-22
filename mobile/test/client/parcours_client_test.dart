@@ -135,11 +135,11 @@ void main() {
   });
 
   testWidgets('taxis : ETA, note, places ; taxi non à jour grisé et non sélectionnable ; '
-      'étiquette « Ligne croisée » seulement si l’API l’envoie', (tester) async {
+      'étiquette du trajet croisé seulement si l’API l’envoie (RM-09)', (tester) async {
     candidats = [
       candidatApi(),
       candidatApi(serviceId: 's-2', numero: '87', nonAJour: true, ageS: 34),
-      candidatApi(serviceId: 's-3', numero: '205', ligneCroisee: true),
+      candidatApi(serviceId: 's-3', numero: '205', trajetCroise: true, marcheArriveeM: 420),
     ];
     await app.demarrer(tester);
     await rechercherHayRiad(tester);
@@ -148,6 +148,8 @@ void main() {
     expect(find.text('Agdal → Hay Riad · note 4,6'), findsWidgets);
     expect(find.text('Position non à jour depuis 34 s'), findsOneWidget);
     expect(find.byKey(const Key('etiquette-ligne-croisee')), findsOneWidget);
+    expect(find.text('Ligne croisée · descente à 420 m de votre destination'), findsOneWidget);
+    expect(find.text('7 min à pied en tout'), findsOneWidget);
     expect(find.textContaining('7 DH par place'), findsOneWidget);
     expect(find.textContaining('La nuit : 8.50 DH'), findsOneWidget);
     final envoi = app.api.requetes.lastWhere((r) => r.path == '/recherches');
@@ -393,6 +395,50 @@ void main() {
     await app.demarrer(tester);
     expect(find.text('Le taxi n° 142 arrive'), findsOneWidget);
   });
+
+  testWidgets(
+    '6-C : bandeau de déviation (RM-16), puis fin à pied après un trajet croisé (RM-09)',
+    (tester) async {
+      // Destination proche du centre de la carte (prise en charge) : flutter_map
+      // n'insère pas les marqueurs hors de la vue, le test doit pouvoir le trouver.
+      const destination = {'lon': -6.846, 'lat': 33.9905};
+      courante = reservationApi(
+        etat: 'ACCEPTEE',
+        destinationClient: destination,
+        marcheArriveeM: 420,
+      );
+      await app.demarrer(tester);
+      expect(find.text('Le taxi n° 142 arrive'), findsOneWidget);
+      expect(find.byKey(const Key('bandeau-deviation')), findsNothing);
+      // Le drapeau de la destination est au point choisi, pas sur le tracé.
+      expect(find.byKey(const Key('marqueur-destination')), findsOneWidget);
+
+      // Événement d'une autre réservation : ignoré.
+      app.prise.pousser('taxi:deviation', {'serviceId': 's-1', 'reservationId': 'r-9'});
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('bandeau-deviation')), findsNothing);
+      app.prise.pousser('taxi:deviation', {'serviceId': 's-1', 'reservationId': 'r-1'});
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('bandeau-deviation')), findsOneWidget);
+      expect(find.byKey(const Key('bouton-annuler')), findsOneWidget);
+      app.prise.pousser('taxi:retour-ligne', {'serviceId': 's-1', 'reservationId': 'r-1'});
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('bandeau-deviation')), findsNothing);
+
+      courante = reservationApi(
+        etat: 'TERMINEE',
+        destinationClient: destination,
+        marcheArriveeM: 420,
+      );
+      app.prise.pousser('reservation', courante);
+      await tester.pumpAndSettle();
+      expect(find.text('Vous êtes arrivé'), findsOneWidget);
+      expect(
+        find.text("Il vous reste environ 420 m à pied jusqu'à votre destination."),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('reconnexion du temps réel : la réservation est relue (événements perdus)', (
     tester,

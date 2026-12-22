@@ -183,9 +183,20 @@ describe('RM-11 (6-0) : taxi encore à la station', () => {
       expect.arrayContaining([aLaStation.serviceId, stationPresquePlein.serviceId]),
     );
     expect(c).not.toContain(enRoute.serviceId);
-    // D4 : la réponse garde sa forme, sans champ interne de RM-11.
+    // D4 : la réponse ne contient pas le champ interne de RM-11. Les champs de RM-09 (6-C)
+    // s'ajoutent à ceux d'avant.
     expect(Object.keys(r.body.lignes[0]).sort()).toEqual(
-      ['abscisseClientM', 'abscisseDestinationM', 'id', 'nom'].sort(),
+      [
+        'abscisseClientM',
+        'abscisseDestinationM',
+        'id',
+        'nom',
+        'pointMontee',
+        'pointDescente',
+        'marcheDepartM',
+        'marcheArriveeM',
+        'trajetCroise',
+      ].sort(),
     );
   });
 

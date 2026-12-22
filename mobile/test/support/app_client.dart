@@ -65,7 +65,8 @@ Map<String, Object?> candidatApi({
   int etaS = 240,
   bool nonAJour = false,
   int ageS = 2,
-  bool? ligneCroisee,
+  bool? trajetCroise,
+  int? marcheArriveeM,
 }) => {
   'serviceId': serviceId,
   'ligneId': 'l-1',
@@ -78,7 +79,9 @@ Map<String, Object?> candidatApi({
   'nonAJour': nonAJour,
   'ageS': ageS,
   'position': {'lat': 33.999, 'lon': -6.85},
-  'ligneCroisee': ?ligneCroisee,
+  'trajetCroise': ?trajetCroise,
+  'marcheDepartM': 40,
+  'marcheArriveeM': ?marcheArriveeM,
 };
 
 Map<String, Object?> rechercheApi(List<Map<String, Object?>> candidats) => {
@@ -97,6 +100,8 @@ Map<String, Object?> reservationApi({
   String demandeeLe = '2026-12-13T10:00:00.000Z',
   String expireLe = '2026-12-13T10:00:30.000Z',
   List<Map<String, Object?>>? transitions,
+  Map<String, Object?>? destinationClient,
+  int? marcheArriveeM,
 }) => {
   'id': id,
   'serviceId': 's-1',
@@ -108,7 +113,9 @@ Map<String, Object?> reservationApi({
   'depose': {'lon': -6.85, 'lat': 33.955},
   'abscissePecM': 1000,
   'abscisseDeposeM': 5000,
-  'trajetCroise': false,
+  'trajetCroise': (marcheArriveeM ?? 0) > 300,
+  'destinationClient': destinationClient,
+  'marcheArriveeM': marcheArriveeM,
   'demandeeLe': demandeeLe,
   'expireLe': expireLe,
   'termineeLe': etat == 'TERMINEE' ? '2026-12-13T10:20:00.000Z' : null,

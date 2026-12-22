@@ -60,6 +60,16 @@ export interface ResultatDemande {
   ecartEtaS?: number;
   /** Mode app : décomposition de l'attente (6-0, confirmation à ×5). */
   decomposition?: DecompositionApp;
+  /** 6-C (HR-23) : destination tirée hors du corridor de la ligne du client. */
+  horsCorridor?: boolean;
+  /** 6-C : taxi choisi d'une autre ligne que celle du client. */
+  autreLigne?: boolean;
+  /** 6-C (RM-09) : trajet croisé et marches du candidat réservé (m, à vol d'oiseau). */
+  croise?: boolean;
+  marcheDepartM?: number;
+  marcheArriveeM?: number;
+  /** 6-C : temps à bord, de la montée à la dépose (TERMINEE), en s simulées. */
+  trajetS?: number;
 }
 
 /**
@@ -119,6 +129,35 @@ export interface Statistiques {
   perdues: number;
   /** Recherches relancées (D3 : toutes les 30 s, jusqu'à 30 min). */
   relances: number;
+  /**
+   * 6-C : recherches avec au moins un taxi à jour, et parmi elles celles où le premier taxi
+   * n'est pas celui que le classement V1 (ETA puis note) aurait mis en tête.
+   */
+  classement: {
+    recherches: number;
+    premierDifferentDeV1: number;
+    /** Recherches avec au moins deux taxis à jour, et avec des taxis d'au moins deux lignes. */
+    plusieurs: number;
+    plusieursLignes: number;
+  };
+  /** 6-C (RM-16) : mesures des déviations. */
+  deviation: StatsDeviation;
+}
+
+/** 6-C (RM-16) : déviations jouées par les taxis et réponses du serveur. */
+export interface StatsDeviation {
+  /** Déviations demandées par le planificateur, puis effectivement jouées. */
+  demandees: number;
+  jouees: number;
+  /** Première position à plus de corridor_m (horsTrace) → enDeviation, en s réelles. */
+  delaisDetectionS: number[];
+  /** Positions sur le tracé (jonction comprise) jusqu'à la fin de la déviation (attendu : 1). */
+  positionsRetour: number[];
+  /** Déviations jouées sans détection (détour trop court pour deviation_s). */
+  nonDetectees: number;
+  /** Hors déviation jouée : positions déclarées hors tracé, entrées en déviation. */
+  positionsHorsTrace: number;
+  faussesAlertes: number;
 }
 
 export function statistiquesVides(): Statistiques {
@@ -136,6 +175,16 @@ export function statistiquesVides(): Statistiques {
     resultats: [],
     perdues: 0,
     relances: 0,
+    classement: { recherches: 0, premierDifferentDeV1: 0, plusieurs: 0, plusieursLignes: 0 },
+    deviation: {
+      demandees: 0,
+      jouees: 0,
+      delaisDetectionS: [],
+      positionsRetour: [],
+      nonDetectees: 0,
+      positionsHorsTrace: 0,
+      faussesAlertes: 0,
+    },
   };
 }
 

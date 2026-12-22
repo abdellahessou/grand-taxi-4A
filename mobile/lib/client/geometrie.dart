@@ -82,12 +82,17 @@ class DestinationSurLigne {
 /// D1 (b), règle validée : on garde les lignes qui passent à moins de [corridorM] du départ
 /// et où la destination projetée se trouve après le départ ; parmi elles, la plus proche de
 /// l'appui. Sans ligne de ce type, repli sur le tracé le plus proche, toutes lignes
-/// confondues. Au-delà de [corridorM] de tout tracé : null (appui refusé).
+/// confondues. Au-delà de [marcheMaxM] (RM-09, 6-C ; [corridorM] si absent) de tout tracé :
+/// null (appui refusé).
+///
+/// 6-C (D1) : le résultat ne sert plus qu'à accepter l'appui et à le nommer. L'app envoie le
+/// point touché tel quel ; l'API le projette sur la ligne de chaque taxi.
 DestinationSurLigne? ramenerSurLigne({
   required LatLng appui,
   required LatLng? depart,
   required List<LigneDetail> lignes,
   required double corridorM,
+  double? marcheMaxM,
 }) {
   DestinationSurLigne? meilleure(Iterable<DestinationSurLigne> c) => c.isEmpty
       ? null
@@ -96,7 +101,7 @@ DestinationSurLigne? ramenerSurLigne({
   final toutes = [
     for (final l in lignes)
       if (l.trace.length >= 2) DestinationSurLigne(ligne: l, projection: projeter(appui, l.trace)),
-  ].where((d) => d.projection.distanceM <= corridorM);
+  ].where((d) => d.projection.distanceM <= (marcheMaxM ?? corridorM));
 
   if (depart != null) {
     final utiles = toutes.where((d) {

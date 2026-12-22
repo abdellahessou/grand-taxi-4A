@@ -4,6 +4,9 @@
  * résultats de l'étude de terrain (étape 2B) : elles sont réunies ici pour être recalibrées.
  */
 
+import type { ResultatDemande } from './contexte';
+import { VITESSE_MARCHE_M_S } from '../src/recherche/classement';
+
 /** Générateur pseudo-aléatoire reproductible (mulberry32) : même graine, même simulation. */
 export function generateur(graine: number): () => number {
   let a = graine >>> 0;
@@ -231,6 +234,29 @@ export interface DemandePlanifiee {
   nbPlaces: number;
   /** Le client sera-t-il au point de prise en charge ? (probabilité d'absence) */
   present: boolean;
+  /**
+   * 6-C (HR-23) : destination à cette distance du tracé (300 à 500 m), du côté donné ; absent
+   * pour une destination sur le tracé. Tiré par tirerHorsCorridor, après le plan.
+   */
+  horsCorridor?: { distanceM: number; cote: 1 | -1 };
+}
+
+/** 6-C (HR-23) : distances d'une destination hors corridor (m), autour de corridor_m = 300. */
+export const HORS_CORRIDOR_MIN_M = 300;
+export const HORS_CORRIDOR_MAX_M = 500;
+
+/**
+ * 6-C (HR-23) : une part p des demandes du plan reçoit une destination hors corridor. Le
+ * tirage a son propre générateur (graine + 2) et se fait après planifierDemandes : les
+ * demandes de 6-0 (instants, lignes, places) restent les mêmes pour une même graine.
+ */
+export function tirerHorsCorridor(plan: DemandePlanifiee[], p: number, rng: () => number): void {
+  for (const d of plan) {
+    const u = rng();
+    const distanceM = entre(rng, HORS_CORRIDOR_MIN_M, HORS_CORRIDOR_MAX_M);
+    const cote = rng() < 0.5 ? 1 : -1;
+    if (u < p) d.horsCorridor = { distanceM, cote };
+  }
 }
 
 /**
@@ -286,4 +312,16 @@ export function resumer(valeursS: number[]): {
     medianeMin: min(centile(valeursS, 50)),
     p90Min: min(centile(valeursS, 90)),
   };
+}
+
+/**
+ * 6-C : temps porte-à-porte d'un client servi dont la course est terminée, en s simulées. La
+ * marche jusqu'au point de montée se fait pendant l'attente du taxi ; elle ne compte que si
+ * elle dure plus longtemps. La marche après la dépose s'ajoute (HR-20 : vol d'oiseau, 1,2 m/s).
+ */
+export function porteAPorteS(r: ResultatDemande): number | null {
+  if (r.issue !== 'servi' || r.attenteS === undefined || r.trajetS === undefined) return null;
+  const departS = (r.marcheDepartM ?? 0) / VITESSE_MARCHE_M_S;
+  const arriveeS = (r.marcheArriveeM ?? 0) / VITESSE_MARCHE_M_S;
+  return Math.max(r.attenteS, departS) + r.trajetS + arriveeS;
 }
