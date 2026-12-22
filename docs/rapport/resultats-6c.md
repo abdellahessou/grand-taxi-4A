@@ -12,8 +12,8 @@ Les deux tests qui reproduisent ces défauts ont été écrits et lancés sur le
 
 | Étape | Commit | Résultat |
 |---|---|---|
-| Tests seuls, code de `main` | `5a3b57c` | les 2 tests échouent |
-| Correction (points projetés sur le tracé, D2) | `286c3db` | les 2 tests passent |
+| Tests seuls, code de `main` | `429add5` | les 2 tests échouent |
+| Correction (points projetés sur le tracé, D2) | `656ca3f` | les 2 tests passent |
 
 Sortie du premier test avant la correction (attente) :
 
@@ -205,7 +205,7 @@ Les tests ont tourné sur PostgreSQL 16 et Node 24. La CI utilise PostgreSQL 18.
 
 ## 11. Un défaut trouvé dans le simulateur
 
-Pendant la mesure à ×1, j'ai vu que les taxis arrivaient au terminus en quelques minutes. Ils avançaient de 5 s simulées à chaque position, mais une position partait toutes les 1,1 s réelles : à ×1, ils roulaient environ 4,5 fois trop vite. Le défaut date de 4D-2 et touche les accélérations inférieures à ×4,5. Il est corrigé dans le commit `7da9e82`, et la première mesure à ×1 a été jetée puis refaite. Les simulations publiées en 4D, 5B-bis et 6-0 ont été faites à ×5 ou plus et ne sont pas concernées.
+Pendant la mesure à ×1, j'ai vu que les taxis arrivaient au terminus en quelques minutes. Ils avançaient de 5 s simulées à chaque position, mais une position partait toutes les 1,1 s réelles : à ×1, ils roulaient environ 4,5 fois trop vite. Le défaut date de 4D-2 et touche les accélérations inférieures à ×4,5. Il est corrigé dans le commit `099ff73`, et la première mesure à ×1 a été jetée puis refaite. Les simulations publiées en 4D, 5B-bis et 6-0 ont été faites à ×5 ou plus et ne sont pas concernées.
 
 ## 12. Limites
 
