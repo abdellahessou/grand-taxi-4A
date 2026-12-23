@@ -1,6 +1,6 @@
 # Résultats de la partie 6-E : prévision de la demande
 
-La partie 6-E a été faite les 22 et 23/12/2026 sur la branche `feat/prevision-demande`. Le plan a été validé avec ses quatre décisions (D1 a à D4 a). Ce document couvre le modèle, son évaluation et le script qui écrit les prévisions (EF-45). L'affichage dans le back-office reste à faire. Aucune dépendance n'a été ajoutée.
+La partie 6-E a été faite les 22 et 23/12/2026 sur la branche `feat/prevision-demande`. Le plan a été validé avec ses quatre décisions (D1 a à D4 a). Ce document couvre le modèle, son évaluation, le script qui écrit les prévisions et leur affichage dans le back-office (EF-45). Aucune dépendance n'a été ajoutée.
 
 ## 1. Ce qu'on prévoit
 
@@ -195,7 +195,29 @@ Sans historique, le script affiche la commande à lancer, s'arrête avec le code
 | Base sans historique | message, code 1, rien d'effacé |
 | Échec pendant l'écriture | les anciennes prévisions restent |
 
-## 8. Limites
+## 8. Affichage dans le back-office
+
+La page Statistiques a une section « Prévision de la demande », réservée à l'administrateur comme le reste de la page. Elle est séparée des autres statistiques, qui comptent toutes les réservations de la période choisie. La prévision ne porte que sur l'historique simulé : la demande réelle affichée en face vient donc des mêmes comptes, zéros compris.
+
+La section montre :
+
+- la MAE du modèle et des deux références, pour toutes les lignes puis ligne par ligne, avec l'écart en pourcentage ;
+- la semaine de test, avec la demande réelle et la demande prévue par heure, pour un jour ou pour la semaine entière ;
+- les 7 jours suivants, marqués « prévision », sans demande réelle.
+
+Le serveur recalcule les MAE depuis la base, avec les mêmes fonctions que le script. La mention « données simulées » reste affichée pendant le chargement, en cas d'erreur et quand il n'y a pas de prévision. Dans ce dernier cas, la page donne les commandes à lancer.
+
+| Graine 42, test principal | Modèle | Réf. 1 (jour de semaine) | Écart | Réf. 2 (type de jour) | Écart |
+| --- | --- | --- | --- | --- | --- |
+| Toutes les lignes | 1,464 | 1,535 | -4,6 % | 1,478 | -1,0 % |
+| Agdal → Hay Riad | 1,585 | 1,665 | -4,8 % | 1,607 | -1,4 % |
+| Bab Chellah → Hay Riad | 1,409 | 1,409 | 0,0 % (égalité) | 1,416 | -0,5 % |
+| Hay Riad → Agdal | 1,360 | 1,431 | -5,0 % | 1,379 | -1,4 % |
+| Hay Riad → Bab Chellah | 1,501 | 1,635 | -8,2 % | 1,509 | -0,5 % |
+
+Sur la ligne Bab Chellah → Hay Riad, le modèle fait seulement jeu égal avec la moyenne par jour de semaine.
+
+## 9. Limites
 
 Sur la prévision :
 
@@ -204,11 +226,22 @@ Sur la prévision :
 - les 7 jours après l'historique n'ont pas de demande réelle, donc leur erreur ne peut pas être mesurée ;
 - les fêtes religieuses ne sont pas dans la liste des jours fériés du simulateur ;
 - pour un samedi férié, le simulateur applique les deux réductions, alors que le modèle le traite comme un dimanche. C'est le cas du 31/10, présent dans l'apprentissage ;
-- la météo n'est pas utilisée.
+- la météo n'est pas utilisée ;
+- la graine n'est pas enregistrée dans la base. La page précise que ses chiffres correspondent à la graine 42 si l'historique a été généré avec la commande du README, mais elle ne peut pas le vérifier ;
+- si l'historique est régénéré avec les mêmes dates et une autre graine, la page ne voit pas que les prévisions sont anciennes. Il faut relancer `npm run prevision` après chaque nouvel historique.
 
 Sur la page de confidentialité, revue dans la même partie :
 
-- les comptes existants n'ont pas reçu de nouvelle demande de consentement après le changement du texte (version du 23/12/2026). La version acceptée est enregistrée à l'inscription seulement. Les comptes de chauffeur, créés par l'administrateur, n'ont pas de consentement enregistré ;
-- les durées annoncées de 24 mois (réservations) et 30 jours (journaux) ne sont pas appliquées par un programme : aucune purge automatique n'existe ;
+- les comptes existants n'ont pas reçu de nouvelle demande de consentement après les deux changements du texte (versions du 23/12/2026 et du 23/12/2026 (2)). La version acceptée est enregistrée à l'inscription seulement. Les comptes de chauffeur, créés par l'administrateur, n'ont pas de consentement enregistré ;
+- les durées de 24 mois (réservations) et 30 jours (journaux) sont un objectif pour une mise en production. Aucun programme ne les applique aujourd'hui, et la page ne les annonce plus : elle dit qu'aucune suppression automatique n'est programmée. Il faudrait écrire une tâche de purge et limiter la durée des journaux ;
+- les SMS sont simulés : le numéro et le mot de passe temporaire sont écrits dans les journaux du serveur. C'est acceptable en développement seulement ;
 - Redis écrit un journal sur disque (AOF). Une position effacée peut y rester jusqu'à la réécriture du fichier ;
-- l'API envoie au chauffeur les points exacts de départ et de destination du client, alors que son app ne les affiche pas.
+- l'API envoyait au chauffeur les points exacts de départ et de destination du client, alors que son app ne les affiche pas. C'est corrigé : il reçoit seulement les points de montée et de descente sur le tracé. L'administrateur et le support reçoivent encore les points exacts dans le détail d'une réservation, sans que le back-office les affiche.
+
+## 10. Conclusion
+
+L'écart entre le modèle et la moyenne par type de jour est faible. Au test principal, le modèle fait 1,2 % d'erreur en moins en moyenne et perd sur 2 graines sur 10. Au second test, il fait 2,0 % d'erreur en moins et ne perd sur aucune graine.
+
+Le progrès vient surtout du calendrier. Au test principal, la MAE passe de 1,515 à 1,474 quand on remplace le jour de la semaine par le type de jour, puis à 1,456 avec le modèle. Pour la semaine du 18/11, elle passe de 1,819 à 1,373, puis à 1,345. Dans les deux cas, la plus grande partie du gain est obtenue avant la régression, avec une simple moyenne qui connaît les samedis, les dimanches et les jours fériés.
+
+L'intérêt du modèle est d'arriver au même niveau avec 44 coefficients au lieu de 240 moyennes (4 lignes × 3 types de jour × 20 heures). La moyenne par jour de semaine en demande 560 (4 × 7 × 20). Cette forme à 44 coefficients a été choisie en connaissant le simulateur, qui donne le même profil horaire aux 4 lignes. Avec de vraies réservations, il faudrait d'abord vérifier que les lignes se ressemblent, puis refaire la comparaison avec les deux moyennes.

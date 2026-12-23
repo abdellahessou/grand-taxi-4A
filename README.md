@@ -429,6 +429,7 @@ tests : [backoffice/README.md](backoffice/README.md). Routes ajoutées :
 | `GET /admin/annulations?jours=30&min=3` | ADMIN, SUPPORT | EF-34, RM-08 |
 | `GET /admin/parametres`, `PATCH /admin/parametres/:cle` `{ valeur }` | ADMIN | EF-29 |
 | `GET /admin/statistiques?du=&au=&ligneId=` | ADMIN | EF-30 |
+| `GET /admin/previsions` (6-E) | ADMIN | EF-45 |
 | `GET /admin/villes` | ADMIN | EF-28 |
 
 - Signalements (migration 014) : OUVERT, TRAITE ou CLASSE ; `traite_par` et `traite_le` gardent
@@ -444,7 +445,7 @@ tests : [backoffice/README.md](backoffice/README.md). Routes ajoutées :
   (migration 015) : aucun détour du taxi (RM-09, réponse de l'encadrant).
 - Statistiques : SQL à la demande, jours UTC `[du, au]` (7 derniers jours par défaut), créneaux
   d'une heure sur l'heure UTC de la demande, puisque l'heure de Rabat est UTC depuis le 20/09/2026
-  (décision de 4D). La prévision (EF-45) reste vide jusqu'au module IA.
+  (décision de 4D). La prévision (EF-45) a sa propre route depuis 6-E.
 - Suspension : le support ne suspend ni un ADMIN (403) ni son propre compte (409).
 - Adresse réelle derrière nginx : nginx transmet `X-Forwarded-For` et `X-Real-IP`, et le
   backend reçoit `TRUST_PROXY=1` dans docker-compose (Express fait confiance à un seul proxy).
@@ -525,8 +526,9 @@ RM-19 à RM-22). Migration `016.do.comptes-profils.sql`.
 - **Apps** : changement obligatoire du mot de passe à la première connexion ; profil et
   historique du chauffeur accessibles seulement hors service (D8, règle de l'app) ; inscription,
   profil et suppression dans l'app client. La page de confidentialité se lit sans compte dans les
-  deux apps, avec un texte propre au chauffeur (6-E). Les
-  durées de conservation affichées sont l'hypothèse HR-15, à confirmer avant la soutenance.
+  deux apps, avec un texte propre au chauffeur (6-E). Elle ne promet aucune durée : rien n'est
+  supprimé automatiquement. Les 24 mois et 30 jours de HR-15 sont un objectif pour une mise en
+  production, à confirmer avant la soutenance.
 - **Comptes de démo** : `npm run creer:comptes-demo` remplit des identités et des CIN fictifs
   (`ZZ` suivi des 6 derniers chiffres du téléphone, D12).
 
@@ -571,6 +573,7 @@ Plan 6-C validé en version réduite (EF-29, EF-40, EF-41, RM-09, RM-16). Migrat
   le client. Le serveur calcule la montée et la descente sur le tracé de chaque ligne
   (`points_trajet`). `priseEnCharge` et `depose` sont donc des points du tracé ; les points d'origine
   sont dans `positionClient` et `destinationClient`, avec `marcheDepartM` et `marcheArriveeM`.
+  Depuis 6-E, le chauffeur ne les reçoit plus, ni par REST ni par WebSocket (`pourChauffeur`).
 - **Trajet croisé** (RM-09) : destination à plus de `corridor_m` (300 m) et au plus `marche_max_m`
   (500 m) du tracé. Le taxi ne fait aucun détour, le client finit à pied. Une ligne qui ne raccourcit
   pas la marche est écartée.
@@ -620,9 +623,9 @@ Résultats : [docs/rapport/resultats-6e.md](docs/rapport/resultats-6e.md). Dans 
 
 ```powershell
 npm run migrer
-npm run simulateur -- --historique --debut 2026-09-21 --jours 91   # remplace l'ancien historique
-npm run prevision                                                  # évalue, puis écrit les prévisions
-npm run prevision:evaluer                                          # 10 graines, environ 30 s
+npm run simulateur -- --historique --debut 2026-09-21 --jours 91 --graine 42   # remplace l'ancien historique
+npm run prevision                                                              # évalue, puis écrit les prévisions
+npm run prevision:evaluer                                                      # 10 graines, environ 30 s
 ```
 
 - **`npm run prevision`** affiche la MAE du modèle et des deux références, puis écrit 1 120 lignes
@@ -630,8 +633,11 @@ npm run prevision:evaluer                                          # 10 graines,
   historique, il affiche la commande à lancer et ne modifie rien.
 - **`npm run prevision:evaluer`** crée des bases temporaires `prevision_eval_*` sur le serveur de
   `DATABASE_URL`, puis les supprime. La base de développement n'est ni lue ni modifiée.
-- **Statistiques** : `GET /admin/statistiques` renvoie la prévision du modèle seulement
-  (`poisson-v1`). La page du back-office reste à adapter.
+- **Page Statistiques** : la section « Prévision de la demande » lit `GET /admin/previsions`. Elle
+  montre la semaine de test (demande réelle et prévue), la MAE du modèle et des deux références, et
+  les 7 jours suivants. Les MAE sont recalculées depuis la base. La réponse vaut `AUCUNE` sans
+  prévision et `PERIMEE` si l'historique a changé de dates depuis : la page donne alors les commandes.
+  Après chaque nouvel historique, relancer `npm run prevision`.
 
 ## Vérifications
 
