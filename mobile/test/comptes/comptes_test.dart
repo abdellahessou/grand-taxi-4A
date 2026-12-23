@@ -288,6 +288,48 @@ void main() {
     });
   });
 
+  group('chauffeur : confidentialité (6-E, EF-60)', () {
+    /// Parcourt la page jusqu'en bas et vérifie qu'elle est celle du chauffeur.
+    Future<void> verifierPageChauffeur(WidgetTester tester) async {
+      final liste = find.byType(Scrollable).last;
+      for (final texte in [
+        'Seulement pendant un service.',
+        'Les clients qui cherchent un trajet sur votre ligne',
+        'L\'administrateur voit sur une carte la position des taxis en service',
+        'Vos déplacements ne sont pas enregistrés dans la base de données',
+        'contactez le support',
+        'Version du 23/12/2026',
+      ]) {
+        await tester.scrollUntilVisible(find.textContaining(texte), 150, scrollable: liste);
+        expect(find.textContaining(texte), findsOneWidget, reason: texte);
+      }
+      // Texte du client : il n'a rien à faire ici.
+      expect(find.textContaining('supprimer votre compte depuis votre profil'), findsNothing);
+    }
+
+    testWidgets('lisible sans compte, depuis l’écran de connexion', (tester) async {
+      await demarrer(tester, Saveur.chauffeur);
+      await tester.tap(find.byKey(const Key('lien-confidentialite')));
+      await tester.pumpAndSettle();
+      await verifierPageChauffeur(tester);
+    });
+
+    testWidgets('lisible depuis le profil, hors service', (tester) async {
+      stockage.session = const SessionStockee(
+        jetons: Jetons(acces: 'acces-1', refresh: 'refresh-1'),
+        utilisateur: Utilisateur(id: 'u-1', telephone: '+212610000002', role: 'CHAUFFEUR'),
+      );
+      await demarrer(tester, Saveur.chauffeur);
+      await tester.tap(find.byKey(const Key('bouton-profil')));
+      await tester.pumpAndSettle();
+      final bouton = find.byKey(const Key('bouton-confidentialite'));
+      await tester.scrollUntilVisible(bouton, 150, scrollable: find.byType(Scrollable).last);
+      await tester.tap(bouton);
+      await tester.pumpAndSettle();
+      await verifierPageChauffeur(tester);
+    });
+  });
+
   group('client : inscription, profil, suppression (EF-49, EF-55, EF-60, D7 a)', () {
     testWidgets('inscription avec prénom et consentement obligatoires', (tester) async {
       await demarrer(tester, Saveur.client);
@@ -331,6 +373,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('lien-confidentialite')));
       await tester.pumpAndSettle();
+      expect(
+        find.textContaining(
+          'Votre point de départ et votre destination sont gardés avec la réservation.',
+        ),
+        findsOneWidget,
+      );
       final liste = find.byType(Scrollable).last;
       await tester.scrollUntilVisible(
         find.text("Ce que voit l'administration"),
@@ -342,7 +390,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Le support n\'y a pas accès.'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Version du 22/12/2026'), 200, scrollable: liste);
+      expect(find.textContaining('Seulement pendant un service.'), findsNothing);
+      await tester.scrollUntilVisible(find.text('Version du 23/12/2026'), 200, scrollable: liste);
     });
 
     testWidgets('profil puis suppression du compte, confirmée par le mot de passe', (tester) async {

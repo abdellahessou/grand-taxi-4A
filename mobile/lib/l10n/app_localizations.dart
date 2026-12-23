@@ -1439,7 +1439,7 @@ abstract class AppLocalizations {
   /// No description provided for @confUsageTexte.
   ///
   /// In fr, this message translates to:
-  /// **'À vous identifier, à mettre en relation clients et chauffeurs, à suivre les courses et à produire des statistiques anonymes par ligne. Votre position n\'est utilisée que pendant une réservation et n\'est pas conservée.'**
+  /// **'À vous identifier, à mettre en relation clients et chauffeurs, à suivre les courses et à produire des statistiques anonymes par ligne. Votre position sert à chercher un taxi et à suivre votre réservation. Pendant ce suivi, elle reste sur votre téléphone. Votre point de départ et votre destination sont gardés avec la réservation.'**
   String get confUsageTexte;
 
   /// No description provided for @confChauffeurTitre.
@@ -1475,7 +1475,7 @@ abstract class AppLocalizations {
   /// No description provided for @confConservationTexte.
   ///
   /// In fr, this message translates to:
-  /// **'Compte : tant qu\'il existe. Après suppression : identité effacée tout de suite, réservations anonymisées gardées 24 mois. Positions des taxis : jamais conservées. CIN : tant que le compte chauffeur existe. Journaux techniques : 30 jours. Ces durées sont provisoires et seront confirmées avant la mise en service.'**
+  /// **'Compte : tant qu\'il existe. Après suppression : identité effacée tout de suite ; vos réservations, avec leurs points de départ et de destination, sont gardées 24 mois sans votre nom ni votre numéro. Position des taxis : la dernière seulement, jusqu\'à la fin du service ou 5 minutes après le dernier envoi. CIN : tant que le compte chauffeur existe. Journaux techniques : 30 jours. Ces durées sont provisoires et seront confirmées avant la mise en service.'**
   String get confConservationTexte;
 
   /// No description provided for @confDroitsTitre.
@@ -1493,8 +1493,50 @@ abstract class AppLocalizations {
   /// No description provided for @confVersion.
   ///
   /// In fr, this message translates to:
-  /// **'Version du 22/12/2026'**
+  /// **'Version du 23/12/2026'**
   String get confVersion;
+
+  /// No description provided for @confChDonneesTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre nom, votre prénom, votre numéro de téléphone, votre mot de passe (sous forme chiffrée, jamais lisible), votre numéro de CIN, votre permis de confiance, votre véhicule et son agrément. S\'y ajoutent vos services (date, heures, ligne), les réservations faites dans votre taxi, vos notes et les signalements.'**
+  String get confChDonneesTexte;
+
+  /// No description provided for @confChEnvoiTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Quand votre position est envoyée'**
+  String get confChEnvoiTitre;
+
+  /// No description provided for @confChEnvoiTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Seulement pendant un service. L\'envoi commence quand vous démarrez le service et s\'arrête quand vous le terminez. Entre les deux, votre position part toutes les quelques secondes, même si l\'app est en arrière-plan ; une notification « En service » le rappelle.'**
+  String get confChEnvoiTexte;
+
+  /// No description provided for @confChVisibleTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Qui voit votre position'**
+  String get confChVisibleTitre;
+
+  /// No description provided for @confChVisibleTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les clients qui cherchent un trajet sur votre ligne, puis ceux dont vous avez accepté la réservation, jusqu\'à leur montée. Ils voient aussi le numéro du taxi et votre note, et l\'immatriculation après votre accord, mais ni votre nom ni votre téléphone. L\'administrateur voit sur une carte la position des taxis en service, avec le numéro du taxi, sa ligne et ses places libres, sans votre nom. Le support n\'a pas accès à cette carte.'**
+  String get confChVisibleTexte;
+
+  /// No description provided for @confChConservationTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre position : le serveur garde la dernière, jusqu\'à la fin du service ou 5 minutes après le dernier envoi. Vos déplacements ne sont pas enregistrés dans la base de données. Une exception : si un client à bord appuie sur « Je descends ici », la position du taxi à ce moment sert à enregistrer son point de descente. Vos services et les réservations restent enregistrés, avec les points de montée et de descente. CIN : tant que votre compte existe. Journaux techniques : 30 jours. Ces durées sont provisoires et seront confirmées avant la mise en service.'**
+  String get confChConservationTexte;
+
+  /// No description provided for @confChDroitsTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous avez un droit d\'accès, de rectification et d\'opposition. Pour corriger une information ou demander la suppression de votre compte, contactez le support. Vous pouvez aussi saisir la CNDP (Commission nationale de contrôle de la protection des données à caractère personnel).'**
+  String get confChDroitsTexte;
 
   /// No description provided for @suppressionTitre.
   ///
