@@ -92,18 +92,34 @@ export class TempsReelGateway implements OnGatewayInit, OnGatewayConnection {
    * Client dont la réservation est ACCEPTEE ou EN_APPROCHE : il rejoint la salle du taxi et
    * reçoit la dernière position connue. Si le taxi l'attend déjà au point, « taxi:au-point »
    * est renvoyé (6-D) : l'événement d'origine n'est émis qu'une fois.
+   *
+   * 6-E, même défaut pour RM-16 : l'état de déviation du taxi est renvoyé à chaque connexion,
+   * dans les états prévenus par DeviationService (demande en attente et client à bord compris).
+   * Il part sur cette connexion seulement, pour la réservation de ce client : ni salle, ni
+   * notification push. « taxi:retour-ligne » est envoyé même si le client n'a rien manqué,
+   * car le serveur ne sait pas si l'app affiche encore un bandeau d'avant la coupure.
    */
   private async reprendreClient(socket: SocketAuthentifie, clientId: string): Promise<void> {
-    const r = await this.db.query<{ id: string; service_id: string }>(
-      `SELECT id, service_id FROM reservation
-        WHERE client_id = $1 AND etat IN ('ACCEPTEE', 'EN_APPROCHE')`,
+    const r = await this.db.query<{ id: string; service_id: string; etat: string }>(
+      `SELECT id, service_id, etat FROM reservation
+        WHERE client_id = $1 AND etat IN ('DEMANDEE', 'ACCEPTEE', 'EN_APPROCHE', 'A_BORD')`,
       [clientId],
     );
     if (r.rows.length === 0) return;
-    const { id: reservationId, service_id: serviceId } = r.rows[0];
-    await socket.join(salleSuivi(serviceId));
+    const { id: reservationId, service_id: serviceId, etat } = r.rows[0];
+    const suivi = etat === 'ACCEPTEE' || etat === 'EN_APPROCHE';
+    if (suivi) await socket.join(salleSuivi(serviceId));
     const taxi = await this.etatTaxi.lire(serviceId);
-    if (taxi) socket.emit('taxi:position', versDiffusion(taxi));
+    if (taxi) {
+      // Aucune attente entre la lecture et l'envoi : un changement d'état survenu après la
+      // lecture est diffusé après, et c'est lui que l'app garde.
+      socket.emit(taxi.deviation ? 'taxi:deviation' : 'taxi:retour-ligne', {
+        serviceId,
+        reservationId,
+      });
+      if (suivi) socket.emit('taxi:position', versDiffusion(taxi));
+    }
+    if (!suivi) return;
     if ((await this.etatTaxi.debutAttente(reservationId)) !== null) {
       socket.emit('taxi:au-point', { reservationId });
     }

@@ -108,6 +108,15 @@ class _Contenu extends StatelessWidget {
           taille: 22,
           surAppui: () => context.push('/profil/mot-de-passe'),
         ),
+        const SizedBox(height: 12),
+        GrosBouton(
+          key: const Key('bouton-confidentialite'),
+          libelle: t.confidentialiteTitre,
+          icone: Icons.privacy_tip_outlined,
+          style: StyleGrosBouton.gris,
+          taille: 22,
+          surAppui: () => context.push('/confidentialite'),
+        ),
       ],
     );
   }

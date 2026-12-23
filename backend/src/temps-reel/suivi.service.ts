@@ -63,7 +63,7 @@ export class SuiviService implements OnModuleInit, OnModuleDestroy {
     await this.diffusion.emettre(
       salleUtilisateur(e.chauffeurUtilisateurId),
       e.de === null ? 'demande' : 'reservation',
-      r,
+      await this.reservations.pourChauffeur(r),
     );
 
     const suiviAvant = e.de !== null && ETATS_SUIVI.includes(e.de);

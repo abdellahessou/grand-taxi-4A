@@ -306,18 +306,6 @@ export class BackofficeService {
         ORDER BY 1, 2`,
       params,
     );
-    // EF-45 (S11–S12) : la table existe ; vide tant que le module IA ne l'a pas remplie.
-    const prevision = await this.db.query(
-      `SELECT ligne_id AS "ligneId",
-              extract(hour FROM creneau_debut AT TIME ZONE 'UTC')::int AS heure,
-              sum(passagers_prevus)::float AS passagers
-         FROM prevision_demande
-        WHERE creneau_debut >= $1::date AND creneau_debut < $2::date + 1
-          AND ($3::uuid IS NULL OR ligne_id = $3)
-        GROUP BY 1, 2
-        ORDER BY 1, 2`,
-      params,
-    );
     const taux = (n: number, total: number) =>
       total === 0 ? 0 : Math.round((n / total) * 1000) / 10;
     const lignes = parLigne.rows as {
@@ -340,7 +328,6 @@ export class BackofficeService {
         tauxRefus: taux(l.refusees, l.total),
       })),
       parCreneau: parCreneau.rows,
-      prevision: prevision.rows,
     };
   }
 

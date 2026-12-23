@@ -442,7 +442,6 @@ describe('EF-30 : statistiques (D7 a, heure UTC)', () => {
     expect(s.body.parLigne).toEqual([
       expect.objectContaining({ ligneId, nom: LIGNE, total: 2, refusees: 1, tauxRefus: 50 }),
     ]);
-    expect(s.body.prevision).toEqual([]);
 
     const veille = await http()
       .get('/admin/statistiques')

@@ -28,6 +28,7 @@ refresh token est révoqué aussitôt.
 | Lignes et villes : carte OpenStreetMap, import GeoJSON, activation ; fiche d'une ligne (6-B) : tarifs et historique, renommage de la ligne et des arrêts, suppression, export GeoJSON, lien vers les statistiques | oui | | EF-28, EF-72, EF-80 à EF-83 |
 | Paramètres : 3 seuils bornés, dernière modification (qui, quand) | oui | | EF-29 |
 | Statistiques : demandes par ligne et par heure, taux d'expiration et de refus | oui | | EF-30 |
+| Prévision de la demande (6-E), dans la page Statistiques : semaine de test (réel et prévu), MAE du modèle et des deux références, 7 jours suivants | oui | | EF-45 |
 | Signalements : historique de la course, suspension, traité ou classé | oui | oui | EF-31 |
 | Comptes : recherche par téléphone, suspension | oui | oui | EF-32 |
 | Évaluations : masquer ou réafficher | oui | oui | EF-33 |

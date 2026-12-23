@@ -278,7 +278,6 @@ describe('fiche d’une ligne (6-B)', () => {
       tauxRefus: 0,
       parLigne: [],
       parCreneau: [],
-      prevision: [],
     });
     rendreApp(clientConnecte(sim, ADMIN), '/lignes');
     await userEvent.click(await screen.findByRole('link', { name: 'Statistiques de Agdal → Hay Riad' }));

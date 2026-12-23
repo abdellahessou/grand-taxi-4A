@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -220,6 +221,65 @@ describe('paramètres', () => {
       { cle: 'position_arret_s', valeur: '15' },
       { cle: 'position_non_a_jour_s', valeur: '20' },
     ]);
+  });
+});
+
+describe('migration 019 : prévision de la demande (6-E)', () => {
+  it('refuse deux prévisions pour la même ligne, le même créneau et la même version', async () => {
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      const inserer = (version: string) =>
+        c.query(
+          `INSERT INTO prevision_demande (ligne_id, creneau_debut, demandes_prevues, version_modele)
+           SELECT id, '2031-01-01T08:00:00Z', 3, $1 FROM ligne ORDER BY nom LIMIT 1`,
+          [version],
+        );
+      await inserer('test-019-a');
+      await inserer('test-019-b');
+      await expect(inserer('test-019-a')).rejects.toMatchObject({ code: VIOLATION_UNICITE });
+    } finally {
+      await c.query('ROLLBACK');
+      c.release();
+    }
+  });
+
+  it('sur une base qui a déjà des doublons : garde la dernière prévision écrite', async () => {
+    // La migration est rejouée sur une copie de l'ancienne table, dans un schéma à part.
+    const c = await pool.connect();
+    const ligne = '00000000-0000-4000-8000-000000000001';
+    try {
+      await c.query('DROP SCHEMA IF EXISTS essai_019 CASCADE');
+      await c.query('CREATE SCHEMA essai_019');
+      await c.query('SET search_path TO essai_019');
+      await c.query(`CREATE TABLE prevision_demande (
+        id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, ligne_id uuid NOT NULL,
+        creneau_debut timestamptz NOT NULL, passagers_prevus numeric NOT NULL,
+        version_modele varchar(40) NOT NULL)`);
+      await c.query(
+        `INSERT INTO prevision_demande (ligne_id, creneau_debut, passagers_prevus, version_modele)
+         VALUES ($1, '2026-12-01T08:00:00Z', 1, 'v1'), ($1, '2026-12-01T08:00:00Z', 2, 'v1'),
+                ($1, '2026-12-01T08:00:00Z', 3, 'v1'), ($1, '2026-12-01T09:00:00Z', 4, 'v1'),
+                ($1, '2026-12-01T08:00:00Z', 5, 'v2')`,
+        [ligne],
+      );
+      await c.query(
+        readFileSync(path.join(RACINE, 'migrations', '019.do.prevision-demande.sql'), 'utf8'),
+      );
+      const r = await c.query<{ id: string; prevues: number }>(
+        'SELECT id, demandes_prevues::float AS prevues FROM prevision_demande ORDER BY id',
+      );
+      expect(r.rows.map((x) => [Number(x.id), x.prevues])).toEqual([
+        [3, 3],
+        [4, 4],
+        [5, 5],
+      ]);
+    } finally {
+      await c.query('ROLLBACK');
+      await c.query('DROP SCHEMA IF EXISTS essai_019 CASCADE');
+      await c.query('RESET search_path');
+      c.release();
+    }
   });
 });
 

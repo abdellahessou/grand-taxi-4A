@@ -93,6 +93,16 @@ tr.choisie td { background: #eef4fb; }
 .fiche-ligne h3 { font-size: 1rem; margin: 1rem 0 0.25rem; }
 label.case { flex-direction: row; align-items: center; }
 
+/* 6-E : prévision de la demande, séparée des statistiques. */
+.prevision { border-top: 1px solid var(--bord); margin-top: 2rem; }
+.prevision h3 { font-size: 1rem; margin: 1.5rem 0 0.5rem; }
+.simulees { border: 1px solid var(--attente); background: #fdf0de; border-radius: 8px; padding: 0.5rem 0.75rem; }
+.commandes { background: var(--surface); border: 1px solid var(--bord); border-radius: 8px; padding: 0.75rem 1rem; overflow-x: auto; }
+table.chiffres td { font-variant-numeric: tabular-nums; }
+table.chiffres tbody th { color: var(--texte); font-size: 1rem; white-space: nowrap; }
+table.chiffres tr.choisie th { background: #eef4fb; }
+.nom-serie { color: var(--texte); }
+
 /* 6-D : carte en direct. Chaque état a une forme et une lettre : la couleur ne suffit jamais. */
 .carte-direct { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 1rem; align-items: start; }
 .carte-direct .fond { height: min(72vh, 680px); border-radius: 8px; border: 1px solid var(--bord); }

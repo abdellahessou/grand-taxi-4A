@@ -495,7 +495,7 @@ describe('suppression', () => {
       .set(bearer(admin))
       .send({ tarifDh: 7, tarifNuitDh: 10 });
     await pool.query(
-      `INSERT INTO prevision_demande (ligne_id, creneau_debut, passagers_prevus, version_modele)
+      `INSERT INTO prevision_demande (ligne_id, creneau_debut, demandes_prevues, version_modele)
        VALUES ($1, now(), 3, 'test-6b')`,
       [neuve],
     );

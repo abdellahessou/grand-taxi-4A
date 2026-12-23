@@ -67,6 +67,11 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
   /// l'événement avant que GET /reservations/courante ait répondu : on le garde pour elle.
   String? _auPoint;
 
+  /// 6-E : déviations annoncées (RM-16), réservation → taxi (serviceId). Même cas que
+  /// [_auPoint] : une déviation reçue avant la réservation est gardée ici, puis appliquée
+  /// seulement si la réservation lue est celle-ci, dans ce taxi.
+  final Map<String, String> _deviations = {};
+
   @override
   EtatReservationCourante build() {
     final client = ref.watch(saveurProvider) == Saveur.client;
@@ -144,14 +149,28 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
     state = _copie(positionTaxiIndisponible: true);
   }
 
-  void _surDeviation(Json json) {
-    if (json['reservationId'] != state.reservation?.id) return;
-    state = _copie(taxiEnDeviation: true);
-  }
+  void _surDeviation(Json json) => _noterDeviation(json, true);
 
-  void _surRetourLigne(Json json) {
-    if (json['reservationId'] != state.reservation?.id) return;
-    state = _copie(taxiEnDeviation: false);
+  /// Renvoyé à chaque connexion quand le taxi est sur sa ligne, même si le client n'a jamais
+  /// vu de déviation : il enlève le bandeau, sans message.
+  void _surRetourLigne(Json json) => _noterDeviation(json, false);
+
+  void _noterDeviation(Json json, bool enDeviation) {
+    final reservationId = json['reservationId'];
+    final serviceId = json['serviceId'];
+    if (reservationId is! String || serviceId is! String) return;
+    final actuelle = state.reservation;
+    // Réservation déjà connue : un événement d'une autre réservation ou d'un autre taxi est
+    // ignoré.
+    if (actuelle != null && (actuelle.id != reservationId || actuelle.serviceId != serviceId)) {
+      return;
+    }
+    if (enDeviation) {
+      _deviations[reservationId] = serviceId;
+    } else if (_deviations[reservationId] == serviceId) {
+      _deviations.remove(reservationId);
+    }
+    if (actuelle != null) state = _copie(taxiEnDeviation: enDeviation);
   }
 
   /// Relit la réservation active. Si celle qu'on suivait a disparu (terminée pendant une
@@ -186,7 +205,7 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
         taxi: memeResa ? state.taxi : null,
         taxiAuPoint: r.id == _auPoint,
         positionTaxiIndisponible: memeResa && state.positionTaxiIndisponible,
-        taxiEnDeviation: memeResa && state.taxiEnDeviation,
+        taxiEnDeviation: _deviations[r.id] == r.serviceId,
         chargee: true,
       );
     } else {

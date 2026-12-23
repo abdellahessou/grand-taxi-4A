@@ -89,7 +89,13 @@ export class ReservationsController {
   ) {
     const r = await this.reservations.detail(id, u);
     // EF-65 (6-D) : ni le chauffeur, ni l'ADMIN, ni le SUPPORT ne reçoivent l'immatriculation ici.
-    return u.role === 'CLIENT' ? this.reservations.pourClient(r) : r;
+    if (u.role === 'CLIENT') return this.reservations.pourClient(r);
+    // 6-E : seul le client reçoit ses points exacts.
+    const vue =
+      u.role === 'CHAUFFEUR'
+        ? await this.reservations.pourChauffeur(r)
+        : await this.reservations.pourAdministration(r);
+    return { ...vue, transitions: r.transitions };
   }
 
   @Get('services/courant/reservations')
@@ -111,14 +117,14 @@ export class ReservationsController {
   @Roles('CHAUFFEUR')
   @HttpCode(200)
   accepter(@UtilisateurCourant() u: UtilisateurConnecte, @Param('id', ParseUUIDPipe) id: string) {
-    return this.action(id, 'accepter', u);
+    return this.actionChauffeur(id, 'accepter', u);
   }
 
   @Post('reservations/:id/refuser')
   @Roles('CHAUFFEUR')
   @HttpCode(200)
   refuser(@UtilisateurCourant() u: UtilisateurConnecte, @Param('id', ParseUUIDPipe) id: string) {
-    return this.action(id, 'refuser', u);
+    return this.actionChauffeur(id, 'refuser', u);
   }
 
   /** EF-08 / RM-08 : annulation par le client jusqu'à À bord. */
@@ -137,7 +143,7 @@ export class ReservationsController {
   @Roles('CHAUFFEUR')
   @HttpCode(200)
   abandonner(@UtilisateurCourant() u: UtilisateurConnecte, @Param('id', ParseUUIDPipe) id: string) {
-    return this.action(id, 'abandonner', u);
+    return this.actionChauffeur(id, 'abandonner', u);
   }
 
   /** EF-20 / RM-06 : un appui, les places réservées deviennent occupées. */
@@ -148,7 +154,7 @@ export class ReservationsController {
     @UtilisateurCourant() u: UtilisateurConnecte,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.action(id, 'prendreEnCharge', u);
+    return this.actionChauffeur(id, 'prendreEnCharge', u);
   }
 
   /** EF-21 / RM-06 : dépose confirmée, les places se libèrent. */
@@ -156,7 +162,7 @@ export class ReservationsController {
   @Roles('CHAUFFEUR')
   @HttpCode(200)
   deposer(@UtilisateurCourant() u: UtilisateurConnecte, @Param('id', ParseUUIDPipe) id: string) {
-    return this.action(id, 'deposer', u);
+    return this.actionChauffeur(id, 'deposer', u);
   }
 
   /** EF-22 / RM-07 : client absent, après 2 min d'attente au point de prise en charge (D10d). */
@@ -167,7 +173,11 @@ export class ReservationsController {
     @UtilisateurCourant() u: UtilisateurConnecte,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.action(id, 'marquerAbsent', u);
+    return this.actionChauffeur(id, 'marquerAbsent', u);
+  }
+
+  private async actionChauffeur(id: string, evenement: Evenement, u: UtilisateurConnecte) {
+    return this.reservations.pourChauffeur(await this.action(id, evenement, u));
   }
 
   private action(id: string, evenement: Evenement, u: UtilisateurConnecte) {

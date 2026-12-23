@@ -147,26 +147,24 @@ const STATS: Statistiques = {
     { ligneId: 'l-1', heure: 8, total: 1 },
     { ligneId: 'l-1', heure: 9, total: 1 },
   ],
-  prevision: [],
 };
 
 describe('Statistiques (EF-30, D7 a)', () => {
   it('24 créneaux : le créneau 08h reçoit ce que l’API compte à 8 h UTC', () => {
     const c = creneaux(STATS);
     expect(c).toHaveLength(24);
-    expect(c[8]).toEqual({ heure: '08h', reservations: 1, prevision: 0 });
+    expect(c[8]).toEqual({ heure: '08h', reservations: 1 });
     expect(c[9]!.reservations).toBe(1);
     expect(c[7]!.reservations).toBe(0);
   });
 
-  it('affiche les taux et le tableau par ligne ; prévision annoncée pour S11–S12', async () => {
+  it('affiche les taux et le tableau par ligne', async () => {
     const sim = new ApiSimulee().sur('GET /lignes', []);
     sim.sur('GET /admin/statistiques', STATS);
     rendreApp(clientConnecte(sim, ADMIN), '/statistiques');
     expect(await screen.findByText('50 %')).toBeInTheDocument();
     const ligne = screen.getByRole('row', { name: /Agdal → Hay Riad/ });
     expect(within(ligne).getByText('1 (50 %)')).toBeInTheDocument();
-    expect(screen.getByText(/module IA \(S11–S12\)/)).toBeInTheDocument();
     expect(sim.appelsA('GET', '/admin/statistiques')[0]!.chemin).toMatch(/du=\d{4}-\d{2}-\d{2}&au=/);
   });
 });

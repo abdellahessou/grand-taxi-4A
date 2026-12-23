@@ -38,7 +38,8 @@ import '../client/widgets.dart';
 /// écrans ne sont pas accessibles.
 const _ecransReservation = {'/attente', '/suivi', '/fin'};
 
-/// 6-A : écrans de l'app client ouverts sans session.
+/// 6-A : écrans ouverts sans session. L'inscription n'existe que dans l'app client (RM-19) ; la
+/// confidentialité se lit aussi dans l'app chauffeur depuis 6-E.
 const _ecransSansCompte = {'/inscription', '/confidentialite'};
 
 String? _ecranImpose(EtatReservationCourante e) {
@@ -70,8 +71,8 @@ final routeurProvider = Provider<GoRouter>((ref) {
     redirect: (context, etat) {
       final session = ref.read(sessionProvider);
       final lieu = etat.matchedLocation;
-      // 6-A : inscription et confidentialité s'ouvrent sans compte (app client seulement).
-      final versConnexion = lieu == '/connexion' || (client && _ecransSansCompte.contains(lieu));
+      // 6-A : inscription et confidentialité s'ouvrent sans compte.
+      final versConnexion = lieu == '/connexion' || _ecransSansCompte.contains(lieu);
       return switch (session) {
         SessionChargement() => lieu == '/chargement' ? null : '/chargement',
         SessionDeconnectee() => versConnexion ? null : '/connexion',
@@ -142,8 +143,8 @@ final routeurProvider = Provider<GoRouter>((ref) {
         ),
         GoRoute(path: '/fin', builder: (_, _) => const PageFin()),
         GoRoute(path: '/inscription', builder: (_, _) => const PageInscription()),
-        GoRoute(path: '/confidentialite', builder: (_, _) => const PageConfidentialite()),
       ],
+      GoRoute(path: '/confidentialite', builder: (_, _) => const PageConfidentialite()),
       GoRoute(path: '/mot-de-passe', builder: (_, _) => const PageMotDePasse(obligatoire: true)),
       GoRoute(path: '/connexion', builder: (_, _) => const PageConnexion()),
       GoRoute(
@@ -190,8 +191,9 @@ String? ecranChauffeur(EtatChauffeur e) {
   return '/route';
 }
 
-/// D8 a (6-A) : profil et historique, sous « / », ne s'ouvrent que hors service.
-const _ecransHorsService = {'/profil', '/profil/mot-de-passe', '/historique'};
+/// D8 a (6-A) : profil et historique, sous « / », ne s'ouvrent que hors service. La page de
+/// confidentialité (6-E) suit la même règle : rien à lire au volant (ENF-09).
+const _ecransHorsService = {'/profil', '/profil/mot-de-passe', '/historique', '/confidentialite'};
 
 String? _redirectionChauffeur(Ref ref, String lieu) {
   final impose = ecranChauffeur(ref.read(serviceCourantProvider));

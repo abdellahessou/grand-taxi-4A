@@ -121,13 +121,19 @@ class _PageConnexionState extends ConsumerState<PageConnexion> {
                     const SizedBox(height: 12),
                     // RM-19 (6-A) : seul le client crée son compte ; celui du chauffeur est
                     // créé par l'administration, qui lui donne un mot de passe temporaire.
-                    if (chauffeur)
+                    if (chauffeur) ...[
                       Text(
                         t.connexionChauffeurAide,
                         key: const Key('aide-chauffeur'),
                         textAlign: TextAlign.center,
-                      )
-                    else
+                      ),
+                      // 6-E : le client trouve ce lien sur l'écran d'inscription.
+                      TextButton(
+                        key: const Key('lien-confidentialite'),
+                        onPressed: _enCours ? null : () => context.push('/confidentialite'),
+                        child: Text(t.confidentialiteLien),
+                      ),
+                    ] else
                       TextButton(
                         key: const Key('lien-inscription'),
                         onPressed: _enCours ? null : () => context.push('/inscription'),
