@@ -234,9 +234,9 @@ Sur la page de confidentialité, revue dans la même partie :
 
 - les comptes existants n'ont pas reçu de nouvelle demande de consentement après les deux changements du texte (versions du 23/12/2026 et du 23/12/2026 (2)). La version acceptée est enregistrée à l'inscription seulement. Les comptes de chauffeur, créés par l'administrateur, n'ont pas de consentement enregistré ;
 - les durées de 24 mois (réservations) et 30 jours (journaux) sont un objectif pour une mise en production. Aucun programme ne les applique aujourd'hui, et la page ne les annonce plus : elle dit qu'aucune suppression automatique n'est programmée. Il faudrait écrire une tâche de purge et limiter la durée des journaux ;
-- les SMS sont simulés : le numéro et le mot de passe temporaire sont écrits dans les journaux du serveur. C'est acceptable en développement seulement ;
+- l'envoi de SMS est simulé : pour la démonstration, le message est écrit dans les journaux du serveur, avec le numéro et le mot de passe temporaire. Il faudra le remplacer par un vrai fournisseur avant une mise en production ;
 - Redis écrit un journal sur disque (AOF). Une position effacée peut y rester jusqu'à la réécriture du fichier ;
-- l'API envoyait au chauffeur les points exacts de départ et de destination du client, alors que son app ne les affiche pas. C'est corrigé : il reçoit seulement les points de montée et de descente sur le tracé. L'administrateur et le support reçoivent encore les points exacts dans le détail d'une réservation, sans que le back-office les affiche.
+- l'API envoyait au chauffeur, à l'administrateur et au support les points exacts de départ et de destination du client, alors qu'aucun de leurs écrans ne les affiche. C'est corrigé : ils reçoivent seulement les points de montée et de descente sur le tracé, sans les distances de marche. Les points exacts restent enregistrés dans la base de données et ne sont renvoyés qu'au client.
 
 ## 10. Conclusion
 

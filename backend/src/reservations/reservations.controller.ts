@@ -90,11 +90,12 @@ export class ReservationsController {
     const r = await this.reservations.detail(id, u);
     // EF-65 (6-D) : ni le chauffeur, ni l'ADMIN, ni le SUPPORT ne reçoivent l'immatriculation ici.
     if (u.role === 'CLIENT') return this.reservations.pourClient(r);
-    // 6-E : le chauffeur ne reçoit pas les points exacts du client.
-    if (u.role === 'CHAUFFEUR') {
-      return { ...(await this.reservations.pourChauffeur(r)), transitions: r.transitions };
-    }
-    return r;
+    // 6-E : seul le client reçoit ses points exacts.
+    const vue =
+      u.role === 'CHAUFFEUR'
+        ? await this.reservations.pourChauffeur(r)
+        : await this.reservations.pourAdministration(r);
+    return { ...vue, transitions: r.transitions };
   }
 
   @Get('services/courant/reservations')

@@ -120,6 +120,24 @@ const CHAMPS_CHAUFFEUR = [
 
 export type ReservationChauffeur = Pick<Reservation, (typeof CHAMPS_CHAUFFEUR)[number]>;
 
+/**
+ * 6-E : vue de l'ADMIN et du SUPPORT, pour traiter un signalement (EF-31). Mêmes points que le
+ * chauffeur. Les distances de marche manquent aussi : avec le point du tracé, elles aideraient à
+ * retrouver le point exact du client.
+ */
+const CHAMPS_ADMINISTRATION = [
+  ...CHAMPS_CHAUFFEUR,
+  'clientId',
+  'noteChauffeur',
+  'noteDonnee',
+  'tarifPlaceDh',
+  'tarifNuit',
+  'montantDh',
+  'montantDuDh',
+] as const satisfies readonly (keyof Reservation)[];
+
+export type ReservationAdministration = Pick<Reservation, (typeof CHAMPS_ADMINISTRATION)[number]>;
+
 /** États où le client doit pouvoir identifier son taxi (EF-65). */
 const ETATS_IDENTIFICATION: Etat[] = ['ACCEPTEE', 'EN_APPROCHE', 'A_BORD'];
 
@@ -522,12 +540,27 @@ export class ReservationsService {
   }
 
   /**
-   * 6-E : seul passage vers une réponse ou un événement destiné au chauffeur. Avant 6-C, les
-   * points enregistrés étaient ceux envoyés par le client (positionClient vaut alors null) : ils
-   * sont remplacés par leur projection sur le tracé (points_trajet, comme à la réservation).
+   * 6-E : seul passage vers une réponse ou un événement destiné au chauffeur.
    */
-  async pourChauffeur(r: Reservation): Promise<ReservationChauffeur> {
-    const vue = Object.fromEntries(CHAMPS_CHAUFFEUR.map((c) => [c, r[c]])) as ReservationChauffeur;
+  pourChauffeur(r: Reservation): Promise<ReservationChauffeur> {
+    return this.sansPointExact(r, CHAMPS_CHAUFFEUR);
+  }
+
+  /** 6-E : réponse destinée à l'ADMIN ou au SUPPORT. */
+  pourAdministration(r: Reservation): Promise<ReservationAdministration> {
+    return this.sansPointExact(r, CHAMPS_ADMINISTRATION);
+  }
+
+  /**
+   * Garde les champs de la liste blanche. Avant 6-C, les points enregistrés étaient ceux envoyés
+   * par le client (positionClient vaut alors null) : ils sont remplacés par leur projection sur le
+   * tracé (points_trajet, comme à la réservation).
+   */
+  private async sansPointExact<C extends keyof Reservation>(
+    r: Reservation,
+    champs: readonly C[],
+  ): Promise<Pick<Reservation, C>> {
+    const vue = Object.fromEntries(champs.map((c) => [c, r[c]])) as Pick<Reservation, C>;
     if (r.positionClient !== null) return vue;
     const p = await this.db.query<Pick<Reservation, 'priseEnCharge' | 'depose'>>(
       `SELECT json_build_object('lon', ST_X(p.point_montee), 'lat', ST_Y(p.point_montee))

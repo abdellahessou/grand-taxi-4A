@@ -16,10 +16,10 @@ import { Compte, Fixtures, Points, Taxi } from '../support/fixtures';
 import { connecte, envoyerPosition, ouvrir, pause, toutNoter } from '../support/socket-test';
 
 /*
- * Partie 6-E, minimisation (loi 09-08) : le chauffeur reçoit les points de montée et de descente
- * sur le tracé, jamais la position ni la destination exactes du client. Chaque canal est vérifié
- * par une liste blanche : un champ ajouté plus tard à Reservation ne part pas au chauffeur sans
- * que ce test échoue.
+ * Partie 6-E, minimisation (loi 09-08) : le chauffeur, l'ADMIN et le SUPPORT reçoivent les points
+ * de montée et de descente sur le tracé, jamais la position ni la destination exactes du client.
+ * Chaque canal est vérifié par une liste blanche : un champ ajouté plus tard à Reservation ne leur
+ * est pas envoyé sans que ce test échoue.
  */
 
 const LIGNE = 'Agdal → Hay Riad';
@@ -42,6 +42,17 @@ const CHAMPS_CHAUFFEUR = [
   'serviceId',
   'termineeLe',
   'trajetCroise',
+];
+
+/** Ce que l'ADMIN et le SUPPORT ont en plus du chauffeur. */
+const CHAMPS_ADMINISTRATION_EN_PLUS = [
+  'clientId',
+  'montantDh',
+  'montantDuDh',
+  'noteChauffeur',
+  'noteDonnee',
+  'tarifNuit',
+  'tarifPlaceDh',
 ];
 
 let app: INestApplication;
@@ -87,6 +98,15 @@ function verifierSansPoint(recu: unknown) {
   }
   expect(texte).not.toMatch(/positionClient|destinationClient|marcheDepartM|marcheArriveeM/);
 }
+
+/** Avant 6-C, le point envoyé par le client était enregistré tel quel. */
+const commeAvant6C = (id: string) =>
+  pool.query(
+    `UPDATE reservation SET point_prise_en_charge = position_client,
+            point_depose = destination_client, position_client = NULL, destination_client = NULL,
+            marche_depart_m = NULL, marche_arrivee_m = NULL WHERE id = $1`,
+    [id],
+  );
 
 /** Distance d'un point au tracé de la ligne, en mètres. */
 async function ecartAuTrace(p: { lon: number; lat: number }): Promise<number> {
@@ -211,16 +231,41 @@ describe('points exacts du client (6-E)', () => {
     expect(r.abscissePecM).toBeGreaterThan(0);
   });
 
+  it.each(['ADMIN', 'SUPPORT'] as const)(
+    '%s : détail d’une réservation sans les points exacts, avant et après 6-C',
+    async (role) => {
+      const taxi = await fx.taxi(LIGNE);
+      const [client] = await fx.clients(1);
+      const compte = await fx.compte(role);
+      const id = await demander(client, taxi);
+      const lire = async () => {
+        const r = await http().get(`/reservations/${id}`).set(bearer(compte));
+        expect(r.status).toBe(200);
+        return r.body;
+      };
+
+      const recente = await lire();
+      verifierSansPoint(recente);
+      // Le reste du détail sert au traitement d'un signalement (EF-31).
+      expect(Object.keys(recente).sort()).toEqual(
+        [...CHAMPS_CHAUFFEUR, ...CHAMPS_ADMINISTRATION_EN_PLUS, 'transitions'].sort(),
+      );
+      expect(recente).toMatchObject({ id, clientId: client.id, etat: 'DEMANDEE', nbPlaces: 1 });
+      expect(recente.transitions).toHaveLength(1);
+
+      await commeAvant6C(id);
+      const ancienne = await lire();
+      verifierSansPoint(ancienne);
+      expect(await ecartAuTrace(ancienne.priseEnCharge)).toBeLessThan(1);
+      expect(await ecartAuTrace(ancienne.depose)).toBeLessThan(1);
+    },
+  );
+
   it('réservation d’avant 6-C (point du client enregistré tel quel) : point du tracé envoyé', async () => {
     const taxi = await fx.taxi(LIGNE);
     const [client] = await fx.clients(1);
     const id = await demander(client, taxi);
-    await pool.query(
-      `UPDATE reservation SET point_prise_en_charge = position_client,
-              point_depose = destination_client, position_client = NULL, destination_client = NULL,
-              marche_depart_m = NULL, marche_arrivee_m = NULL WHERE id = $1`,
-      [id],
-    );
+    await commeAvant6C(id);
     const r = await http().get(`/reservations/${id}`).set(bearer(taxi.chauffeur));
     expect(r.status).toBe(200);
     verifierVueChauffeur(r.body, ['transitions']);
@@ -228,14 +273,15 @@ describe('points exacts du client (6-E)', () => {
     expect(await ecartAuTrace(r.body.depose)).toBeLessThan(1);
   });
 
-  it('le client, lui, garde sa destination et ses distances de marche', async () => {
+  it('le client, lui, garde ses points et ses distances de marche ; un autre client a 404', async () => {
     const taxi = await fx.taxi(LIGNE);
-    const [client] = await fx.clients(1);
+    const [client, autre] = await fx.clients(2);
     const id = await demander(client, taxi);
     const r = await http().get(`/reservations/${id}`).set(bearer(client));
     expect(r.body.destinationClient.lat).toBeCloseTo(destination.lat, 6);
     expect(r.body.positionClient.lat).toBeCloseTo(position.lat, 6);
     expect(r.body.marcheArriveeM).toBeGreaterThan(30);
     expect(r.body.marcheDepartM).toBeGreaterThan(30);
+    expect((await http().get(`/reservations/${id}`).set(bearer(autre))).status).toBe(404);
   });
 });

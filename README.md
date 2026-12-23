@@ -573,7 +573,8 @@ Plan 6-C validé en version réduite (EF-29, EF-40, EF-41, RM-09, RM-16). Migrat
   le client. Le serveur calcule la montée et la descente sur le tracé de chaque ligne
   (`points_trajet`). `priseEnCharge` et `depose` sont donc des points du tracé ; les points d'origine
   sont dans `positionClient` et `destinationClient`, avec `marcheDepartM` et `marcheArriveeM`.
-  Depuis 6-E, le chauffeur ne les reçoit plus, ni par REST ni par WebSocket (`pourChauffeur`).
+  Depuis 6-E, seul le client les reçoit : ni le chauffeur (`pourChauffeur`, REST et WebSocket), ni
+  l'ADMIN et le SUPPORT (`pourAdministration`).
 - **Trajet croisé** (RM-09) : destination à plus de `corridor_m` (300 m) et au plus `marche_max_m`
   (500 m) du tracé. Le taxi ne fait aucun détour, le client finit à pied. Une ligne qui ne raccourcit
   pas la marche est écartée.
