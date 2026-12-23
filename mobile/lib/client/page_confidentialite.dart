@@ -31,6 +31,8 @@ class PageConfidentialite extends StatelessWidget {
           section(t.confDonneesTitre, t.confDonneesTexte),
           section(t.confUsageTitre, t.confUsageTexte),
           section(t.confChauffeurTitre, t.confChauffeurTexte),
+          // 6-E : carte en direct du back-office (EF-70, RM-25).
+          section(t.confAdministrationTitre, t.confAdministrationTexte),
           section(t.confConservationTitre, t.confConservationTexte),
           section(t.confDroitsTitre, t.confDroitsTexte),
           Text(t.confVersion, style: Theme.of(context).textTheme.bodySmall),

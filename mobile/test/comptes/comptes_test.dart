@@ -323,6 +323,28 @@ void main() {
       expect(find.text('Où allez-vous ?'), findsOneWidget);
     });
 
+    testWidgets('confidentialité : la carte de l’administrateur est annoncée (RM-25)', (
+      tester,
+    ) async {
+      await demarrer(tester, Saveur.client);
+      await tester.tap(find.byKey(const Key('lien-inscription')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('lien-confidentialite')));
+      await tester.pumpAndSettle();
+      final liste = find.byType(Scrollable).last;
+      await tester.scrollUntilVisible(
+        find.text("Ce que voit l'administration"),
+        200,
+        scrollable: liste,
+      );
+      expect(
+        find.textContaining('voit sur une carte la position des taxis en service'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Le support n\'y a pas accès.'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Version du 22/12/2026'), 200, scrollable: liste);
+    });
+
     testWidgets('profil puis suppression du compte, confirmée par le mot de passe', (tester) async {
       reponseConnexion = corpsConnexion();
       stockage.session = const SessionStockee(

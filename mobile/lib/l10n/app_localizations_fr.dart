@@ -903,6 +903,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre prénom, de l\'acceptation de la réservation jusqu\'à la dépose, et jamais votre numéro. Le CIN d\'un chauffeur n\'est visible que de l\'administration ; le support n\'en voit qu\'une partie.';
 
   @override
+  String get confAdministrationTitre => 'Ce que voit l\'administration';
+
+  @override
+  String get confAdministrationTexte =>
+      'L\'administrateur voit sur une carte la position des taxis en service, avec le numéro du taxi, sa ligne et ses places libres. Cette carte ne montre ni le nom ni le téléphone du chauffeur, ni l\'immatriculation. Le support n\'y a pas accès. La position des clients n\'y apparaît pas.';
+
+  @override
   String get confConservationTitre => 'Durées de conservation (provisoires)';
 
   @override
@@ -917,7 +924,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Vous avez un droit d\'accès, de rectification et d\'opposition, et vous pouvez supprimer votre compte depuis votre profil. Pour toute demande, contactez le support. Vous pouvez aussi saisir la CNDP (Commission nationale de contrôle de la protection des données à caractère personnel).';
 
   @override
-  String get confVersion => 'Version du 19/12/2026';
+  String get confVersion => 'Version du 22/12/2026';
 
   @override
   String get suppressionTitre => 'Supprimer mon compte';

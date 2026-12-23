@@ -3,4 +3,4 @@
  * la date du consentement (utilisateur.consentement_version). À changer en même temps que le
  * texte de la page dans les apps : un nouveau texte demande un nouveau consentement.
  */
-export const VERSION_CONFIDENTIALITE = '2026-12-19';
+export const VERSION_CONFIDENTIALITE = '2026-12-22';

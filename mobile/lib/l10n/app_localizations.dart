@@ -1454,6 +1454,18 @@ abstract class AppLocalizations {
   /// **'Votre prénom, de l\'acceptation de la réservation jusqu\'à la dépose, et jamais votre numéro. Le CIN d\'un chauffeur n\'est visible que de l\'administration ; le support n\'en voit qu\'une partie.'**
   String get confChauffeurTexte;
 
+  /// No description provided for @confAdministrationTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce que voit l\'administration'**
+  String get confAdministrationTitre;
+
+  /// No description provided for @confAdministrationTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'L\'administrateur voit sur une carte la position des taxis en service, avec le numéro du taxi, sa ligne et ses places libres. Cette carte ne montre ni le nom ni le téléphone du chauffeur, ni l\'immatriculation. Le support n\'y a pas accès. La position des clients n\'y apparaît pas.'**
+  String get confAdministrationTexte;
+
   /// No description provided for @confConservationTitre.
   ///
   /// In fr, this message translates to:
@@ -1481,7 +1493,7 @@ abstract class AppLocalizations {
   /// No description provided for @confVersion.
   ///
   /// In fr, this message translates to:
-  /// **'Version du 19/12/2026'**
+  /// **'Version du 22/12/2026'**
   String get confVersion;
 
   /// No description provided for @suppressionTitre.
