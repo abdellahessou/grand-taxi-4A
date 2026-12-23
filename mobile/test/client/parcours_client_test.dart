@@ -232,14 +232,77 @@ void main() {
     expect(find.text('Le taxi n° 142 est arrivé'), findsOneWidget);
   });
 
-  testWidgets('6-E : « taxi en déviation » reçu à la connexion, avant la lecture de la réservation', (
+  testWidgets(
+    '6-E : « taxi en déviation » reçu à la connexion, avant la lecture de la réservation',
+    (tester) async {
+      // Même cas que ci-dessus pour RM-16 : le bandeau doit être là dès que le suivi s'ouvre.
+      await app.demarrer(tester);
+      app.prise.pousser('taxi:deviation', {'serviceId': 's-1', 'reservationId': 'r-1'});
+      await pousserEtat(tester, 'ACCEPTEE');
+      expect(find.byKey(const Key('bandeau-deviation')), findsOneWidget);
+    },
+  );
+
+  testWidgets('6-E : déviation d’un autre taxi reçue avant la réservation : ignorée', (
     tester,
   ) async {
-    // Même cas que ci-dessus pour RM-16 : le bandeau doit être là dès que le suivi s'ouvre.
+    await app.demarrer(tester);
+    // Autre réservation, puis bonne réservation mais autre taxi.
+    app.prise.pousser('taxi:deviation', {'serviceId': 's-2', 'reservationId': 'r-9'});
+    app.prise.pousser('taxi:deviation', {'serviceId': 's-2', 'reservationId': 'r-1'});
+    await pousserEtat(tester, 'ACCEPTEE');
+    expect(find.text('Le taxi n° 142 arrive'), findsOneWidget);
+    expect(find.byKey(const Key('bandeau-deviation')), findsNothing);
+  });
+
+  testWidgets('6-E : un événement d’un autre taxi n’efface pas la déviation du bon taxi', (
+    tester,
+  ) async {
     await app.demarrer(tester);
     app.prise.pousser('taxi:deviation', {'serviceId': 's-1', 'reservationId': 'r-1'});
+    app.prise.pousser('taxi:retour-ligne', {'serviceId': 's-2', 'reservationId': 'r-9'});
+    app.prise.pousser('taxi:retour-ligne', {'serviceId': 's-2', 'reservationId': 'r-1'});
     await pousserEtat(tester, 'ACCEPTEE');
     expect(find.byKey(const Key('bandeau-deviation')), findsOneWidget);
+
+    // Même règle une fois la réservation affichée.
+    app.prise.pousser('taxi:retour-ligne', {'serviceId': 's-2', 'reservationId': 'r-1'});
+    await pousserEtat(tester, 'EN_APPROCHE');
+    expect(find.byKey(const Key('bandeau-deviation')), findsOneWidget);
+  });
+
+  testWidgets(
+    '6-E : « retour sur la ligne » à la connexion, sans déviation vue : rien ne s’affiche',
+    (tester) async {
+      courante = reservationApi(etat: 'ACCEPTEE');
+      await app.demarrer(tester);
+      List<String?> textes() =>
+          tester.widgetList<Text>(find.byType(Text)).map((w) => w.data).toList();
+      final avant = textes();
+      app.prise.pousser('taxi:retour-ligne', {'serviceId': 's-1', 'reservationId': 'r-1'});
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('bandeau-deviation')), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(textes(), avant, reason: 'aucun texte ajouté à l’écran');
+    },
+  );
+
+  testWidgets('6-E : déviation affichée, puis retour pendant une coupure : le bandeau disparaît', (
+    tester,
+  ) async {
+    courante = reservationApi(etat: 'ACCEPTEE');
+    await app.demarrer(tester);
+    app.prise.pousser('taxi:deviation', {'serviceId': 's-1', 'reservationId': 'r-1'});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bandeau-deviation')), findsOneWidget);
+
+    app.prise.emettre('disconnect', 'transport close');
+    await tester.pump();
+    app.prise.emettre('connect');
+    app.prise.pousser('taxi:retour-ligne', {'serviceId': 's-1', 'reservationId': 'r-1'});
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bandeau-deviation')), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('EF-65 : immatriculation en grand de l’acceptation à la dépose, rappel au point', (
