@@ -242,8 +242,11 @@ class PrevisionDemande {
   id : bigint <<PK>>
   ligne_id : UUID <<FK>>
   creneau_debut : timestamptz
-  passagers_prevus : numeric
+  demandes_prevues : numeric
   version_modele : varchar
+  --
+  {field} UNIQUE (ligne_id,
+  {field} creneau_debut, version_modele)
 }
 
 class AppareilNotification {

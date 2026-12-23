@@ -213,7 +213,7 @@ Le modèle sépare deux choses : les données durables dans PostgreSQL + PostGIS
 | `transition_etat` | Chaque changement d'état, avec l'acteur et l'heure | Traçabilité pour le support, données pour les statistiques, preuve pour les tests |
 | `evaluation`, `signalement` | Note de 1 à 5 par réservation, signalements | EF-11, EF-12, modération |
 | `parametre` | Seuils : expiration, corridor, marche maximale, déviation, attente | EF-29 : modifiables sans redéployer |
-| `prevision_demande` | Passagers prévus par ligne et créneau, version du modèle | Sortie du module IA, lue par le back-office et l'app chauffeur |
+| `prevision_demande` | Demandes prévues par ligne et créneau d'une heure, version du modèle ; une seule prévision par ligne, créneau et version (migration 019) | Sortie du module IA, lue par le back-office et l'app chauffeur |
 | `appareil_notification` | Jeton FCM par appareil | Notifications en arrière-plan |
 
 ### Décisions de conception
