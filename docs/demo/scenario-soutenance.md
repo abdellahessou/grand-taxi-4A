@@ -1,7 +1,8 @@
 # Scénario de démonstration (soutenance)
 
-Partie 5E. Un seul émulateur porte les deux apps (D7 a) ; l'autre partie de chaque course est
-jouée par le simulateur. Durée visée : 10 à 12 minutes.
+Durée : 5 minutes. Un seul émulateur porte les deux apps (D7 a) ; l'autre partie de chaque course
+est jouée par le simulateur. Les durées ci-dessous sont prévues, pas encore mesurées : une
+répétition chronométrée les confirmera ou les corrigera.
 
 ## Préparation (la veille)
 
@@ -9,26 +10,45 @@ jouée par le simulateur. Durée visée : 10 à 12 minutes.
 |---|---|
 | Fichiers Firebase | `secrets/firebase-admin.json`, `mobile/android/app/src/client/google-services.json`, `mobile/android/app/src/chauffeur/google-services.json` (hors Git) |
 | `.env` | `FIREBASE_IDENTIFIANTS=../secrets/firebase-admin.json`, comptes `DEMO_*` et `ADMIN_*` remplis |
-| Comptes | `cd backend` puis `npm run creer:admin -- ADMIN` et `npm run creer:comptes-demo` |
+| Base propre | README, « Repartir de zéro » : sauvegarde, puis base recréée avec l'historique et la prévision |
 | Émulateur | `flutter emulators --launch pixel` |
 | Apps | `.\scripts\demo\lancer-demo.ps1 -Installer`, puis connexion dans chaque app avec son compte de démo |
 | Contrôle | `.\scripts\demo\mesurer-enf07.ps1` : noter la médiane et le p95 pour le rapport |
+| Secours | filmer une répétition complète et garder la vidéo sur le poste |
 
-Le jour même : Docker Desktop lancé, émulateur démarré, réseau vérifié. En secours, garder la
-vidéo de la répétition.
+## Juste avant de passer
+
+1. Docker Desktop, émulateur et réseau vérifiés. Les deux apps sont connectées, aucun service n'est
+   ouvert dans l'app chauffeur.
+2. Une fenêtre de navigateur avec seulement le back-office (`http://localhost:8080`, compte ADMIN),
+   sur « Carte en direct ».
+3. Terminal 1, dans `backend/` : `npm run simulateur -- --attente-station-s 40 --duree-min 30`. Il remplit la carte.
+4. Terminal 2, à la racine : `.\scripts\demo\lancer-demo.ps1`. Le script attend « Entrée ».
+5. Diapositive du test de concurrence prête.
 
 ## Déroulé
 
-| # | Ce qu'on montre | Action | Exigences |
+| Temps | Ce qu'on montre | Action | Exigences |
 |---|---|---|---|
-| 1 | Back-office : chauffeur et véhicule validés, ligne Agdal → Hay Riad sur la carte | `http://localhost:8080`, compte ADMIN | EF-27, EF-28 |
-| 2 | Recherche et réservation côté client, places libres en direct | `.\scripts\demo\lancer-demo.ps1 -Scenario client`, puis réserver le taxi simulé | EF-05 à EF-10 |
-| 3 | Notification « Demande acceptée » app en arrière-plan, appui qui rouvre le suivi | automatique (le script appuie sur Accueil) | EF-13, ENF-07 |
-| 4 | Suivi du taxi, « Taxi en approche », prise en charge, fin de course, note | laisser rouler le simulateur | EF-11, EF-12, EF-14 |
-| 5 | App chauffeur : service ouvert sur la ligne, gros boutons | ouvrir l'app chauffeur, déclarer la ligne ; `.\scripts\emulateur\trajet-chauffeur.ps1 -Ligne 'Agdal → Hay Riad'` dans un autre terminal | EF-15 à EF-18 |
-| 6 | « Nouvelle demande » avec son, app en arrière-plan, appui puis Accepter | `.\scripts\demo\lancer-demo.ps1 -Scenario chauffeur` | EF-19, D4 a |
-| 7 | Statistiques et paramètre d'expiration dans le back-office | onglets Statistiques et Paramètres | EF-29, EF-30 |
-| 8 | Mesure ENF-07 (résultats de la veille) et test de concurrence ENF-01 | diapositive | ENF-01, ENF-07 |
+| 0:00 à 0:30 | Le problème : des places libres et des clients sur la même ligne, sans moyen de se trouver. La carte en direct des taxis | back-office, « Carte en direct » ; à la fin, `Ctrl+C` dans le terminal 1 et « Entrée » dans le terminal 2 | EF-70 |
+| 0:30 à 1:15 | Recherche vers Hay Riad, liste avec places libres, attente et tarif, réservation de 2 places | app client : choisir le taxi simulé, réserver | EF-03, EF-04, EF-05, EF-13 |
+| 1:15 à 2:30 | « Demande acceptée » avec l'app en arrière-plan, appui qui rouvre le suivi, numéro et immatriculation du taxi, « Taxi en approche » | le script appuie sur Accueil ; toucher la notification | EF-06, EF-07, EF-09, EF-65, ENF-07 |
+| 2:30 à 3:00 | À bord : « Prix à payer au chauffeur », puis « Je descends ici », écran de fin et note | app client | EF-11, EF-79, RM-17, RM-23 |
+| 3:00 à 3:45 | Service ouvert sur Agdal → Hay Riad, « Nouvelle demande » avec le son, ACCEPTER en un appui | app chauffeur, puis « Entrée » dans le terminal 2 ; toucher la notification | EF-15, EF-16, EF-17, ENF-09 |
+| 3:45 à 4:25 | Demande prévue à côté de la demande réelle, semaine du 14/12 au 20/12, erreurs du modèle et des deux références | back-office, « Statistiques » | EF-30, EF-45 |
+| 4:25 à 5:00 | Concurrence : 100 essais où 50 clients visent la dernière place, 0 surréservation | diapositive | ENF-01, RM-01 |
+
+Le créneau de 1:15 à 2:30 dépend du taxi simulé. Il attend la réservation à 400 m du client, accepte
+en 3 à 8 s, puis roule entre 20 et 30 km/h : 48 s à 1 min 12 pour 400 m, et 10 s d'arrêt avant la
+montée. Un essai sur une base à part, sans émulateur, a donné 74 s entre la réservation et la montée.
+Le pire cas fait 1 min 30 : pour gagner du temps, `-DistanceM 300` rapproche le taxi.
+
+La flotte simulée doit être arrêtée avant la recherche, sinon ses taxis apparaissent aussi dans la
+liste. Le service du chauffeur s'ouvre seulement à 3:00 : les deux apps partagent le GPS de
+l'émulateur, et un service ouvert plus tôt mettrait le taxi du chauffeur au même endroit que le client.
+
+Après la dépose, le script attend la note (60 s au plus), puis supprime le taxi simulé et sa course.
+Noter avant de passer à la suite.
 
 ## Points à dire
 
@@ -46,4 +66,4 @@ vidéo de la répétition.
 | « Aucun jeton FCM pour le compte DEMO_… » | app pas connectée, ou APK sans google-services.json | se reconnecter ; reconstruire avec `-Installer` |
 | Pas de notification, API sans erreur | FIREBASE_IDENTIFIANTS vide (journal seulement) | remplir `.env`, `docker compose up -d backend` |
 | Pas de son sur « Nouvelle demande » | canal créé avant la copie du son, ou mode silencieux | désinstaller puis réinstaller l'app chauffeur |
-| Le taxi de démo n'est pas trouvé | taxi encore à la station : il n'est proposé qu'aux clients à moins de 150 m de la station (RM-11) | placer le client à la station, ou laisser rouler `trajet-chauffeur.ps1` au-delà de 300 m |
+| Le taxi de démo n'est pas trouvé | taxi encore à la station : il n'est proposé qu'aux clients à moins de 150 m de la station (RM-11) | scénario client : `-DistanceM` au plus 2100 ; scénario chauffeur : faire rouler `trajet-chauffeur.ps1` au-delà de 300 m |

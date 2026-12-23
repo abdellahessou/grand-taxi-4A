@@ -7,7 +7,7 @@
   sur l'émulateur, puis joue les scénarios avec le simulateur (npm run demo:notifications) :
   - client : vous réservez dans l'app client le taxi simulé ; dès la demande, l'app passe en
     arrière-plan ; le taxi accepte puis fait la course, et les notifications arrivent. Un appui
-    sur l'une d'elles rouvre le suivi.
+    sur l'une d'elles rouvre le suivi. Le taxi attend la demande à -DistanceM mètres de vous.
   - chauffeur : votre service est ouvert dans l'app chauffeur (GPS qui roule avec
     scripts/emulateur/trajet-chauffeur.ps1) ; l'app passe en arrière-plan, un client simulé
     vous réserve, et « Nouvelle demande » arrive avec le son du canal « Demandes ».
@@ -18,12 +18,15 @@
 .EXAMPLE
   .\scripts\demo\lancer-demo.ps1 -Installer
   .\scripts\demo\lancer-demo.ps1 -Scenario client
+  .\scripts\demo\lancer-demo.ps1 -Scenario client -DistanceM 600
   .\scripts\demo\lancer-demo.ps1 -Scenario chauffeur
 #>
 param(
   [ValidateSet('client', 'chauffeur', 'les-deux')]
   [string]$Scenario = 'les-deux',
   [switch]$Installer,
+  [ValidateRange(200, 2100)]
+  [int]$DistanceM = 400,
   [string]$Appareil = 'emulator-5554',
   [string]$ApiUrl = 'http://localhost:3000'
 )
@@ -68,7 +71,7 @@ try {
       } else {
         Read-Host 'Scénario chauffeur : service ouvert dans l''app chauffeur, taxi sorti de la station, puis Entrée'
       }
-      npm run demo:notifications -- --scenario $s
+      npm run demo:notifications -- --scenario $s --distance-m $DistanceM
       if ($LASTEXITCODE -ne 0) { throw "Scénario $s en échec." }
     }
   } finally {

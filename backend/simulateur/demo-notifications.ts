@@ -18,7 +18,7 @@ import {
 import { Contexte, Horloge, statistiquesVides } from './contexte';
 import { Coord, pointA } from './geometrie';
 import { centile, generateur, lireHeure } from './modele';
-import { DEFAUTS } from './options';
+import { ABSCISSE_CLIENT_DEMO_M, DEFAUTS, lireDistanceDemo } from './options';
 import { ETATS_TERMINAUX, ReservationApi, TaxiSimule } from './taxi';
 
 /*
@@ -26,7 +26,7 @@ import { ETATS_TERMINAUX, ReservationApi, TaxiSimule } from './taxi';
  * deux apps installées et les comptes de démo (npm run creer:comptes-demo). L'autre partie de
  * la course est jouée par le simulateur.
  *
- *   npm run demo:notifications -- --scenario client      app client en arrière-plan
+ *   npm run demo:notifications -- --scenario client [--distance-m 400]   app client en arrière-plan
  *   npm run demo:notifications -- --scenario chauffeur   app chauffeur en arrière-plan
  *   npm run mesure:enf07 [-- --n 20]                     ENF-07, 95e centile corrigé
  *
@@ -81,7 +81,13 @@ async function idDemo(p: Pool, role: 'CLIENT' | 'CHAUFFEUR'): Promise<string> {
 }
 
 /** Taxi simulé qui accepte toutes les demandes (3 à 8 s de réaction, comme en démo 4D). */
-async function taxiSimule(p: Pool, api: Api, ligne: LigneSimulee, lignes: LigneSimulee[]) {
+async function taxiSimule(
+  p: Pool,
+  api: Api,
+  ligne: LigneSimulee,
+  lignes: LigneSimulee[],
+  depart = { places: 2, abscisse: 0, jusquaDemande: false },
+) {
   const { jwt, dureeS } = signeur();
   const c = await p.connect();
   let cree;
@@ -113,7 +119,7 @@ async function taxiSimule(p: Pool, api: Api, ligne: LigneSimulee, lignes: LigneS
     cree.vehiculeId,
     ligne,
     ctx,
-    { places: 2, abscisse: 0 },
+    depart,
   );
   await taxi.demarrer();
   taxi.lancer();
@@ -124,14 +130,27 @@ async function taxiSimule(p: Pool, api: Api, ligne: LigneSimulee, lignes: LigneS
  * Scénario 1 : le client (humain, app client) réserve le taxi simulé ; dès que la demande
  * arrive, l'app passe en arrière-plan ; le taxi accepte, puis fait la course : « Demande
  * acceptée », « Taxi en approche »… arrivent en notifications. Un appui rouvre le suivi.
+ * Le taxi attend la demande à distanceM du client, puis roule : le temps passé à chercher et à
+ * réserver ne change pas la durée de l'approche (400 m : 48 s à 30 km/h, 1 min 12 à 20 km/h).
  */
-async function scenarioClient(p: Pool, api: Api, ligne: LigneSimulee, lignes: LigneSimulee[]) {
+async function scenarioClient(
+  p: Pool,
+  api: Api,
+  ligne: LigneSimulee,
+  lignes: LigneSimulee[],
+  distanceM: number,
+) {
   await idDemo(p, 'CLIENT');
-  const attente = pointA(ligne.trace, ligne.cumul, Math.min(2500, ligne.longueurM / 2));
+  const attente = pointA(ligne.trace, ligne.cumul, ABSCISSE_CLIENT_DEMO_M);
   gps(attente);
   log(`GPS de l'émulateur placé sur « ${ligne.nom} », à 2,5 km de la station`);
-  const taxi = await taxiSimule(p, api, ligne, lignes);
-  log('Taxi simulé en route. Dans l’app client : chercher un taxi vers Hay Riad, puis réserver.');
+  const taxi = await taxiSimule(p, api, ligne, lignes, {
+    places: 2,
+    abscisse: ABSCISSE_CLIENT_DEMO_M - distanceM,
+    jusquaDemande: true,
+  });
+  log(`Taxi simulé arrêté à ${distanceM} m du client, il part à la première demande.`);
+  log('Dans l’app client : chercher un taxi vers Hay Riad, puis réserver.');
   let id: string | null = null;
   const limite = Date.now() + 10 * 60_000;
   while (!id && Date.now() < limite) {
@@ -150,6 +169,19 @@ async function scenarioClient(p: Pool, api: Api, ligne: LigneSimulee, lignes: Li
     await pause(1000);
     const r = await p.query<{ etat: string }>('SELECT etat FROM reservation WHERE id = $1', [id]);
     if (r.rows[0].etat !== etat) log(`Réservation → ${(etat = r.rows[0].etat)}`);
+  }
+  // La course est supprimée à la fin du script : laisser le temps de montrer le prix et de noter.
+  if (etat === 'TERMINEE') {
+    log('Noter le chauffeur dans l’app : le script attend la note, 60 s au plus.');
+    const finNote = Date.now() + 60_000;
+    let notee = false;
+    while (!notee && Date.now() < finNote) {
+      await pause(1000);
+      const r = await p.query('SELECT 1 FROM evaluation WHERE reservation_id = $1', [id]);
+      notee = r.rows.length > 0;
+    }
+    log(notee ? 'Note reçue.' : 'Pas de note reçue.');
+    if (notee) await pause(5000);
   }
   await taxi.terminer();
 }
@@ -372,8 +404,9 @@ async function principal(): Promise<number> {
       return await mesurerEnf07(p, api, ligne, lignes, n);
     }
     const scenario = val('scenario');
-    if (scenario === 'client') await scenarioClient(p, api, ligne, lignes);
-    else if (scenario === 'chauffeur') await scenarioChauffeur(p, api, lignes);
+    if (scenario === 'client') {
+      await scenarioClient(p, api, ligne, lignes, lireDistanceDemo(val('distance-m')));
+    } else if (scenario === 'chauffeur') await scenarioChauffeur(p, api, lignes);
     else throw new Error('--scenario client|chauffeur, ou --enf07');
     return 0;
   } finally {

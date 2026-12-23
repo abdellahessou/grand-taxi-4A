@@ -104,8 +104,13 @@ export class TaxiSimule {
     /**
      * Point de départ déjà sur la ligne (démo, démarrage en régime établi du mode direct) :
      * places occupées et abscisse. null : attente à la station puis départ plein.
+     * jusquaDemande : arrêté à cette abscisse jusqu'à la première demande (démo sur émulateur).
      */
-    private readonly depart: { places: number; abscisse: number } | null = null,
+    private readonly depart: {
+      places: number;
+      abscisse: number;
+      jusquaDemande?: boolean;
+    } | null = null,
   ) {}
 
   /** Abscisse (m) du taxi sur sa ligne, d'après le simulateur. */
@@ -207,6 +212,10 @@ export class TaxiSimule {
       this.abscisse = this.depart.abscisse;
       for (const a of this.ligne.arrets) {
         if (a.abscisseM < this.abscisse) this.arretsFaits.add(a.ordre);
+      }
+      if (this.depart.jusquaDemande) {
+        await this.envoyer(0);
+        while (!this.arreter && this.suivies.size === 0) await this.immobile(2);
       }
     }
     let premiereStation = this.depart === null;
