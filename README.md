@@ -665,6 +665,7 @@ npm run lint
 npm test                # tests unitaires, sans base
 npm run test:int        # tests d'intégration, sur la base de test grandtaxi_test
 npm run test:concurrence  # ENF-01 : 100 essais de 50 clients sur la dernière place
+npm run test:e2e        # vraies apps sur l'émulateur, voir mobile/README.md
 ```
 
 **Base de test séparée.** `test:int` et `test:concurrence` ne touchent jamais la base de

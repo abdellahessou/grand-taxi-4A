@@ -4,6 +4,15 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Tests de bout en bout (npm run test:e2e, dans backend/) : ORG_GRADLE_PROJECT_BOUT_EN_BOUT=true
+// donne aux apps un autre identifiant (….e2e) et retire Firebase, pour ne pas remplacer l'app
+// de démo et sa session sur l'émulateur. Nom en majuscules : sous Windows, l'outil flutter
+// transmet les variables d'environnement en majuscules. Même effet pour un « flutter test
+// integration_test » tapé à la main : son point d'entrée s'appelle listener_N.dart.
+val boutEnBout = providers.gradleProperty("BOUT_EN_BOUT").isPresent ||
+    providers.gradleProperty("target").getOrElse("").contains(Regex("listener_\\d+\\.dart$"))
+val suffixeTest = if (boutEnBout) ".e2e" else ""
+
 android {
     namespace = "ma.emsi.grandtaxi"
     compileSdk = flutter.compileSdkVersion
@@ -36,12 +45,12 @@ android {
     productFlavors {
         create("client") {
             dimension = "app"
-            applicationIdSuffix = ".client"
+            applicationIdSuffix = ".client$suffixeTest"
             manifestPlaceholders["nomApp"] = "Grand Taxi"
         }
         create("chauffeur") {
             dimension = "app"
-            applicationIdSuffix = ".chauffeur"
+            applicationIdSuffix = ".chauffeur$suffixeTest"
             manifestPlaceholders["nomApp"] = "Grand Taxi Chauffeur"
         }
     }
@@ -70,7 +79,7 @@ flutter {
 // fichiers construit les deux APK, sans notifications push. Si une seule saveur a le sien,
 // l'autre se construit quand même (WARN) et tourne sans notifications.
 val saveursFirebase = listOf("client", "chauffeur").filter {
-    file("src/$it/google-services.json").exists()
+    !boutEnBout && file("src/$it/google-services.json").exists()
 }
 if (saveursFirebase.isNotEmpty()) {
     apply(plugin = "com.google.gms.google-services")

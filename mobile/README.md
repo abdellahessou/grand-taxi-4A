@@ -257,6 +257,33 @@ demande jusqu'à la dépose, annulation par le client, bouton d'abandon à l'arr
 terminus puis ligne du sens inverse. La CI (job `mobile`) lance
 les mêmes commandes avec Flutter 3.50.3, plus un build web des deux points d'entrée.
 
+### Tests de bout en bout sur l'émulateur
+
+Les vraies apps, avec leurs vrais écrans et le GPS de l'émulateur, parlent à une vraie API. Il faut
+Docker et l'émulateur allumés. Depuis `backend/` :
+
+```powershell
+npm run test:e2e                                  # les deux apps, environ 15 minutes
+npm run test:e2e -- --app client                  # une seule app
+npm run test:e2e -- --app client --cas "parcours" # les cas dont le nom contient ce texte
+```
+
+La commande recrée la base `grandtaxi_e2e_test`, lance un Redis et une API à part (ports 6390 et
+3100 à 3102), puis exécute `integration_test/client_test.dart` et `chauffeur_test.dart`. L'autre rôle
+de la course est joué par `backend/test/e2e/pilote.ts`, qui coupe aussi le réseau et relit la base.
+À la fin, un tableau donne le résultat et la durée de chaque cas.
+
+- **Base de développement protégée.** Le lancement est refusé si l'adresse vise la base ou le Redis
+  de développement, le port 3000 ou un port déjà pris (`backend/test/e2e/garde.ts`). L'app refuse
+  aussi une adresse absente ou sur le port 3000 : un `flutter test integration_test` tapé à la main
+  s'arrête avant d'ouvrir l'écran de connexion.
+- **Apps de démo conservées.** Les apps de test ont un autre identifiant (`….client.e2e`,
+  `….chauffeur.e2e`) et sont désinstallées à la fin.
+- **Aucun seuil modifié.** Expiration (30 s), client absent (2 min), taxi perdu (20 s puis 180 s) :
+  les tests attendent les vrais délais. Firebase et OSRM sont coupés.
+- **Pas dans la CI**, qui n'a pas d'émulateur : elle analyse ces fichiers et teste la protection
+  (`test/e2e/`, `backend/test/unit/garde-e2e.spec.ts`), sans lancer les parcours.
+
 ### Contrôle intelligent des applications (Windows 11)
 
 Le 15/12/2026, le contrôle intelligent des applications a bloqué

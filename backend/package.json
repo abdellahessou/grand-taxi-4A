@@ -30,6 +30,7 @@
     "mesure:enf07": "tsx --env-file-if-exists=../.env simulateur/demo-notifications.ts --enf07",
     "mesure:classement": "tsx --env-file-if-exists=../.env simulateur/sonde-classement.ts",
     "mesure:projection": "tsx --env-file-if-exists=../.env scripts/mesurer-projection.ts",
+    "test:e2e": "tsx --env-file-if-exists=../.env test/e2e/lancer.ts",
     "prevision": "tsx --env-file-if-exists=../.env scripts/prevoir-demande.ts",
     "prevision:evaluer": "tsx --env-file-if-exists=../.env scripts/evaluer-prevision.ts"
   },
