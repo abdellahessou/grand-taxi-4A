@@ -7,11 +7,6 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { configurerApp } from '../../src/app.setup';
 import { JetonsService } from '../../src/auth/jetons.service';
-import {
-  VERSION_MODELE,
-  VERSION_REFERENCE_JOUR,
-  VERSION_REFERENCE_TYPE,
-} from '../../src/prevision/versions';
 import { REDIS } from '../../src/redis/redis.module';
 import { Compte, Fixtures, Points, Taxi } from '../support/fixtures';
 
@@ -447,7 +442,6 @@ describe('EF-30 : statistiques (D7 a, heure UTC)', () => {
     expect(s.body.parLigne).toEqual([
       expect.objectContaining({ ligneId, nom: LIGNE, total: 2, refusees: 1, tauxRefus: 50 }),
     ]);
-    expect(s.body.prevision).toEqual([]);
 
     const veille = await http()
       .get('/admin/statistiques')
@@ -459,29 +453,6 @@ describe('EF-30 : statistiques (D7 a, heure UTC)', () => {
       .query({ du: '2026-10-06', au: '2026-10-05' })
       .set(bearer(admin));
     expect(inverse.status).toBe(400);
-  });
-
-  it('EF-45 : prévision du modèle seulement, sans additionner les références', async () => {
-    // Jour isolé, loin des autres données ; les lignes ajoutées sont retirées à la fin.
-    const ajouter = (heure: string, demandes: number, version: string) =>
-      pool.query(
-        `INSERT INTO prevision_demande (ligne_id, creneau_debut, demandes_prevues, version_modele)
-         VALUES ($1, $2, $3, $4)`,
-        [ligneId, `2031-03-03T${heure}:00:00Z`, demandes, version],
-      );
-    try {
-      await ajouter('08', 4.5, VERSION_MODELE);
-      await ajouter('08', 9, VERSION_REFERENCE_JOUR);
-      await ajouter('08', 7, VERSION_REFERENCE_TYPE);
-      const s = await http()
-        .get('/admin/statistiques')
-        .query({ du: '2031-03-03', au: '2031-03-03', ligneId })
-        .set(bearer(admin));
-      expect(s.status).toBe(200);
-      expect(s.body.prevision).toEqual([{ ligneId, heure: 8, passagers: 4.5 }]);
-    } finally {
-      await pool.query(`DELETE FROM prevision_demande WHERE creneau_debut::date = '2031-03-03'`);
-    }
   });
 });
 

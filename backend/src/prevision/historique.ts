@@ -1,6 +1,12 @@
 import type { Pool, PoolClient } from 'pg';
 import { completer, creneauxEntre, HEURE_MS, JOUR_MS, Observation } from './creneaux';
 
+/**
+ * Mode historique du simulateur (EF-48) : préfixe à part, pour qu'un lancement du mode direct
+ * n'efface pas l'historique généré pour le module IA. Recréé à chaque génération.
+ */
+export const PREFIXE_HISTORIQUE = '+212699911';
+
 export interface Historique {
   lignes: { id: string; nom: string }[];
   /** Tous les créneaux servis de l'historique, y compris ceux sans demande. */

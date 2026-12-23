@@ -122,8 +122,38 @@ export interface Statistiques {
     tauxRefus: number;
   }[];
   parCreneau: { ligneId: string; heure: number; total: number }[];
-  prevision: { ligneId: string; heure: number; passagers: number }[];
 }
+
+/** EF-45 (6-E) : MAE du modèle et des deux références, en demandes par heure et par ligne. */
+export interface Erreurs {
+  modele: number;
+  referenceJour: number;
+  referenceType: number;
+}
+
+/** Créneau d'une heure ; sans « reelles » pour les jours qui suivent l'historique. */
+export interface CreneauPrevu {
+  ligneId: string;
+  debut: string;
+  prevues: number;
+  reelles?: number;
+}
+
+export interface SemainePrevue {
+  du: string;
+  au: string;
+  creneaux: CreneauPrevu[];
+}
+
+export type PrevisionDemande =
+  | { etat: 'AUCUNE' | 'PERIMEE' }
+  | {
+      etat: 'PRETE';
+      lignes: { id: string; nom: string }[];
+      mae: { global: Erreurs; parLigne: ({ ligneId: string } & Erreurs)[] };
+      test: SemainePrevue;
+      suivante: SemainePrevue;
+    };
 
 export interface Compte {
   id: string;

@@ -13,6 +13,7 @@ import {
   StatutSignalementDto,
   ValeurParametreDto,
 } from './dto/backoffice.dto';
+import { PrevisionService } from './prevision.service';
 
 /**
  * Partie 5D. HR-9 / P5 : le support partage le back-office avec des droits réduits ;
@@ -23,6 +24,7 @@ export class BackofficeController {
   constructor(
     private readonly bo: BackofficeService,
     private readonly carte: CarteService,
+    private readonly prevision: PrevisionService,
   ) {}
 
   @Roles('ADMIN', 'SUPPORT')
@@ -85,6 +87,13 @@ export class BackofficeController {
   @Get('statistiques')
   statistiques(@Query() f: FiltreStatistiquesDto) {
     return this.bo.statistiques(f.du, f.au, f.ligneId);
+  }
+
+  /** EF-45 (6-E) : prévision et demande de l'historique simulé, MAE calculées depuis la base. */
+  @Roles('ADMIN')
+  @Get('previsions')
+  previsions() {
+    return this.prevision.demande();
   }
 
   @Roles('ADMIN')

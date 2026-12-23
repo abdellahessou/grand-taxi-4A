@@ -13,11 +13,8 @@ import { abscisses, Coord } from './geometrie';
 export const PREFIXE_SIMULATEUR = '+21269991';
 /** Mode direct et démo : comptes recréés à chaque lancement. */
 export const PREFIXE_DIRECT = '+212699910';
-/**
- * Mode historique (EF-48) : préfixe à part, pour qu'un lancement du mode direct n'efface pas
- * l'historique généré pour le module IA. Recréé à chaque génération.
- */
-export const PREFIXE_HISTORIQUE = '+212699911';
+/** Mode historique (EF-48) : défini côté API, qui lit ces comptes pour la prévision (6-E). */
+export { PREFIXE_HISTORIQUE } from '../src/prevision/historique';
 /** Mesure ENF-03 : comptes à part, supprimés à la fin de chaque mesure. */
 export const PREFIXE_MESURE = '+21269992';
 

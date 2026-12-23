@@ -3,7 +3,6 @@ import { Role } from '../auth/types';
 import { masquerCin } from '../commun/cin';
 import { DatabaseService } from '../database/database.module';
 import { ParametresService } from '../parametres/parametres.service';
-import { VERSION_MODELE } from '../prevision/versions';
 import { recalculerNoteMoyenne } from '../reservations/apres-course.service';
 import { StatutSignalement } from './dto/backoffice.dto';
 
@@ -307,21 +306,6 @@ export class BackofficeService {
         ORDER BY 1, 2`,
       params,
     );
-    // EF-45 (6-E) : prévision du modèle seulement ; les références ont leur propre version. Vide
-    // tant que le script de prévision n'a pas été lancé. La clé « passagers » de la réponse est
-    // gardée jusqu'à la page du back-office : elle contient un nombre de demandes.
-    const prevision = await this.db.query(
-      `SELECT ligne_id AS "ligneId",
-              extract(hour FROM creneau_debut AT TIME ZONE 'UTC')::int AS heure,
-              sum(demandes_prevues)::float AS passagers
-         FROM prevision_demande
-        WHERE creneau_debut >= $1::date AND creneau_debut < $2::date + 1
-          AND ($3::uuid IS NULL OR ligne_id = $3)
-          AND version_modele = $4
-        GROUP BY 1, 2
-        ORDER BY 1, 2`,
-      [...params, VERSION_MODELE],
-    );
     const taux = (n: number, total: number) =>
       total === 0 ? 0 : Math.round((n / total) * 1000) / 10;
     const lignes = parLigne.rows as {
@@ -344,7 +328,6 @@ export class BackofficeService {
         tauxRefus: taux(l.refusees, l.total),
       })),
       parCreneau: parCreneau.rows,
-      prevision: prevision.rows,
     };
   }
 

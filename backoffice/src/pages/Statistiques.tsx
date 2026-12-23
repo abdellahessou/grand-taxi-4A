@@ -5,7 +5,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -15,20 +14,20 @@ import type { LigneResume, Statistiques } from '../api/types';
 import { useApi } from '../auth/session';
 import { Etat } from '../commun/Etat';
 import { jourUtc } from '../commun/format';
+import { SectionPrevision } from './PrevisionDemande';
 
 /** 24 créneaux d'une heure (heure de Rabat = UTC, décision de 4D). */
-export function creneaux(s: Statistiques): { heure: string; reservations: number; prevision: number }[] {
+export function creneaux(s: Statistiques): { heure: string; reservations: number }[] {
   return Array.from({ length: 24 }, (_, h) => ({
     heure: `${String(h).padStart(2, '0')}h`,
     reservations: s.parCreneau.filter((c) => c.heure === h).reduce((a, c) => a + c.total, 0),
-    prevision: s.prevision.filter((c) => c.heure === h).reduce((a, c) => a + c.passagers, 0),
   }));
 }
 
 /**
  * EF-30 (D7 a) : réservations par ligne et par créneau d'une heure, taux d'expiration et de
- * refus, calculés en SQL à la demande. La prévision (EF-45) arrive avec le module IA
- * (S11–S12) : la série reste vide d'ici là.
+ * refus, calculés en SQL à la demande. La prévision (EF-45, 6-E) a sa propre section et ses
+ * propres semaines ; elle partage seulement le filtre de ligne.
  */
 export function PageStatistiques() {
   const api = useApi();
@@ -48,7 +47,6 @@ export function PageStatistiques() {
         `/admin/statistiques?${new URLSearchParams({ du, au, ...(ligneId ? { ligneId } : {}) })}`,
       ),
   });
-  const avecPrevision = (q.data?.prevision.length ?? 0) > 0;
 
   return (
     <section>
@@ -97,15 +95,10 @@ export function PageStatistiques() {
                   <XAxis dataKey="heure" interval={1} />
                   <YAxis allowDecimals={false} />
                   <Tooltip />
-                  <Legend />
                   <Bar dataKey="reservations" name="Demandes" fill="#1f5fa8" />
-                  {avecPrevision && <Bar dataKey="prevision" name="Prévision" fill="#9aa5b1" />}
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            {!avecPrevision && (
-              <p className="discret">Prévision de la demande : disponible avec le module IA (S11–S12).</p>
-            )}
             <h2>Par ligne</h2>
             <table>
               <thead>
@@ -143,6 +136,7 @@ export function PageStatistiques() {
           </>
         )}
       </Etat>
+      <SectionPrevision ligneId={ligneId} />
     </section>
   );
 }
