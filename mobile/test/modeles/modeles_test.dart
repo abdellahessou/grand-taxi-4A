@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grand_taxi/modeles/ligne.dart';
+import 'package:grand_taxi/modeles/reservation.dart';
 import 'package:grand_taxi/modeles/utilisateur.dart';
 
 /// Réponse de GET /lignes/:id telle que la renvoie l'API (ST_AsGeoJSON : [lon, lat]).
@@ -61,6 +62,31 @@ void main() {
       'trace': {'type': 'Point', 'coordinates': <Object>[]},
     };
     expect(() => LigneDetail.fromJson(faux), throwsA(isA<FormatException>()));
+  });
+
+  test('Reservation : vue du chauffeur, sans les points exacts du client (6-E)', () {
+    final r = Reservation.fromJson({
+      'id': 'r-1',
+      'serviceId': 's-1',
+      'nbPlaces': 2,
+      'etat': 'ACCEPTEE',
+      'motifAnnulation': null,
+      'priseEnCharge': {'lon': -6.8601, 'lat': 33.9862},
+      'depose': {'lon': -6.8754, 'lat': 33.9583},
+      'abscissePecM': 912,
+      'abscisseDeposeM': 7350,
+      'trajetCroise': true,
+      'demandeeLe': '2026-12-23T10:00:00.000Z',
+      'expireLe': '2026-12-23T10:00:30.000Z',
+      'termineeLe': null,
+      'numeroTaxi': '142',
+      'ligneNom': 'Agdal → Hay Riad',
+      'prenomClient': 'Salma',
+    });
+    expect(r.priseEnCharge.latitude, 33.9862);
+    expect(r.prenomClient, 'Salma');
+    expect(r.trajetCroise, isTrue);
+    expect(r.destinationClient, isNull);
   });
 
   test('Utilisateur : champ manquant ou mal typé refusé avec son nom', () {

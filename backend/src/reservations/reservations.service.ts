@@ -93,6 +93,33 @@ export type ReservationClient<R extends Reservation = Reservation> = R & {
   immatriculation: string | null;
 };
 
+/**
+ * 6-E, minimisation (loi 09-08) : réservation telle que la voit le chauffeur. Liste blanche des
+ * champs lus par l'app chauffeur : un champ ajouté à Reservation ne lui part pas sans être inscrit
+ * ici. priseEnCharge et depose sont les points du tracé (RM-09) ; la position et la destination
+ * exactes du client, ses distances de marche et son identifiant ne sont pas envoyés.
+ */
+const CHAMPS_CHAUFFEUR = [
+  'id',
+  'serviceId',
+  'nbPlaces',
+  'etat',
+  'motifAnnulation',
+  'priseEnCharge',
+  'depose',
+  'abscissePecM',
+  'abscisseDeposeM',
+  'trajetCroise',
+  'demandeeLe',
+  'expireLe',
+  'termineeLe',
+  'numeroTaxi',
+  'ligneNom',
+  'prenomClient',
+] as const satisfies readonly (keyof Reservation)[];
+
+export type ReservationChauffeur = Pick<Reservation, (typeof CHAMPS_CHAUFFEUR)[number]>;
+
 /** États où le client doit pouvoir identifier son taxi (EF-65). */
 const ETATS_IDENTIFICATION: Etat[] = ['ACCEPTEE', 'EN_APPROCHE', 'A_BORD'];
 
@@ -494,6 +521,28 @@ export class ReservationsService {
     return { ...r, immatriculation: v.rows[0]?.immatriculation ?? null };
   }
 
+  /**
+   * 6-E : seul passage vers une réponse ou un événement destiné au chauffeur. Avant 6-C, les
+   * points enregistrés étaient ceux envoyés par le client (positionClient vaut alors null) : ils
+   * sont remplacés par leur projection sur le tracé (points_trajet, comme à la réservation).
+   */
+  async pourChauffeur(r: Reservation): Promise<ReservationChauffeur> {
+    const vue = Object.fromEntries(CHAMPS_CHAUFFEUR.map((c) => [c, r[c]])) as ReservationChauffeur;
+    if (r.positionClient !== null) return vue;
+    const p = await this.db.query<Pick<Reservation, 'priseEnCharge' | 'depose'>>(
+      `SELECT json_build_object('lon', ST_X(p.point_montee), 'lat', ST_Y(p.point_montee))
+                AS "priseEnCharge",
+              json_build_object('lon', ST_X(p.point_descente), 'lat', ST_Y(p.point_descente))
+                AS "depose"
+         FROM reservation r
+         JOIN service_taxi s ON s.id = r.service_id
+         CROSS JOIN LATERAL points_trajet(s.ligne_id, r.point_prise_en_charge, r.point_depose) p
+        WHERE r.id = $1`,
+      [r.id],
+    );
+    return { ...vue, ...p.rows[0] };
+  }
+
   /** EF-10 : les 50 dernières réservations du client, la plus récente d'abord. */
   async historique(clientId: string): Promise<Reservation[]> {
     const r = await this.db.query<Reservation>(
@@ -539,7 +588,7 @@ export class ReservationsService {
   }
 
   /** EF-16 / EF-19 : demandes et réservations actives du service ouvert du chauffeur. */
-  async actifsDuChauffeur(utilisateurId: string): Promise<Reservation[]> {
+  async actifsDuChauffeur(utilisateurId: string): Promise<ReservationChauffeur[]> {
     const s = await this.db.query<{ id: string }>(
       `SELECT s.id FROM service_taxi s JOIN chauffeur ch ON ch.id = s.chauffeur_id
         WHERE ch.utilisateur_id = $1 AND s.fin IS NULL`,
@@ -551,7 +600,7 @@ export class ReservationsService {
         WHERE r.service_id = $1 AND r.etat IN ${SQL_ACTIFS} ORDER BY r.demandee_le`,
       [s.rows[0].id],
     );
-    return r.rows;
+    return Promise.all(r.rows.map((x) => this.pourChauffeur(x)));
   }
 
   // ----------------------------------------------------------------------------------------

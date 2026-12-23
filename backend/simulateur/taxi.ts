@@ -5,11 +5,10 @@ import { Contexte, Signeur } from './contexte';
 import { Coord, decaler, distanceAuTrace, distanceM, pointA, projeter } from './geometrie';
 import { attenteStationS, entre, placesGardeesDepart, vitesseKmh } from './modele';
 
-/** Réservation telle que l'API la renvoie (champs utiles au simulateur). */
+/** Réservation telle que l'API la renvoie au chauffeur (champs utiles au simulateur). */
 export interface ReservationApi {
   id: string;
   serviceId: string;
-  clientId: string;
   nbPlaces: number;
   etat: string;
   priseEnCharge: Coord;
