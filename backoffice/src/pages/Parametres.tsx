@@ -51,7 +51,7 @@ function LigneParametre({ p }: { p: Parametre }) {
       <label>
         <strong>{p.libelle}</strong>
         <span className="discret">
-          {p.cle} · entre {p.min} et {p.max} {p.unite}
+          entre {p.min} et {p.max} {p.unite}
         </span>
         <span className="saisie">
           <input

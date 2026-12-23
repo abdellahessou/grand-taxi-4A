@@ -19,7 +19,10 @@ import { JetonsService } from './jetons.service';
         verifyOptions: { algorithms: ['HS256'] },
       }),
     }),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 5 }]),
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: 60_000, limit: 5 }],
+      errorMessage: 'Trop de tentatives. Attendez une minute.',
+    }),
   ],
   controllers: [AuthController],
   providers: [

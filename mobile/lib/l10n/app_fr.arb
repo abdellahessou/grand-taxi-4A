@@ -23,6 +23,8 @@
   },
   "appClient": "client",
   "appChauffeur": "chauffeur",
+  "roleAdmin": "administrateur",
+  "roleSupport": "support",
   "tempsReelConnecte": "Temps réel connecté",
   "tempsReelConnexion": "Connexion au temps réel…",
   "tempsReelReconnexion": "Reconnexion…",

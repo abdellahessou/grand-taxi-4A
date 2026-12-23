@@ -290,6 +290,8 @@ describe('cycle de vie (diagramme 03, RM-03, RM-06, RM-08, RM-15, D5c, D6c)', ()
     expect(pec.status).toBe(409);
     const refus = await http().post(`/reservations/${id}/refuser`).set(bearer(taxi.chauffeur));
     expect(refus.status).toBe(409);
+    // Message affiché tel quel par les apps : un libellé, pas le code ACCEPTEE.
+    expect(refus.body.message).toBe('Action impossible, état de la réservation : acceptée');
   });
 
   it('libère les places au refus (RM-03)', async () => {

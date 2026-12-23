@@ -246,7 +246,7 @@ export class BackofficeService {
     if (!estModifiable(cle)) throw new NotFoundException('Paramètre non modifiable');
     const { min, max, unite } = PARAMETRES_MODIFIABLES[cle];
     if (valeur < min || valeur > max) {
-      throw new BadRequestException(`${cle} : entre ${min} et ${max} ${unite}`);
+      throw new BadRequestException(`La valeur doit être entre ${min} et ${max} ${unite}`);
     }
     // 6-C (RM-09) : une destination dans le corridor doit rester atteignable ; la marche
     // maximale ne descend donc jamais sous le corridor.
@@ -256,7 +256,7 @@ export class BackofficeService {
       const marche = cle === 'marche_max_m' ? valeur : s.marche_max_m;
       if (marche < corridor) {
         throw new BadRequestException(
-          `marche_max_m (${marche} m) ne peut pas être inférieur à corridor_m (${corridor} m)`,
+          `La marche maximale (${marche} m) ne peut pas être inférieure à la largeur du corridor (${corridor} m)`,
         );
       }
     }

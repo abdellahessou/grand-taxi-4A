@@ -51,6 +51,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get appChauffeur => 'chauffeur';
 
   @override
+  String get roleAdmin => 'administrateur';
+
+  @override
+  String get roleSupport => 'support';
+
+  @override
   String get tempsReelConnecte => 'Temps réel connecté';
 
   @override

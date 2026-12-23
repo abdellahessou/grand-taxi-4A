@@ -42,7 +42,14 @@ class _PageConnexionState extends ConsumerState<PageConnexion> {
       await ref.read(sessionProvider.notifier).connecter(_telephone.text, _motDePasse.text);
     } on MauvaiseApp catch (e) {
       final app = e.role == 'CHAUFFEUR' ? t.appChauffeur : t.appClient;
-      setState(() => _erreur = t.mauvaiseApp(e.role, app));
+      // Libellé du rôle, jamais le code de l'API (CLIENT, ADMIN…).
+      final role = switch (e.role) {
+        'CHAUFFEUR' => t.appChauffeur,
+        'ADMIN' => t.roleAdmin,
+        'SUPPORT' => t.roleSupport,
+        _ => t.appClient,
+      };
+      setState(() => _erreur = t.mauvaiseApp(role, app));
     } on ErreurApi catch (e) {
       setState(() => _erreur = e.message);
     } on FormatException catch (e) {

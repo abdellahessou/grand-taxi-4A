@@ -242,7 +242,7 @@ export class ClientApi {
     if (corps.utilisateur.role !== 'ADMIN' && corps.utilisateur.role !== 'SUPPORT') {
       await this.envoyer('POST', '/auth/deconnexion', { refreshToken: corps.jetons.refresh }).catch(() => undefined);
       throw new ErreurApi(
-        `Ce compte est un compte ${corps.utilisateur.role} : le back-office est réservé à l'administration et au support.`,
+        `Ce compte est un compte ${corps.utilisateur.role === 'CHAUFFEUR' ? 'chauffeur' : 'client'} : le back-office est réservé à l'administration et au support.`,
         403,
       );
     }

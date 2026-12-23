@@ -28,6 +28,19 @@ export const ETATS: Etat[] = [
   'NON_PRESENTE',
 ];
 
+/** Libellés des états dans les messages d'erreur, affichés tels quels par les apps. */
+export const LIBELLES_ETAT: Record<Etat, string> = {
+  DEMANDEE: 'demandée',
+  ACCEPTEE: 'acceptée',
+  EN_APPROCHE: 'en approche',
+  A_BORD: 'à bord',
+  TERMINEE: 'terminée',
+  REFUSEE: 'refusée',
+  ANNULEE: 'annulée',
+  EXPIREE: 'expirée',
+  NON_PRESENTE: 'client absent',
+};
+
 /** États où la réservation engage encore des places du taxi. */
 export const ETATS_ACTIFS: Etat[] = ['DEMANDEE', 'ACCEPTEE', 'EN_APPROCHE', 'A_BORD'];
 

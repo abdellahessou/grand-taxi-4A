@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../client/widgets.dart' show libelleEtat;
 import '../comptes/comptes_depot.dart';
 import '../comptes/format.dart';
 import '../l10n/app_localizations.dart';
@@ -113,15 +114,6 @@ class PageDetailService extends ConsumerWidget {
 
   final String id;
 
-  String _etat(AppLocalizations t, String e) => switch (e) {
-    'TERMINEE' => t.etatTerminee,
-    'REFUSEE' => t.etatRefusee,
-    'ANNULEE' => t.etatAnnulee,
-    'EXPIREE' => t.etatExpiree,
-    'NON_PRESENTEE' => t.etatNonPresentee,
-    _ => e,
-  };
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
@@ -155,7 +147,7 @@ class PageDetailService extends ConsumerWidget {
                   style: const TextStyle(fontSize: 18),
                 ),
                 subtitle: r.trajetCroise ? Text(t.chTrajetCroise) : null,
-                trailing: Text(_etat(t, r.etat), style: const TextStyle(fontSize: 18)),
+                trailing: Text(libelleEtat(t, r.etat), style: const TextStyle(fontSize: 18)),
               ),
           ],
         ),

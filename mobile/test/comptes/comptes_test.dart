@@ -76,6 +76,18 @@ void main() {
     'places': courses * 2,
   };
 
+  const etatsApi = [
+    'DEMANDEE',
+    'ACCEPTEE',
+    'EN_APPROCHE',
+    'A_BORD',
+    'TERMINEE',
+    'REFUSEE',
+    'ANNULEE',
+    'EXPIREE',
+    'NON_PRESENTE',
+  ];
+
   ReponseSimulee serveur(RequestOptions r) => switch ((r.method, r.path)) {
     ('POST', '/auth/connexion') => ReponseSimulee(200, reponseConnexion),
     ('POST', '/auth/inscription') => ReponseSimulee(201, corpsConnexion()),
@@ -119,6 +131,22 @@ void main() {
               'taille': 20,
               'total': 2,
             }),
+    ('GET', '/services/s-2') => ReponseSimulee(200, {
+      ...servicePasse('s-2', 0),
+      'reservations': [
+        // Les neuf valeurs de l'énumération etat_reservation de l'API.
+        for (final etat in etatsApi)
+          {
+            'id': 'r-$etat',
+            'demandeeLe': '2026-12-18T08:00:00.000Z',
+            'nbPlaces': 1,
+            'etat': etat,
+            'motifAnnulation': null,
+            'trajetCroise': false,
+            'termineeLe': null,
+          },
+      ],
+    }),
     ('GET', '/services/s-1') => ReponseSimulee(200, {
       ...servicePasse('s-1', 3),
       'reservations': [
@@ -319,6 +347,28 @@ void main() {
         contenu: find.byKey(const Key('reservation-r-1')),
         hauteurMin: 72,
       );
+    });
+
+    testWidgets('détail d’un service : un libellé pour chaque état, aucun code brut', (
+      tester,
+    ) async {
+      stockage.session = const SessionStockee(
+        jetons: Jetons(acces: 'acces-1', refresh: 'refresh-1'),
+        utilisateur: Utilisateur(id: 'u-1', telephone: '+212610000002', role: 'CHAUFFEUR'),
+      );
+      await demarrer(tester, Saveur.chauffeur);
+      await tester.tap(find.byKey(const Key('bouton-profil')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('bouton-historique')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('service-s-2')));
+      await tester.pumpAndSettle();
+      final absent = find.byKey(const Key('reservation-r-NON_PRESENTE'));
+      await tester.scrollUntilVisible(absent, 200);
+      expect(find.descendant(of: absent, matching: find.text('Client absent')), findsOneWidget);
+      for (final etat in etatsApi) {
+        expect(find.text(etat), findsNothing);
+      }
     });
 
     testWidgets('l’écran de connexion du chauffeur n’offre pas d’inscription (RM-19)', (

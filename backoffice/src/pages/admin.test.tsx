@@ -104,13 +104,15 @@ describe('Paramètres 6-C : marche maximale (RM-09) et déviation (RM-16)', () =
   };
 
   it('affiche les deux seuils avec leurs bornes et rend le refus croisé de l’API', async () => {
-    const message = 'marche_max_m (200 m) ne peut pas être inférieur à corridor_m (300 m)';
+    const message = 'La marche maximale (200 m) ne peut pas être inférieure à la largeur du corridor (300 m)';
     const sim = new ApiSimulee()
       .sur('GET /admin/parametres', [MARCHE, DEVIATION])
       .sur('PATCH /admin/parametres/marche_max_m', { statut: 400, corps: { message } });
     rendreApp(clientConnecte(sim, ADMIN), '/parametres');
-    expect(await screen.findByText(/marche_max_m · entre 100 et 1000 m/)).toBeInTheDocument();
-    expect(screen.getByText(/deviation_s · entre 15 et 120 s/)).toBeInTheDocument();
+    expect(await screen.findByText(/^entre 100 et 1000 m$/)).toBeInTheDocument();
+    expect(screen.getByText(/^entre 15 et 120 s$/)).toBeInTheDocument();
+    // Le nom technique du paramètre reste dans l'API, il n'est pas affiché.
+    expect(screen.queryByText(/marche_max_m|deviation_s/)).toBeNull();
     const [champMarche] = screen.getAllByRole('spinbutton');
     const [boutonMarche] = screen.getAllByRole('button', { name: 'Enregistrer' });
     // Dans les bornes de la clé, mais sous le corridor : seul le serveur connaît la règle croisée.

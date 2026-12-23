@@ -26,6 +26,7 @@ import {
   Etat,
   ETATS_ACTIFS,
   Evenement,
+  LIBELLES_ETAT,
   MotifAnnulation,
   transition,
 } from './etats';
@@ -837,7 +838,9 @@ export class ReservationsService {
         return { type: 'rejouee', reservation: await this.lire(c, reservationId) };
       }
       if (etat === 'EXPIREE') throw new ConflictException('Demande expirée');
-      throw new ConflictException(`Action impossible : la réservation est dans l'état ${etat}`);
+      throw new ConflictException(
+        `Action impossible, état de la réservation : ${LIBELLES_ETAT[etat]}`,
+      );
     }
     if (garde) await garde(etat, serviceId);
     const acteur = await this.ecrireTransition(

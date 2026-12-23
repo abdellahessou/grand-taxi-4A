@@ -41,6 +41,13 @@ export const LIBELLES_MOTIF: Record<string, string> = {
   AUTRE: 'Autre',
 };
 
+/** Acteurs des transitions et rôles des comptes, à l'intérieur d'une phrase. */
+export const LIBELLES_ACTEUR: Record<string, string> = {
+  CLIENT: 'client',
+  CHAUFFEUR: 'chauffeur',
+  SYSTEME: 'système',
+};
+
 /** Jour UTC au format AAAA-MM-JJ, décalé de [jours]. */
 export function jourUtc(jours = 0, depuis = new Date()): string {
   return new Date(depuis.getTime() + jours * 86_400_000).toISOString().slice(0, 10);

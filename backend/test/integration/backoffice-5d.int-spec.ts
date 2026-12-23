@@ -370,7 +370,7 @@ describe('EF-29 : paramètres modifiables (D8 a)', () => {
       .set(bearer(admin))
       .send({ valeur: 900 });
     expect(trop.status).toBe(400);
-    expect(trop.body.message).toBe('corridor_m : entre 100 et 800 m');
+    expect(trop.body.message).toBe('La valeur doit être entre 100 et 800 m');
     const peu = await http()
       .patch('/admin/parametres/attente_absent_s')
       .set(bearer(admin))
@@ -395,7 +395,7 @@ describe('EF-29 : paramètres modifiables (D8 a)', () => {
       .send({ valeur: 250 });
     expect(marche.status).toBe(400);
     expect(marche.body.message).toBe(
-      'marche_max_m (250 m) ne peut pas être inférieur à corridor_m (300 m)',
+      'La marche maximale (250 m) ne peut pas être inférieure à la largeur du corridor (300 m)',
     );
     const corridor = await http()
       .patch('/admin/parametres/corridor_m')

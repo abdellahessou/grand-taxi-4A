@@ -607,14 +607,18 @@ describe('limite de débit sur /auth (D9a)', () => {
     const limite = await creerApp(false);
     try {
       const statuts: number[] = [];
+      let message = '';
       for (let i = 0; i < 6; i++) {
         const r = await request(limite.getHttpServer())
           .post('/auth/connexion')
           .send({ telephone: '0699999999', motDePasse: 'mauvais-mdp' });
         statuts.push(r.status);
+        message = r.body.message;
       }
       expect(statuts.slice(0, 5).every((s) => s === 401)).toBe(true);
       expect(statuts[5]).toBe(429);
+      // Affiché tel quel par les apps et le back-office.
+      expect(message).toBe('Trop de tentatives. Attendez une minute.');
     } finally {
       await limite.close();
     }

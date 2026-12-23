@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { ReservationDetail, Signalement, StatutSignalement } from '../api/types';
 import { useApi } from '../auth/session';
 import { Etat, ErreurAction } from '../commun/Etat';
-import { dateHeure, LIBELLES_MOTIF, LIBELLES_STATUT } from '../commun/format';
+import { dateHeure, LIBELLES_ACTEUR, LIBELLES_MOTIF, LIBELLES_STATUT } from '../commun/format';
 
 /**
  * EF-31 (D9 a) : le support lit le signalement et l'historique de la course, puis le traite
@@ -142,7 +142,7 @@ function Historique({ reservationId }: { reservationId: string }) {
           <ol aria-label="Historique de la course">
             {q.data.transitions.map((t, i) => (
               <li key={i}>
-                {dateHeure(t.horodatage)} · {LIBELLES_ETAT[t.vers] ?? t.vers} ({t.acteur})
+                {dateHeure(t.horodatage)} · {LIBELLES_ETAT[t.vers] ?? t.vers} ({LIBELLES_ACTEUR[t.acteur] ?? 'système'})
               </li>
             ))}
           </ol>

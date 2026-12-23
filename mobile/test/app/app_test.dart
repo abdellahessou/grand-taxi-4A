@@ -112,7 +112,7 @@ void main() {
   testWidgets('un CLIENT dans l’app chauffeur est refusé et son refresh révoqué', (tester) async {
     await demarrer(tester, Saveur.chauffeur);
     await seConnecter(tester, 'bon-mot-de-passe');
-    expect(find.text('Ce compte est un compte CLIENT. Utilisez l\'app client.'), findsOneWidget);
+    expect(find.text('Ce compte est un compte client. Utilisez l\'app client.'), findsOneWidget);
     expect(api.nombre('/auth/deconnexion'), 1);
     expect(stockage.session, isNull);
   });

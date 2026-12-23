@@ -164,6 +164,18 @@ abstract class AppLocalizations {
   /// **'chauffeur'**
   String get appChauffeur;
 
+  /// No description provided for @roleAdmin.
+  ///
+  /// In fr, this message translates to:
+  /// **'administrateur'**
+  String get roleAdmin;
+
+  /// No description provided for @roleSupport.
+  ///
+  /// In fr, this message translates to:
+  /// **'support'**
+  String get roleSupport;
+
   /// No description provided for @tempsReelConnecte.
   ///
   /// In fr, this message translates to:
