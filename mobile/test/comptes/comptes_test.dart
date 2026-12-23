@@ -25,6 +25,8 @@ import '../support/doublures.dart';
 /// Partie 6-A : mot de passe temporaire (RM-20, D4 a), inscription (EF-49, EF-60), profil et
 /// suppression du compte client (EF-55, D7 a), profil et historique du chauffeur (EF-56 à
 /// EF-58, D8 a).
+Duration? _sansReprise(int essai, Object erreur) => null;
+
 void main() {
   group('règles du mot de passe (D9 a)', () {
     test('mêmes règles que l’API', () {
@@ -148,7 +150,12 @@ void main() {
     reponseConnexion = corpsConnexion(role: 'CHAUFFEUR');
   });
 
-  Future<ProviderContainer> demarrer(WidgetTester tester, Saveur saveur) async {
+  /// [reprise] : reprise automatique de Riverpod, coupée par défaut ; null : celle de la vraie app.
+  Future<ProviderContainer> demarrer(
+    WidgetTester tester,
+    Saveur saveur, {
+    Duration? Function(int, Object)? reprise = _sansReprise,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
@@ -168,7 +175,7 @@ void main() {
         servicePushProvider.overrideWithValue(const AucunPush()),
         appareilProvider.overrideWithValue(const AppareilAccorde()),
       ],
-      retry: (_, _) => null,
+      retry: reprise,
     );
     addTearDown(container.dispose);
     await tester.pumpWidget(
@@ -279,6 +286,39 @@ void main() {
       expect(find.text('Détail du service'), findsOneWidget);
       expect(find.byKey(const Key('reservation-r-1')), findsOneWidget);
       expect(find.text('Terminée'), findsOneWidget);
+    });
+
+    testWidgets('EF-62 : profil, historique et détail en échec : « Réessayer », puis contenu', (
+      tester,
+    ) async {
+      stockage.session = const SessionStockee(
+        jetons: Jetons(acces: 'acces-1', refresh: 'refresh-1'),
+        utilisateur: Utilisateur(id: 'u-1', telephone: '+212610000002', role: 'CHAUFFEUR'),
+      );
+      await demarrer(tester, Saveur.chauffeur, reprise: null);
+      await verifierReessayer(
+        tester,
+        api,
+        ouvrir: find.byKey(const Key('bouton-profil')),
+        contenu: find.text('Hassan Alami'),
+        hauteurMin: 72, // ENF-09
+      );
+      await verifierReessayer(
+        tester,
+        api,
+        ouvrir: find.byKey(const Key('bouton-historique')),
+        contenu: find.byKey(const Key('service-s-2')),
+        hauteurMin: 72,
+      );
+      await tester.tap(find.byKey(const Key('bouton-plus')));
+      await tester.pumpAndSettle();
+      await verifierReessayer(
+        tester,
+        api,
+        ouvrir: find.byKey(const Key('service-s-1')),
+        contenu: find.byKey(const Key('reservation-r-1')),
+        hauteurMin: 72,
+      );
     });
 
     testWidgets('l’écran de connexion du chauffeur n’offre pas d’inscription (RM-19)', (
@@ -417,6 +457,21 @@ void main() {
         find.text('Version du 23/12/2026 (2)'),
         200,
         scrollable: liste,
+      );
+    });
+
+    testWidgets('EF-62 : profil du client en échec : « Réessayer », puis contenu', (tester) async {
+      reponseConnexion = corpsConnexion();
+      stockage.session = const SessionStockee(
+        jetons: Jetons(acces: 'acces-1', refresh: 'refresh-1'),
+        utilisateur: Utilisateur(id: 'u-1', telephone: '+212610000001', role: 'CLIENT'),
+      );
+      await demarrer(tester, Saveur.client, reprise: null);
+      await verifierReessayer(
+        tester,
+        api,
+        ouvrir: find.byKey(const Key('bouton-profil')),
+        contenu: find.text('Salma'),
       );
     });
 

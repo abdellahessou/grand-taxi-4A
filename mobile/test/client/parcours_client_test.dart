@@ -152,13 +152,42 @@ void main() {
     expect(find.text('Ligne croisée · descente à 420 m de votre destination'), findsOneWidget);
     expect(find.text('7 min à pied en tout'), findsOneWidget);
     expect(find.textContaining('7 DH par place'), findsOneWidget);
-    expect(find.textContaining('La nuit : 8.50 DH'), findsOneWidget);
+    expect(find.textContaining('La nuit : 8,50 DH'), findsOneWidget);
     final envoi = app.api.requetes.lastWhere((r) => r.path == '/recherches');
     expect((envoi.data as Map)['destination'], {'lon': -6.85, 'lat': 33.955});
 
     await tester.tap(find.text('Taxi n° 87'));
     await tester.pumpAndSettle();
     expect(find.text('Taxi n° 87'), findsOneWidget, reason: 'reste sur la liste');
+  });
+
+  testWidgets('EF-13 : tarif de jour et tarif de nuit de la ligne', (tester) async {
+    await app.demarrer(tester);
+    await rechercherHayRiad(tester);
+    expect(
+      find.text(
+        'Agdal → Hay Riad · Tarif indicatif : 7 DH par place, payé en espèces à bord. '
+        'La nuit : 8,50 DH par place.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('EF-13 : ligne sans tarif de nuit : seul le tarif de jour', (tester) async {
+    final normal = app.api.serveur;
+    final sansNuit = {...ligneApi, 'tarifDh': 6.5, 'tarifNuitDh': null};
+    app.api.serveur = (r) => switch (r.path) {
+      '/lignes' => ReponseSimulee(200, [sansNuit]),
+      '/lignes/l-1' => ReponseSimulee(200, sansNuit),
+      _ => normal(r),
+    };
+    await app.demarrer(tester);
+    await rechercherHayRiad(tester);
+    expect(
+      find.text('Agdal → Hay Riad · Tarif indicatif : 6,50 DH par place, payé en espèces à bord.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('La nuit'), findsNothing);
   });
 
   testWidgets('aucun taxi : message, sans erreur', (tester) async {
@@ -440,6 +469,46 @@ void main() {
     expect(find.text('Où allez-vous ?'), findsOneWidget);
   });
 
+  testWidgets('RM-23 : prix dû affiché à bord et à la fin, tel que l’API le renvoie', (
+    tester,
+  ) async {
+    final prix = find.byKey(const Key('prix-a-payer'));
+    // 17,5 DH pour 2 places à 7 DH : l'app affiche ce montant sans le recalculer.
+    Future<void> pousser(String etat, num du) async {
+      app.prise.pousser('reservation', courante = reservationApi(etat: etat, montantDuDh: du));
+      await tester.pumpAndSettle();
+    }
+
+    courante = reservationApi(etat: 'ACCEPTEE');
+    await app.demarrer(tester);
+    expect(find.byKey(const Key('titre-suivi')), findsOneWidget);
+    expect(prix, findsNothing);
+    await pousser('EN_APPROCHE', 0);
+    expect(prix, findsNothing);
+
+    await pousser('A_BORD', 17.5);
+    expect(tester.widget<Text>(prix).data, 'Prix à payer au chauffeur : 17,50 DH');
+
+    await pousser('TERMINEE', 17.5);
+    expect(find.text('Vous êtes arrivé'), findsOneWidget);
+    expect(tester.widget<Text>(prix).data, 'Prix à payer au chauffeur : 17,50 DH');
+
+    // La note ne fait pas disparaître le prix.
+    await tester.tap(find.byKey(const Key('etoile-4')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bouton-envoyer-note')));
+    await tester.pumpAndSettle();
+    expect(find.text('Votre note : 4/5. Merci.'), findsOneWidget);
+    expect(prix, findsOneWidget);
+  });
+
+  testWidgets('RM-23 : montant absent de la réponse : aucun prix affiché', (tester) async {
+    courante = reservationApi(etat: 'A_BORD')..remove('montantDuDh');
+    await app.demarrer(tester);
+    expect(find.text('À bord du taxi n° 142'), findsOneWidget);
+    expect(find.byKey(const Key('prix-a-payer')), findsNothing);
+  });
+
   testWidgets('demande refusée : message et retour à la liste actualisée', (tester) async {
     await app.demarrer(tester);
     await rechercherHayRiad(tester);
@@ -596,6 +665,25 @@ void main() {
     app.prise.emettre('connect');
     await tester.pumpAndSettle();
     expect(find.text('Vous êtes arrivé'), findsOneWidget);
+  });
+
+  testWidgets('EF-62 : historique puis détail en échec : « Réessayer », puis contenu', (
+    tester,
+  ) async {
+    app.reprise = null;
+    await app.demarrer(tester);
+    await verifierReessayer(
+      tester,
+      app.api,
+      ouvrir: find.byKey(const Key('bouton-historique')),
+      contenu: find.byKey(const Key('historique-r-1')),
+    );
+    await verifierReessayer(
+      tester,
+      app.api,
+      ouvrir: find.byKey(const Key('historique-r-1')),
+      contenu: find.text('Étapes'),
+    );
   });
 
   testWidgets('historique : liste, détail avec étapes, note possible', (tester) async {

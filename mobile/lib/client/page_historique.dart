@@ -12,10 +12,12 @@ import 'widgets.dart';
 /// EF-10 : les 50 dernières réservations (GET /reservations).
 final historiqueProvider = FutureProvider.autoDispose<List<Reservation>>(
   (ref) => ref.watch(clientDepotProvider).historique(),
+  retry: sansReprise,
 );
 
 final detailReservationProvider = FutureProvider.autoDispose.family<Reservation, String>(
   (ref, id) => ref.watch(clientDepotProvider).detail(id),
+  retry: sansReprise,
 );
 
 String _date(DateTime d) {
@@ -52,7 +54,10 @@ class PageHistorique extends ConsumerWidget {
             },
           ),
         ),
-        AsyncError(:final error) => Center(child: Text(ErreurApi.depuis(error).message)),
+        AsyncError(:final error, isLoading: false) => ErreurChargement(
+          erreur: error,
+          relancer: () => ref.invalidate(historiqueProvider),
+        ),
         _ => const Center(child: CircularProgressIndicator()),
       },
     );
@@ -118,7 +123,10 @@ class PageDetailReservation extends ConsumerWidget {
             ],
           ],
         ),
-        AsyncError(:final error) => Center(child: Text(ErreurApi.depuis(error).message)),
+        AsyncError(:final error, isLoading: false) => ErreurChargement(
+          erreur: error,
+          relancer: () => ref.invalidate(detailReservationProvider(id)),
+        ),
         _ => const Center(child: CircularProgressIndicator()),
       },
     );

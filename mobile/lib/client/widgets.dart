@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../config/themes.dart';
 import '../l10n/app_localizations.dart';
 import '../modeles/reservation.dart';
+import '../reseau/erreurs.dart';
 
 /// Petits composants des écrans client, dessinés à la main (aucune dépendance de plus).
 
@@ -34,6 +35,59 @@ String libelleEtat(AppLocalizations t, EtatReservation e) => switch (e) {
 
 /// Note « 4,6 » (virgule décimale française).
 String noteFr(double note) => note.toStringAsFixed(1).replaceAll('.', ',');
+
+/// Montant en dirhams : « 7 » ou « 8,50 » (virgule décimale française).
+String dh(double montant) =>
+    montant.toStringAsFixed(montant.truncateToDouble() == montant ? 0 : 2).replaceAll('.', ',');
+
+/// RM-23 : prix à payer, à bord et à la fin. Le montant vient de l'API, l'app ne calcule rien ;
+/// rien ne s'affiche s'il manque.
+class PrixAPayer extends StatelessWidget {
+  const PrixAPayer(this.reservation, {super.key});
+
+  final Reservation reservation;
+
+  @override
+  Widget build(BuildContext context) {
+    final montant = reservation.montantDuDh;
+    if (montant == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Text(
+        AppLocalizations.of(context).prixAPayer(dh(montant)),
+        key: const Key('prix-a-payer'),
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+}
+
+/// EF-62 : chargement en échec, avec le message et « Réessayer ».
+class ErreurChargement extends StatelessWidget {
+  const ErreurChargement({super.key, required this.erreur, required this.relancer});
+
+  final Object erreur;
+  final VoidCallback relancer;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(ErreurApi.depuis(erreur).message, textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          FilledButton(
+            key: const Key('bouton-reessayer'),
+            onPressed: relancer,
+            child: Text(AppLocalizations.of(context).reessayer),
+          ),
+        ],
+      ),
+    ),
+  );
+}
 
 /// Pastille d'état (« En approche », « Terminée »…).
 class PastilleEtat extends StatelessWidget {

@@ -668,6 +668,12 @@ abstract class AppLocalizations {
   /// **'Le chauffeur peut aussi confirmer la dépose de son côté.'**
   String get descenteRappelChauffeur;
 
+  /// No description provided for @prixAPayer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prix à payer au chauffeur : {montant} DH'**
+  String prixAPayer(String montant);
+
   /// No description provided for @finTitre.
   ///
   /// In fr, this message translates to:

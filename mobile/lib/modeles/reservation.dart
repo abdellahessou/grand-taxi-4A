@@ -80,6 +80,7 @@ class Reservation {
     this.trajetCroise = false,
     this.destinationClient,
     this.marcheArriveeM,
+    this.montantDuDh,
   });
 
   factory Reservation.fromJson(Json json) {
@@ -114,6 +115,7 @@ class Reservation {
       trajetCroise: json['trajetCroise'] == true,
       destinationClient: destination is Map ? point('destinationClient') : null,
       marcheArriveeM: (json['marcheArriveeM'] as num?)?.round(),
+      montantDuDh: lireDoubleOuNul(json, 'montantDuDh'),
       transitions: transitions == null
           ? const []
           : lireListe(
@@ -157,6 +159,10 @@ class Reservation {
   final LatLng? destinationClient;
   final int? marcheArriveeM;
 
+  /// RM-23, EF-79 : montant dû, calculé par l'API (0 avant À bord). Envoyé au client seulement :
+  /// null dans l'app chauffeur.
+  final double? montantDuDh;
+
   /// D2 (a) : durée totale de la demande, calculée avec deux heures du serveur.
   Duration get dureeDemande => expireLe.difference(demandeeLe);
 
@@ -183,6 +189,7 @@ class Reservation {
     trajetCroise: trajetCroise,
     destinationClient: destinationClient,
     marcheArriveeM: marcheArriveeM,
+    montantDuDh: montantDuDh,
   );
 }
 

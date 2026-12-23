@@ -102,6 +102,7 @@ Map<String, Object?> reservationApi({
   List<Map<String, Object?>>? transitions,
   Map<String, Object?>? destinationClient,
   int? marcheArriveeM,
+  num? montantDuDh,
 }) => {
   'id': id,
   'serviceId': 's-1',
@@ -127,6 +128,8 @@ Map<String, Object?> reservationApi({
   'ligneNom': 'Agdal → Hay Riad',
   'noteChauffeur': 4.6,
   'noteDonnee': noteDonnee,
+  // RM-23 : dû en entier dès À bord, 0 si le client n'est pas monté.
+  'montantDuDh': montantDuDh ?? (const {'A_BORD', 'TERMINEE'}.contains(etat) ? 14 : 0),
   'transitions': ?transitions,
 };
 
@@ -153,6 +156,9 @@ class AppClientSimulee {
   ServicePush push = const AucunPush();
   late final ProviderContainer container;
 
+  /// Reprise automatique de Riverpod, coupée en test. null : celle de la vraie app.
+  Duration? Function(int essai, Object erreur)? reprise = (_, _) => null;
+
   PriseSimulee get prise => fabrique.derniere!;
 
   Future<void> demarrer(WidgetTester tester) async {
@@ -177,7 +183,7 @@ class AppClientSimulee {
         // Pas de canal Android en test : la permission de notification est accordée.
         appareilProvider.overrideWithValue(const AppareilAccorde()),
       ],
-      retry: (_, _) => null,
+      retry: reprise,
     );
     addTearDown(container.dispose);
     await tester.pumpWidget(

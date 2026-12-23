@@ -60,3 +60,8 @@ class ErreurApi implements Exception {
   @override
   String toString() => message;
 }
+
+/// EF-62 : par défaut, Riverpod relance seul un chargement en échec, jusqu’à 10 fois (près de 40 s
+/// d’attente), et l’écran reste sur le chargement. Sans reprise automatique, l’erreur et
+/// « Réessayer » s’affichent tout de suite.
+Duration? sansReprise(int essai, Object erreur) => null;

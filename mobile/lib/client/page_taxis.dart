@@ -190,7 +190,6 @@ class _Tarif extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    String dh(double v) => v.toStringAsFixed(v.truncateToDouble() == v ? 0 : 2);
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Text(

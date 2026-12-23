@@ -21,7 +21,10 @@ class EtatHistorique {
 }
 
 final historiqueChauffeurProvider =
-    AsyncNotifierProvider.autoDispose<HistoriqueNotifier, EtatHistorique>(HistoriqueNotifier.new);
+    AsyncNotifierProvider.autoDispose<HistoriqueNotifier, EtatHistorique>(
+      HistoriqueNotifier.new,
+      retry: sansReprise,
+    );
 
 class HistoriqueNotifier extends AsyncNotifier<EtatHistorique> {
   @override
@@ -42,6 +45,7 @@ class HistoriqueNotifier extends AsyncNotifier<EtatHistorique> {
 final detailServiceProvider = FutureProvider.autoDispose
     .family<(ServicePasse, List<ReservationPassee>), String>(
       (ref, id) => ref.watch(comptesDepotProvider).service(id),
+      retry: sansReprise,
     );
 
 /// EF-57 (6-A) : services terminés, du plus récent au plus ancien. D8 a : hors service.
@@ -92,7 +96,10 @@ class PageHistoriqueChauffeur extends ConsumerWidget {
             );
           },
         ),
-        AsyncError(:final error) => Center(child: Text(ErreurApi.depuis(error).message)),
+        AsyncError(:final error, isLoading: false) => ErreurChargement(
+          erreur: error,
+          relancer: () => ref.invalidate(historiqueChauffeurProvider),
+        ),
         _ => const Center(child: CircularProgressIndicator()),
       },
     );
@@ -152,7 +159,10 @@ class PageDetailService extends ConsumerWidget {
               ),
           ],
         ),
-        AsyncError(:final error) => Center(child: Text(ErreurApi.depuis(error).message)),
+        AsyncError(:final error, isLoading: false) => ErreurChargement(
+          erreur: error,
+          relancer: () => ref.invalidate(detailServiceProvider(id)),
+        ),
         _ => const Center(child: CircularProgressIndicator()),
       },
     );

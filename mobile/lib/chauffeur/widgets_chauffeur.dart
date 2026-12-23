@@ -125,6 +125,37 @@ class GrosBouton extends StatelessWidget {
   }
 }
 
+/// EF-62 : chargement en échec, avec le message et « Réessayer ».
+class ErreurChargement extends StatelessWidget {
+  const ErreurChargement({super.key, required this.erreur, required this.relancer});
+
+  final Object erreur;
+  final VoidCallback relancer;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            ErreurApi.depuis(erreur).message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 20),
+          ),
+          const SizedBox(height: 24),
+          GrosBouton(
+            key: const Key('bouton-reessayer'),
+            libelle: AppLocalizations.of(context).reessayer,
+            surAppui: relancer,
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// Bandeau « Hors ligne · reconnexion automatique… » (maquette 5), visible seulement sans
 /// temps réel.
 class BandeauHorsLigne extends ConsumerWidget {

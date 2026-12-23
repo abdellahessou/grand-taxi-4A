@@ -385,6 +385,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get descenteRappelChauffeur => 'Le chauffeur peut aussi confirmer la dépose de son côté.';
 
   @override
+  String prixAPayer(String montant) {
+    return 'Prix à payer au chauffeur : $montant DH';
+  }
+
+  @override
   String get finTitre => 'Vous êtes arrivé';
 
   @override

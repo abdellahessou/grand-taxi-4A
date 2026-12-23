@@ -303,6 +303,14 @@
   "boutonDescendre": "Je descends ici",
   "descenteEnregistree": "Arrêt demandé : la course se termine dès que le taxi s'arrête.",
   "descenteRappelChauffeur": "Le chauffeur peut aussi confirmer la dépose de son côté.",
+  "prixAPayer": "Prix à payer au chauffeur : {montant} DH",
+  "@prixAPayer": {
+    "placeholders": {
+      "montant": {
+        "type": "String"
+      }
+    }
+  },
   "finTitre": "Vous êtes arrivé",
   "finDetail": "{places} · {ligne} · payé en espèces",
   "@finDetail": {

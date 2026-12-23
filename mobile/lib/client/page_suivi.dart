@@ -125,6 +125,7 @@ class _Panneau extends ConsumerWidget {
               const SizedBox(height: 12),
               FriseEtats(r.etat),
               const SizedBox(height: 12),
+              if (aBord) PrixAPayer(r),
               if (etat.taxiEnDeviation)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),

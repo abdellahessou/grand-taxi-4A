@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:grand_taxi/position/service_position.dart';
 import 'package:grand_taxi/temps_reel/client_temps_reel.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Réponse simulée de l'API.
 class ReponseSimulee {
@@ -188,4 +190,36 @@ class PositionSimulee implements ServicePosition {
     abonnes++;
     return _flux.stream;
   }
+}
+
+/// EF-62 : appuie sur [ouvrir] pendant une coupure réseau, attend « Réessayer », rétablit le
+/// réseau, appuie, voit le chargement, puis [contenu].
+Future<void> verifierReessayer(
+  WidgetTester tester,
+  ApiSimulee api, {
+  required Finder ouvrir,
+  required Finder contenu,
+  double hauteurMin = 0,
+}) async {
+  final normal = api.serveur;
+  final bouton = find.byKey(const Key('bouton-reessayer'));
+  api.serveur = coupureReseau;
+  await tester.tap(ouvrir);
+  await tester.pumpAndSettle();
+  expect(find.textContaining('Serveur injoignable'), findsOneWidget);
+  expect(tester.getSize(bouton).height, greaterThanOrEqualTo(hauteurMin));
+
+  final attente = Completer<void>();
+  api.serveur = (r) async {
+    await attente.future;
+    return normal(r);
+  };
+  await tester.tap(bouton);
+  await tester.pump();
+  expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  expect(bouton, findsNothing);
+  attente.complete();
+  await tester.pumpAndSettle();
+  expect(contenu, findsOneWidget);
+  api.serveur = normal;
 }

@@ -111,7 +111,7 @@ Le script `docs/uml/verifier_09.py` compare l'image au `.puml`, qui reste la ré
 - Après un renommage, réimporter l'ancien fichier GeoJSON crée une seconde ligne, puisque l'import reconnaît une ligne par son nom. L'écran le dit.
 - `modifie_par` et `modifie_le` de la ligne gardent seulement la dernière modification. L'historique complet n'existe que pour les tarifs (P6, journal plus large, non retenu).
 - Un mauvais mot de passe actuel renvoie 401 sur `PATCH /moi/mot-de-passe`. Le client du back-office le prend pour un jeton expiré : il rafraîchit sa session et rejoue la requête une fois avant d'afficher l'erreur. Cela compte deux essais sur la limite de 5 par minute.
-- Le prix n'apparaît pas encore dans les apps (D3).
+- À la fin de 6-B, le prix n'apparaissait pas encore dans les apps (D3). Depuis la dernière étape avant le rapport, l'app client affiche « Prix à payer au chauffeur » à bord et sur l'écran de fin, avec le montant dû envoyé par l'API (RM-23, EF-79).
 
 ## 8. Reporté
 
