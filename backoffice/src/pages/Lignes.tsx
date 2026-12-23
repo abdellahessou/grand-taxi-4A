@@ -59,7 +59,7 @@ export function PageLignes() {
   return (
     <section>
       <h1>Lignes et villes</h1>
-      <Etat chargement={villes.isPending} erreur={villes.error}>
+      <Etat requete={villes}>
         <ul className="villes">
           {villes.data?.map((v) => (
             <li key={v.id}>
@@ -74,7 +74,7 @@ export function PageLignes() {
       </label>
       {message && <p role="status">{message}</p>}
       <ServicesOuverts erreur={importer.error ?? activer.error} />
-      <Etat chargement={lignes.isPending} erreur={lignes.error}>
+      <Etat requete={lignes}>
         <table>
           <thead>
             <tr>

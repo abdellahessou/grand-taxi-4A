@@ -9,8 +9,8 @@ import { abscisses, Coord } from './geometrie';
  * un préfixe réservé : --nettoyer supprime tout ce qui le porte, sans toucher au reste.
  */
 
-/** Tous les comptes du simulateur (D13d) : --nettoyer supprime ce préfixe. */
-export const PREFIXE_SIMULATEUR = '+21269991';
+/** Tous les comptes du simulateur (D13d), défini côté API : --nettoyer supprime ce préfixe. */
+export { PREFIXE_SIMULATEUR } from '../src/prevision/historique';
 /** Mode direct et démo : comptes recréés à chaque lancement. */
 export const PREFIXE_DIRECT = '+212699910';
 /** Mode historique (EF-48) : défini côté API, qui lit ces comptes pour la prévision (6-E). */

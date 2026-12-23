@@ -27,7 +27,7 @@ export function PageEcheances() {
         Pièces à renouveler dans les 30 jours ou déjà expirées. Contacter le chauffeur ou le
         titulaire de l'agrément.
       </p>
-      <Etat chargement={q.isPending} erreur={q.error}>
+      <Etat requete={q}>
         {q.data?.length === 0 && <p className="discret">Aucune échéance proche.</p>}
         {!!q.data?.length && (
           <table>

@@ -128,6 +128,20 @@ describe('carte en direct (EF-70)', () => {
     expect(screen.queryByTitle(/Taxi n° 101/)).toBeNull();
   });
 
+  it('EF-62 : tracé d’une ligne en échec, « Réessayer » ne redemande que celui-là', async () => {
+    sim.sur('GET /lignes/l-2', { statut: 500, corps: { message: 'Erreur interne' } });
+    ouvrir();
+    const alerte = await screen.findByRole('alert');
+    expect(alerte).toHaveTextContent("Le tracé d'au moins une ligne n'a pas pu être chargé.");
+
+    sim.sur('GET /lignes/l-2', L2);
+    fireEvent.click(within(alerte).getByRole('button', { name: 'Réessayer' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    await screen.findByRole('option', { name: L2.nom });
+    expect(sim.appelsA('GET', '/lignes/l-1')).toHaveLength(1);
+    expect(sim.appelsA('GET', '/lignes/l-2')).toHaveLength(2);
+  });
+
   it('taxi plein et en déviation : marqueur « D », fiche avec les deux états', async () => {
     ouvrir();
     fireEvent.click(await marqueur('104', 'EN_DEVIATION'));

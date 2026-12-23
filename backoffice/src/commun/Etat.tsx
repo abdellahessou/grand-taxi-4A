@@ -1,21 +1,26 @@
 import type { ReactNode } from 'react';
 
-/** Chargement, erreur ou contenu d'une requête react-query. */
-export function Etat({
-  chargement,
-  erreur,
-  children,
-}: {
-  chargement: boolean;
-  erreur: Error | null;
-  children: ReactNode;
-}) {
-  if (chargement) return <p className="discret">Chargement…</p>;
-  if (erreur)
+/** Ce que <Etat> lit d'une requête react-query. */
+export interface Requete {
+  isPending: boolean;
+  isFetching: boolean;
+  error: Error | null;
+  refetch: () => unknown;
+}
+
+/** EF-62 : chargement, erreur avec « Réessayer », ou contenu d'une requête react-query. */
+export function Etat({ requete, children }: { requete: Requete; children: ReactNode }) {
+  // Après « Réessayer », isPending reste faux et l'erreur est encore là : isFetching le dit.
+  if (requete.isPending || (requete.error && requete.isFetching))
+    return <p className="discret">Chargement…</p>;
+  if (requete.error)
     return (
-      <p role="alert" className="erreur">
-        {erreur.message}
-      </p>
+      <div role="alert" className="erreur">
+        <p>{requete.error.message}</p>
+        <button type="button" onClick={() => void requete.refetch()}>
+          Réessayer
+        </button>
+      </div>
     );
   return <>{children}</>;
 }

@@ -274,6 +274,7 @@ describe('fiche d’une ligne (6-B)', () => {
       du: '2026-12-14',
       au: '2026-12-20',
       total: 0,
+      simulees: 0,
       tauxExpiration: 0,
       tauxRefus: 0,
       parLigne: [],

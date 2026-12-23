@@ -3,6 +3,7 @@ import { Role } from '../auth/types';
 import { masquerCin } from '../commun/cin';
 import { DatabaseService } from '../database/database.module';
 import { ParametresService } from '../parametres/parametres.service';
+import { PREFIXE_SIMULATEUR } from '../prevision/historique';
 import { recalculerNoteMoyenne } from '../reservations/apres-course.service';
 import { StatutSignalement } from './dto/backoffice.dto';
 
@@ -271,6 +272,8 @@ export class BackofficeService {
    * EF-30 (D7 a) : SQL à la demande. Heure locale de Rabat = UTC depuis le 20/09/2026
    * (décision de 4D) : le créneau est l'heure UTC de demandee_le, sans fuseau calculé.
    * Période : jours UTC [du, au], bornes incluses ; 7 derniers jours par défaut.
+   * « simulees » : part du total faite par des comptes du simulateur, reconnus à leur préfixe de
+   * téléphone comme pour la prévision (6-E). Les totaux les comptent, la page le dit.
    */
   async statistiques(du?: string, au?: string, ligneId?: string) {
     const { debut, fin } = periode(du, au);
@@ -286,14 +289,16 @@ export class BackofficeService {
               count(*) FILTER (WHERE r.etat = 'ANNULEE')::int AS annulees,
               count(*) FILTER (WHERE r.etat = 'NON_PRESENTE')::int AS "nonPresentees",
               COALESCE(sum(r.nb_places) FILTER (WHERE r.etat = 'TERMINEE'), 0)::int
-                AS "placesTransportees"
+                AS "placesTransportees",
+              count(*) FILTER (WHERE u.telephone LIKE $4)::int AS simulees
          FROM reservation r
          JOIN service_taxi s ON s.id = r.service_id
          JOIN ligne l ON l.id = s.ligne_id
+         JOIN utilisateur u ON u.id = r.client_id
         WHERE ${filtre}
         GROUP BY l.id
         ORDER BY l.nom`,
-      params,
+      [...params, `${PREFIXE_SIMULATEUR}%`],
     );
     const parCreneau = await this.db.query(
       `SELECT s.ligne_id AS "ligneId",
@@ -312,6 +317,7 @@ export class BackofficeService {
       total: number;
       refusees: number;
       expirees: number;
+      simulees: number;
     }[];
     const total = lignes.reduce((a, l) => a + l.total, 0);
     const expirees = lignes.reduce((a, l) => a + l.expirees, 0);
@@ -320,9 +326,10 @@ export class BackofficeService {
       du: debut,
       au: fin,
       total,
+      simulees: lignes.reduce((a, l) => a + l.simulees, 0),
       tauxExpiration: taux(expirees, total),
       tauxRefus: taux(refusees, total),
-      parLigne: lignes.map((l) => ({
+      parLigne: lignes.map(({ simulees: _, ...l }) => ({
         ...l,
         tauxExpiration: taux(l.expirees, l.total),
         tauxRefus: taux(l.refusees, l.total),

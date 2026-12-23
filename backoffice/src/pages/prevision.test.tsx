@@ -8,7 +8,7 @@ import { ecart, parHeure } from './PrevisionDemande';
 
 /* EF-45 (6-E) : section « Prévision de la demande » de la page Statistiques. */
 
-const STATS = { du: '', au: '', total: 0, tauxExpiration: 0, tauxRefus: 0, parLigne: [], parCreneau: [] };
+const STATS = { du: '', au: '', total: 0, simulees: 0, tauxExpiration: 0, tauxRefus: 0, parLigne: [], parCreneau: [] };
 const LIGNES = [
   { id: 'l-1', nom: 'Agdal → Hay Riad' },
   { id: 'l-2', nom: 'Bab Chellah → Hay Riad' },

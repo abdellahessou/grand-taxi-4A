@@ -106,6 +106,8 @@ export interface Statistiques {
   du: string;
   au: string;
   total: number;
+  /** Part de « total » créée par le simulateur (historique, flotte, démo). */
+  simulees: number;
   tauxExpiration: number;
   tauxRefus: number;
   parLigne: {

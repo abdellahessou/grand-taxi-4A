@@ -23,7 +23,7 @@ export function PageParametres() {
         Les bornes sont des hypothèses de travail (HR-13). Le détour du taxi n'est pas réglable :
         aucun détour (RM-09).
       </p>
-      <Etat chargement={q.isPending} erreur={q.error}>
+      <Etat requete={q}>
         {q.data?.map((p) => <LigneParametre key={p.cle} p={p} />)}
       </Etat>
     </section>

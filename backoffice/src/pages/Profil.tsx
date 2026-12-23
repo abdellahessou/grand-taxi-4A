@@ -22,7 +22,7 @@ export function PageProfil() {
   return (
     <section>
       <h1>Mon profil</h1>
-      <Etat chargement={profil.isPending} erreur={profil.error}>
+      <Etat requete={profil}>
         {profil.data && (
           <dl className="profil">
             {(profil.data.prenom || profil.data.nom) && (

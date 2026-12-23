@@ -44,7 +44,7 @@ export function PageSignalements() {
         </select>
       </label>
       <ErreurAction erreur={traiter.error ?? suspendre.error} />
-      <Etat chargement={q.isPending} erreur={q.error}>
+      <Etat requete={q}>
         {q.data?.length === 0 && <p className="discret">Aucun signalement.</p>}
         {q.data?.map((s) => (
           <article key={s.id} className="carte">
@@ -133,7 +133,7 @@ function Historique({ reservationId }: { reservationId: string }) {
     queryFn: () => api.get<ReservationDetail>(`/reservations/${reservationId}`),
   });
   return (
-    <Etat chargement={q.isPending} erreur={q.error}>
+    <Etat requete={q}>
       {q.data && (
         <div className="historique">
           <p>

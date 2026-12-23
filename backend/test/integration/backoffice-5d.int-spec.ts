@@ -443,6 +443,16 @@ describe('EF-30 : statistiques (D7 a, heure UTC)', () => {
       expect.objectContaining({ ligneId, nom: LIGNE, total: 2, refusees: 1, tauxRefus: 50 }),
     ]);
 
+    // Aucun compte du simulateur, puis un des deux clients passe sous son préfixe de téléphone.
+    expect(s.body.simulees).toBe(0);
+    await pool.query(`UPDATE utilisateur SET telephone = '+212699910777' WHERE id = $1`, [a.id]);
+    const avecSimule = await http()
+      .get('/admin/statistiques')
+      .query({ du: '2026-10-05', au: '2026-10-05', ligneId })
+      .set(bearer(admin));
+    expect(avecSimule.body).toMatchObject({ total: 2, simulees: 1, tauxRefus: 50 });
+    expect(avecSimule.body.parLigne).toEqual(s.body.parLigne);
+
     const veille = await http()
       .get('/admin/statistiques')
       .query({ du: '2026-10-04', au: '2026-10-04', ligneId })

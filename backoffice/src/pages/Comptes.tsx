@@ -69,7 +69,7 @@ export function PageComptes() {
           onFermer={() => setGenere(null)}
         />
       )}
-      <Etat chargement={q.isPending} erreur={q.error}>
+      <Etat requete={q}>
         <table>
           <thead>
             <tr>

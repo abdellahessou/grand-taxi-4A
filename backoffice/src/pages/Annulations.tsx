@@ -52,7 +52,7 @@ export function PageAnnulations() {
         </label>
       </div>
       <ErreurAction erreur={suspendre.error} />
-      <Etat chargement={q.isPending} erreur={q.error}>
+      <Etat requete={q}>
         <table>
           <thead>
             <tr>
