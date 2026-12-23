@@ -29,7 +29,9 @@
     "demo:notifications": "tsx --env-file-if-exists=../.env simulateur/demo-notifications.ts",
     "mesure:enf07": "tsx --env-file-if-exists=../.env simulateur/demo-notifications.ts --enf07",
     "mesure:classement": "tsx --env-file-if-exists=../.env simulateur/sonde-classement.ts",
-    "mesure:projection": "tsx --env-file-if-exists=../.env scripts/mesurer-projection.ts"
+    "mesure:projection": "tsx --env-file-if-exists=../.env scripts/mesurer-projection.ts",
+    "prevision": "tsx --env-file-if-exists=../.env scripts/prevoir-demande.ts",
+    "prevision:evaluer": "tsx --env-file-if-exists=../.env scripts/evaluer-prevision.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",

@@ -524,7 +524,8 @@ RM-19 à RM-22). Migration `016.do.comptes-profils.sql`.
   après la suppression ; les refresh tokens sont révoqués tout de suite.
 - **Apps** : changement obligatoire du mot de passe à la première connexion ; profil et
   historique du chauffeur accessibles seulement hors service (D8, règle de l'app) ; inscription,
-  page de confidentialité (lisible sans compte), profil et suppression dans l'app client. Les
+  profil et suppression dans l'app client. La page de confidentialité se lit sans compte dans les
+  deux apps, avec un texte propre au chauffeur (6-E). Les
   durées de conservation affichées sont l'hypothèse HR-15, à confirmer avant la soutenance.
 - **Comptes de démo** : `npm run creer:comptes-demo` remplit des identités et des CIN fictifs
   (`ZZ` suivi des 6 derniers chiffres du téléphone, D12).
@@ -611,6 +612,26 @@ npm run simulateur -- --nettoyer    # ensuite : supprime les taxis et clients si
 
 Le simulateur écrit « taxi N … : déviation à … m » ; le marqueur devient un triangle « D » une fois
 `deviation_s` (30 s) passé hors de la ligne. Garder l'accélération à 1 : ce délai est en temps réel.
+
+## Prévision de la demande (partie 6-E)
+
+Plan 6-E validé (EF-45). Migration `019.do.prevision-demande.sql`, sans nouvelle dépendance.
+Résultats : [docs/rapport/resultats-6e.md](docs/rapport/resultats-6e.md). Dans `backend/` :
+
+```powershell
+npm run migrer
+npm run simulateur -- --historique --debut 2026-09-21 --jours 91   # remplace l'ancien historique
+npm run prevision                                                  # évalue, puis écrit les prévisions
+npm run prevision:evaluer                                          # 10 graines, environ 30 s
+```
+
+- **`npm run prevision`** affiche la MAE du modèle et des deux références, puis écrit 1 120 lignes
+  par version dans `prevision_demande`. Il peut être relancé : les prévisions sont remplacées. Sans
+  historique, il affiche la commande à lancer et ne modifie rien.
+- **`npm run prevision:evaluer`** crée des bases temporaires `prevision_eval_*` sur le serveur de
+  `DATABASE_URL`, puis les supprime. La base de développement n'est ni lue ni modifiée.
+- **Statistiques** : `GET /admin/statistiques` renvoie la prévision du modèle seulement
+  (`poisson-v1`). La page du back-office reste à adapter.
 
 ## Vérifications
 
