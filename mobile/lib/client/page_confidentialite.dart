@@ -9,7 +9,8 @@ import '../l10n/app_localizations.dart';
 /// le profil. Sa version (VERSION_CONFIDENTIALITE côté API) est enregistrée avec le consentement.
 /// Chauffeur (6-E) : lisible avant la connexion et depuis le profil, avec un texte à lui, car
 /// c'est sa position qui est suivie pendant le service.
-/// Les durées de conservation sont l'hypothèse HR-15, à faire confirmer par l'encadrant.
+/// Le texte dit ce que le code fait : aucune suppression automatique n'existe. Les durées de HR-15
+/// sont un objectif pour une mise en production, elles ne sont donc pas annoncées ici.
 class PageConfidentialite extends ConsumerWidget {
   const PageConfidentialite({super.key});
 

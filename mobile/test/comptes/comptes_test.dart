@@ -6,7 +6,9 @@ import 'package:grand_taxi/app/dependances.dart';
 import 'package:grand_taxi/auth/regles_mot_de_passe.dart';
 import 'package:grand_taxi/auth/stockage_jetons.dart';
 import 'package:grand_taxi/chauffeur/appareil.dart';
+import 'package:grand_taxi/client/page_confidentialite.dart';
 import 'package:grand_taxi/config/saveur.dart';
+import 'package:grand_taxi/l10n/app_localizations.dart';
 import 'package:grand_taxi/modeles/utilisateur.dart';
 import 'package:grand_taxi/notifications/enregistrement_push.dart';
 import 'package:grand_taxi/notifications/service_push.dart';
@@ -288,6 +290,17 @@ void main() {
     });
   });
 
+  /// 6-E : rien n'applique ces durées (HR-15), la page ne doit donc pas les promettre. Les textes
+  /// sont lus à la source : une liste ne construit que ce qui est à l'écran.
+  void verifierSansDuree(WidgetTester tester) {
+    final t = AppLocalizations.of(tester.element(find.byType(PageConfidentialite)));
+    for (final texte in [t.confConservationTexte, t.confChConservationTexte]) {
+      expect(texte, isNot(contains('24 mois')));
+      expect(texte, isNot(contains('30 jours')));
+      expect(texte, contains('Aucune suppression automatique n\'est programmée.'));
+    }
+  }
+
   group('chauffeur : confidentialité (6-E, EF-60)', () {
     /// Parcourt la page jusqu'en bas et vérifie qu'elle est celle du chauffeur.
     Future<void> verifierPageChauffeur(WidgetTester tester) async {
@@ -297,12 +310,14 @@ void main() {
         'Les clients qui cherchent un trajet sur votre ligne',
         'L\'administrateur voit sur une carte la position des taxis en service',
         'Vos déplacements ne sont pas enregistrés dans la base de données',
-        'contactez le support',
-        'Version du 23/12/2026',
+        'Aucune suppression automatique n\'est programmée',
+        'Vous ne pouvez pas supprimer votre compte vous-même dans l\'app',
+        'Version du 23/12/2026 (2)',
       ]) {
         await tester.scrollUntilVisible(find.textContaining(texte), 150, scrollable: liste);
         expect(find.textContaining(texte), findsOneWidget, reason: texte);
       }
+      verifierSansDuree(tester);
       // Texte du client : il n'a rien à faire ici.
       expect(find.textContaining('supprimer votre compte depuis votre profil'), findsNothing);
     }
@@ -379,6 +394,7 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(find.textContaining('mais pas vos points exacts de départ'), findsOneWidget);
       final liste = find.byType(Scrollable).last;
       await tester.scrollUntilVisible(
         find.text("Ce que voit l'administration"),
@@ -391,7 +407,17 @@ void main() {
       );
       expect(find.textContaining('Le support n\'y a pas accès.'), findsOneWidget);
       expect(find.textContaining('Seulement pendant un service.'), findsNothing);
-      await tester.scrollUntilVisible(find.text('Version du 23/12/2026'), 200, scrollable: liste);
+      await tester.scrollUntilVisible(
+        find.textContaining('restent enregistrés sans votre nom ni votre numéro'),
+        200,
+        scrollable: liste,
+      );
+      verifierSansDuree(tester);
+      await tester.scrollUntilVisible(
+        find.text('Version du 23/12/2026 (2)'),
+        200,
+        scrollable: liste,
+      );
     });
 
     testWidgets('profil puis suppression du compte, confirmée par le mot de passe', (tester) async {

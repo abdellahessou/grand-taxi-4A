@@ -900,7 +900,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get confChauffeurTexte =>
-      'Votre prénom, de l\'acceptation de la réservation jusqu\'à la dépose, et jamais votre numéro. Le CIN d\'un chauffeur n\'est visible que de l\'administration ; le support n\'en voit qu\'une partie.';
+      'Votre prénom, de l\'acceptation de la réservation jusqu\'à la dépose, et jamais votre numéro. Il voit aussi où vous prendre et où vous déposer sur sa ligne, mais pas vos points exacts de départ et de destination. Le CIN d\'un chauffeur n\'est visible que de l\'administration ; le support n\'en voit qu\'une partie.';
 
   @override
   String get confAdministrationTitre => 'Ce que voit l\'administration';
@@ -910,11 +910,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'L\'administrateur voit sur une carte la position des taxis en service, avec le numéro du taxi, sa ligne et ses places libres. Cette carte ne montre ni le nom ni le téléphone du chauffeur, ni l\'immatriculation. Le support n\'y a pas accès. La position des clients n\'y apparaît pas.';
 
   @override
-  String get confConservationTitre => 'Durées de conservation (provisoires)';
+  String get confConservationTitre => 'Ce qui est gardé et combien de temps';
 
   @override
   String get confConservationTexte =>
-      'Compte : tant qu\'il existe. Après suppression : identité effacée tout de suite ; vos réservations, avec leurs points de départ et de destination, sont gardées 24 mois sans votre nom ni votre numéro. Position des taxis : la dernière seulement, jusqu\'à la fin du service ou 5 minutes après le dernier envoi. CIN : tant que le compte chauffeur existe. Journaux techniques : 30 jours. Ces durées sont provisoires et seront confirmées avant la mise en service.';
+      'Compte : tant qu\'il existe. Si vous le supprimez, votre numéro, votre prénom, votre mot de passe et l\'identifiant qui sert aux notifications sont effacés tout de suite. Vos réservations, avec leurs points de départ et de destination, vos notes et vos signalements restent enregistrés sans votre nom ni votre numéro. Aucune suppression automatique n\'est programmée. Position des taxis : la dernière seulement, jusqu\'à la fin du service ou 5 minutes après le dernier envoi. CIN : tant que le compte chauffeur existe. Journaux techniques du serveur : ils peuvent contenir votre numéro et le texte des SMS, et ils ne sont pas effacés automatiquement.';
 
   @override
   String get confDroitsTitre => 'Vos droits (loi 09-08)';
@@ -924,7 +924,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Vous avez un droit d\'accès, de rectification et d\'opposition, et vous pouvez supprimer votre compte depuis votre profil. Pour toute demande, contactez le support. Vous pouvez aussi saisir la CNDP (Commission nationale de contrôle de la protection des données à caractère personnel).';
 
   @override
-  String get confVersion => 'Version du 23/12/2026';
+  String get confVersion => 'Version du 23/12/2026 (2)';
 
   @override
   String get confChDonneesTexte =>
@@ -946,11 +946,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get confChConservationTexte =>
-      'Votre position : le serveur garde la dernière, jusqu\'à la fin du service ou 5 minutes après le dernier envoi. Vos déplacements ne sont pas enregistrés dans la base de données. Une exception : si un client à bord appuie sur « Je descends ici », la position du taxi à ce moment sert à enregistrer son point de descente. Vos services et les réservations restent enregistrés, avec les points de montée et de descente. CIN : tant que votre compte existe. Journaux techniques : 30 jours. Ces durées sont provisoires et seront confirmées avant la mise en service.';
+      'Votre position : le serveur garde la dernière, jusqu\'à la fin du service ou 5 minutes après le dernier envoi. Vos déplacements ne sont pas enregistrés dans la base de données. Une exception : si un client à bord appuie sur « Je descends ici », la position du taxi à ce moment sert à enregistrer son point de descente. Vos services et les réservations restent enregistrés, avec les points de montée et de descente. Aucune suppression automatique n\'est programmée. Compte, CIN et pièces : tant que votre compte existe. Journaux techniques du serveur : ils peuvent contenir votre numéro et le texte des SMS, dont le mot de passe temporaire, et ils ne sont pas effacés automatiquement.';
 
   @override
   String get confChDroitsTexte =>
-      'Vous avez un droit d\'accès, de rectification et d\'opposition. Pour corriger une information ou demander la suppression de votre compte, contactez le support. Vous pouvez aussi saisir la CNDP (Commission nationale de contrôle de la protection des données à caractère personnel).';
+      'Vous avez un droit d\'accès, de rectification et d\'opposition. Vous ne pouvez pas supprimer votre compte vous-même dans l\'app. Pour le demander, ou pour corriger une information, contactez le support. Vous pouvez aussi saisir la CNDP (Commission nationale de contrôle de la protection des données à caractère personnel).';
 
   @override
   String get suppressionTitre => 'Supprimer mon compte';
