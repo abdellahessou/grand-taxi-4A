@@ -257,6 +257,42 @@ void main() {
   });
 
   testWidgets(
+    'taxi perdu : les avertissements restent après une reconnexion et une réouverture (n° 12)',
+    (tester) async {
+      await demanderAuTaxiCommande(tester, taxiM: 4350);
+      await accepter(tester);
+      final marqueurTaxi = find.byKey(const Key('marqueur-taxi'));
+      await tester.attendre(marqueurTaxi);
+      await banc.commander('taxi-disparait');
+      await tester.attendre(find.text(t.suiviSansNouvelles), limite: const Duration(seconds: 90));
+
+      // À la reconnexion, le serveur renvoie l'ancienne position : elle ne doit rien effacer.
+      await banc.commander('couper-reseau');
+      await banc.attendreTempsReel(tester, connecte: false);
+      await banc.commander('retablir-reseau');
+      await banc.attendreTempsReel(tester, connecte: true);
+      final fin = DateTime.now().add(const Duration(seconds: 3));
+      while (DateTime.now().isBefore(fin)) {
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.text(t.suiviPositionIndisponible), findsOneWidget);
+        expect(find.text(t.suiviSansNouvelles), findsOneWidget);
+      }
+
+      // App fermée puis rouverte : la surveillance n'émet plus rien, le serveur doit le redire.
+      await banc.ouvrirApp(tester);
+      expect(find.text(t.suiviSansNouvelles), findsNothing, reason: 'app neuve');
+      await tester.attendre(find.text(t.suiviSansNouvelles));
+      expect(find.text(t.suiviPositionIndisponible), findsOneWidget);
+      await tester.attendre(marqueurTaxi);
+
+      await banc.commander('taxi-revient');
+      await tester.attendreAbsence(find.text(t.suiviSansNouvelles));
+      expect(find.text(t.suiviPositionIndisponible), findsNothing);
+      await banc.attendreEtat(tester, 'EN_APPROCHE');
+    },
+  );
+
+  testWidgets(
     'taxi perdu : client averti à 20 s et à 60 s, puis annulation par le système à 180 s',
     (tester) async {
       await demanderAuTaxiCommande(tester, taxiM: 4350);

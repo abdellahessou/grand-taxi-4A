@@ -236,6 +236,21 @@ export function actionsSurveillance(
   };
 }
 
+export type AvertissementPosition = 'taxi:non-a-jour' | 'taxi:position-indisponible';
+
+/**
+ * Avertissement en cours pour un taxi dont la dernière position a ageS secondes (ENF-05, RM-18),
+ * avec les mêmes seuils que la surveillance. Un seul est renvoyé, le plus grave : l'app affiche
+ * déjà les deux messages quand elle reçoit « taxi:position-indisponible ».
+ */
+export function avertissementPosition(
+  ageS: number,
+  seuils: Pick<Seuils, 'position_non_a_jour_s' | 'avertissement_position_s'>,
+): AvertissementPosition | null {
+  if (ageS >= seuils.avertissement_position_s) return 'taxi:position-indisponible';
+  return ageS >= seuils.position_non_a_jour_s ? 'taxi:non-a-jour' : null;
+}
+
 /** RM-16 (6-C) : état « hors tracé » gardé dans le hash du taxi entre deux positions. */
 export interface EtatHorsTrace {
   /** Heure de réception (ms) de la première position hors corridor, null sur le tracé. */

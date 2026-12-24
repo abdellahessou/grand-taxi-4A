@@ -201,6 +201,7 @@ class PositionTaxi {
     required this.vitesseKmh,
     required this.abscisseM,
     required this.recuLe,
+    this.aJour = true,
   });
 
   factory PositionTaxi.fromJson(Json json) => PositionTaxi(
@@ -209,13 +210,21 @@ class PositionTaxi {
     vitesseKmh: lireDouble(json, 'vitesse'),
     abscisseM: lireChamp<num>(json, 'abscisse').round(),
     recuLe: DateTime.fromMillisecondsSinceEpoch(lireChamp<num>(json, 'recuLe').toInt()),
+    aJour: json['etatPosition'] != 'non_a_jour',
   );
 
   final String serviceId;
   final LatLng position;
   final double vitesseKmh;
   final int abscisseM;
+
+  /// Heure de réception par le serveur. À comparer seulement à une autre heure du serveur :
+  /// l'horloge du téléphone peut être décalée.
   final DateTime recuLe;
+
+  /// Faux si le serveur la jugeait déjà trop vieille (ENF-05, 20 s) en l'envoyant : à la
+  /// reconnexion, il renvoie la dernière position connue, même ancienne.
+  final bool aJour;
 }
 
 /// A6 : GET /parametres/publics.

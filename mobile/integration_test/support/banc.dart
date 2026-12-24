@@ -6,6 +6,8 @@ import 'package:grand_taxi/app/app.dart';
 import 'package:grand_taxi/app/dependances.dart';
 import 'package:grand_taxi/auth/stockage_jetons.dart';
 import 'package:grand_taxi/config/saveur.dart';
+import 'package:grand_taxi/temps_reel/client_temps_reel.dart';
+import 'package:grand_taxi/temps_reel/temps_reel_providers.dart';
 
 import 'garde.dart';
 import 'tuiles.dart';
@@ -47,13 +49,7 @@ class Banc {
     final compte = await commander('preparer', {'app': saveur.name});
     await scenario?.call();
     await StockageSecurise().effacer();
-    await tester.pumpWidget(
-      ProviderScope(
-        key: UniqueKey(),
-        overrides: [saveurProvider.overrideWithValue(saveur)],
-        child: const GrandTaxiApp(),
-      ),
-    );
+    await ouvrirApp(tester);
     final telephone = find.byKey(const Key('champ-telephone'));
     await tester.attendre(telephone);
     await tester.enterText(telephone, compte['telephone'] as String);
@@ -63,6 +59,27 @@ class Banc {
     );
     await tester.toucher(find.byKey(const Key('bouton-connexion')));
   }
+
+  /// App neuve : aucun état gardé en mémoire, seule la session enregistrée reste. Appelée une
+  /// seconde fois, elle ferme l'app en cours (socket compris) et la rouvre.
+  Future<void> ouvrirApp(WidgetTester tester) => tester.pumpWidget(
+    ProviderScope(
+      key: UniqueKey(),
+      overrides: [saveurProvider.overrideWithValue(saveur)],
+      child: const GrandTaxiApp(),
+    ),
+  );
+
+  /// Attend que l'app ait vu la coupure du temps réel (false) ou sa reconnexion (true).
+  Future<void> attendreTempsReel(WidgetTester tester, {required bool connecte}) =>
+      tester.attendreQue(
+        () async {
+          final app = ProviderScope.containerOf(tester.element(find.byType(GrandTaxiApp)));
+          return (app.read(etatTempsReelProvider) == EtatTempsReel.connecte) == connecte;
+        },
+        quoi: connecte ? 'temps réel reconnecté' : 'temps réel coupé',
+        limite: const Duration(seconds: 45),
+      );
 
   /// Dernière réservation, lue dans la base de test.
   Future<Map<String, dynamic>> reservation() => commander('reservation');

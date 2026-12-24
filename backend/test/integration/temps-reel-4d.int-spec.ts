@@ -483,7 +483,11 @@ describe('surveillance des positions (D11d, séquence 07)', () => {
     const [client] = await fx.clients(1);
     const sc = await connecter(client);
     const id = await demander(client, taxi, 2);
+    // La position envoyée à l'acceptation doit être partie avant de vieillir le taxi : sinon elle
+    // porterait déjà l'avertissement (n° 12), en plus de celui de la surveillance.
+    const premiere = attendre(sc, 'taxi:position');
     expect((await action(taxi.chauffeur, id, 'accepter')).status).toBe(200);
+    await premiere;
     const nonAJour = collecter<{ serviceId: string }>(sc, 'taxi:non-a-jour');
 
     const p20 = attendre<{ serviceId: string; depuisS: number }>(sc, 'taxi:non-a-jour');

@@ -1,12 +1,14 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import Redis from 'ioredis';
 import { concatMap, from, Subscription } from 'rxjs';
-import { cleResa, EtatTaxiStore, versDiffusion } from '../etat-taxi/etat-taxi.store';
+import { cleResa, EtatTaxiStore } from '../etat-taxi/etat-taxi.store';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ParametresService } from '../parametres/parametres.service';
 import { REDIS } from '../redis/redis.module';
 import type { Etat } from '../reservations/etats';
 import { EvenementReservation, ReservationsService } from '../reservations/reservations.service';
 import { DiffusionService, salleSuivi, salleUtilisateur } from './diffusion.service';
+import { reprisePosition } from './reprise-position';
 
 /** D3d : états où le client reçoit la position du taxi. */
 export const ETATS_SUIVI: Etat[] = ['ACCEPTEE', 'EN_APPROCHE'];
@@ -31,6 +33,7 @@ export class SuiviService implements OnModuleInit, OnModuleDestroy {
     private readonly diffusion: DiffusionService,
     private readonly etatTaxi: EtatTaxiStore,
     private readonly notifications: NotificationsService,
+    private readonly parametres: ParametresService,
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
@@ -71,8 +74,11 @@ export class SuiviService implements OnModuleInit, OnModuleDestroy {
     if (suiviApres && !suiviAvant) {
       await this.diffusion.rejoindre(client, suivi);
       // Sans attendre la prochaine position (jusqu'à 5 s), le client voit le taxi tout de suite.
+      const seuils = await this.parametres.seuils();
       const taxi = await this.etatTaxi.lire(r.serviceId);
-      if (taxi) await this.diffusion.emettre(client, 'taxi:position', versDiffusion(taxi));
+      for (const [nom, charge] of taxi ? reprisePosition(taxi, seuils) : []) {
+        await this.diffusion.emettre(client, nom, charge);
+      }
     }
     if (suiviAvant && !suiviApres) await this.diffusion.quitter(client, suivi);
     if (e.de === 'EN_APPROCHE') await this.redis.del(cleResa(r.id));
