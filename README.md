@@ -668,6 +668,9 @@ npm run test:concurrence  # ENF-01 : 100 essais de 50 clients sur la dernière p
 npm run test:e2e        # vraies apps sur l'émulateur, voir mobile/README.md
 ```
 
+Résultats des tests sur l'émulateur :
+[`docs/rapport/resultats-e2e.md`](docs/rapport/resultats-e2e.md).
+
 **Base de test séparée.** `test:int` et `test:concurrence` ne touchent jamais la base de
 développement : ils utilisent `TEST_DATABASE_URL` (base `grandtaxi_test`, dans le même conteneur
 PostGIS) et `TEST_REDIS_URL` (base Redis 1). Avant les tests, Jest crée la base si elle manque,

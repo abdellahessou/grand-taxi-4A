@@ -263,7 +263,7 @@ Les vraies apps, avec leurs vrais écrans et le GPS de l'émulateur, parlent à 
 Docker et l'émulateur allumés. Depuis `backend/` :
 
 ```powershell
-npm run test:e2e                                  # les deux apps, environ 15 minutes
+npm run test:e2e                                  # les deux apps, environ 17 minutes
 npm run test:e2e -- --app client                  # une seule app
 npm run test:e2e -- --app client --cas "parcours" # les cas dont le nom contient ce texte
 ```
@@ -279,10 +279,16 @@ de la course est joué par `backend/test/e2e/pilote.ts`, qui coupe aussi le rés
   s'arrête avant d'ouvrir l'écran de connexion.
 - **Apps de démo conservées.** Les apps de test ont un autre identifiant (`….client.e2e`,
   `….chauffeur.e2e`) et sont désinstallées à la fin.
-- **Aucun seuil modifié.** Expiration (30 s), client absent (2 min), taxi perdu (20 s puis 180 s) :
-  les tests attendent les vrais délais. Firebase et OSRM sont coupés.
+- **Aucun seuil modifié.** Expiration (30 s), client absent (2 min), taxi perdu (20 s, 60 s puis
+  180 s) : les tests attendent les vrais délais. Firebase et OSRM sont coupés.
+- **Sans Internet, les tests passent quand même.** Seules les erreurs de chargement des tuiles
+  OpenStreetMap sont ignorées (`integration_test/support/tuiles.dart`) ; la carte garde un fond gris.
+  Si l'émulateur n'affiche plus le fond de carte alors que le PC a Internet, l'éteindre puis le
+  rallumer : il garde le DNS du réseau sur lequel il a démarré.
 - **Pas dans la CI**, qui n'a pas d'émulateur : elle analyse ces fichiers et teste la protection
   (`test/e2e/`, `backend/test/unit/garde-e2e.spec.ts`), sans lancer les parcours.
+
+Résultats : [`docs/rapport/resultats-e2e.md`](../docs/rapport/resultats-e2e.md).
 
 ### Contrôle intelligent des applications (Windows 11)
 
