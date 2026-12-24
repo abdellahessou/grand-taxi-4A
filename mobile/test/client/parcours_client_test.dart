@@ -634,6 +634,54 @@ void main() {
     },
   );
 
+  testWidgets(
+    'RM-18 : taxi perdu, un message à 20 s et un second à 60 s, effacés par une position',
+    (tester) async {
+      const a20s = 'Position du taxi momentanément indisponible.';
+      const a60s =
+          'Aucune nouvelle du taxi depuis 1 minute. '
+          'Sans position, la réservation sera annulée automatiquement.';
+      void verifier(Matcher premier, Matcher second) {
+        expect(find.text(a20s), premier);
+        expect(find.text(a60s), second);
+      }
+
+      Future<void> pousser(String evenement, Map<String, Object?> donnees) async {
+        app.prise.pousser(evenement, donnees);
+        await tester.pumpAndSettle();
+      }
+
+      courante = reservationApi(etat: 'ACCEPTEE');
+      await app.demarrer(tester);
+      verifier(findsNothing, findsNothing);
+      await pousser('taxi:non-a-jour', {'serviceId': 's-1', 'depuisS': 20});
+      verifier(findsOneWidget, findsNothing);
+      await pousser('taxi:position-indisponible', {'serviceId': 's-2', 'depuisS': 60});
+      verifier(findsOneWidget, findsNothing); // autre taxi
+
+      await pousser('taxi:position-indisponible', {'serviceId': 's-1', 'depuisS': 60});
+      verifier(findsOneWidget, findsOneWidget);
+      await pousserEtat(tester, 'EN_APPROCHE'); // nouvelle version de la même réservation
+      verifier(findsOneWidget, findsOneWidget);
+
+      await pousser('taxi:position', {
+        'serviceId': 's-1',
+        'lat': 33.995,
+        'lon': -6.85,
+        'vitesse': 30,
+        'abscisse': 500,
+        'recuLe': horloge.millisecondsSinceEpoch,
+      });
+      verifier(findsNothing, findsNothing);
+
+      // À bord, le système n'annule plus : aucun des deux messages.
+      await pousser('taxi:position-indisponible', {'serviceId': 's-1', 'depuisS': 60});
+      verifier(findsOneWidget, findsOneWidget);
+      await pousserEtat(tester, 'A_BORD');
+      verifier(findsNothing, findsNothing);
+    },
+  );
+
   testWidgets('reconnexion du temps réel : la réservation est relue (événements perdus)', (
     tester,
   ) async {

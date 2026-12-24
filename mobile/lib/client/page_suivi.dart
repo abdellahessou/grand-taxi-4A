@@ -143,6 +143,14 @@ class _Panneau extends ConsumerWidget {
                   t.suiviPositionIndisponible,
                   style: const TextStyle(color: Couleurs.voyantAttente),
                 ),
+              if (etat.taxiSansNouvelles && !aBord)
+                Text(
+                  t.suiviSansNouvelles,
+                  style: const TextStyle(
+                    color: Couleurs.voyantAttente,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               Text(
                 aBord ? t.suiviConsigneABord : t.suiviConsigneApproche,
                 style: Theme.of(context).textTheme.bodySmall,

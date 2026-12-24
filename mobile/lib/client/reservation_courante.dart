@@ -23,6 +23,7 @@ class EtatReservationCourante {
     this.taxi,
     this.taxiAuPoint = false,
     this.positionTaxiIndisponible = false,
+    this.taxiSansNouvelles = false,
     this.taxiEnDeviation = false,
     this.finale,
     this.chargee = false,
@@ -38,8 +39,12 @@ class EtatReservationCourante {
   /// « taxi:au-point » reçu : le taxi est à moins de 100 m du point (séquence 08).
   final bool taxiAuPoint;
 
-  /// « taxi:non-a-jour » ou « taxi:position-indisponible » reçu depuis la dernière position.
+  /// ENF-05 : « taxi:non-a-jour » (20 s) reçu depuis la dernière position.
   final bool positionTaxiIndisponible;
+
+  /// RM-18 : « taxi:position-indisponible » (60 s) reçu depuis la dernière position. Sans
+  /// nouvelle position, le système annule la réservation à 3 min.
+  final bool taxiSansNouvelles;
 
   /// RM-16 (6-C) : « taxi:deviation » reçu, jusqu'à « taxi:retour-ligne ». Le bandeau du suivi
   /// rappelle que l'annulation ne compte pas contre le client.
@@ -92,7 +97,7 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
       tempsReel.evenement('taxi:non-a-jour').listen((d) => _surEvenement(d, _surIndisponible)),
       tempsReel
           .evenement('taxi:position-indisponible')
-          .listen((d) => _surEvenement(d, _surIndisponible)),
+          .listen((d) => _surEvenement(d, _surSansNouvelles)),
       tempsReel.evenement('taxi:deviation').listen((d) => _surEvenement(d, _surDeviation)),
       tempsReel.evenement('taxi:retour-ligne').listen((d) => _surEvenement(d, _surRetourLigne)),
     ];
@@ -135,7 +140,7 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
   void _surPosition(Json json) {
     final p = PositionTaxi.fromJson(json);
     if (p.serviceId != state.reservation?.serviceId) return;
-    state = _copie(taxi: p, positionTaxiIndisponible: false);
+    state = _copie(taxi: p, positionTaxiIndisponible: false, taxiSansNouvelles: false);
   }
 
   void _surAuPoint(Json json) {
@@ -147,6 +152,12 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
   void _surIndisponible(Json json) {
     if (json['serviceId'] != state.reservation?.serviceId) return;
     state = _copie(positionTaxiIndisponible: true);
+  }
+
+  /// Le premier message reste affiché, même si son événement s'est perdu.
+  void _surSansNouvelles(Json json) {
+    if (json['serviceId'] != state.reservation?.serviceId) return;
+    state = _copie(positionTaxiIndisponible: true, taxiSansNouvelles: true);
   }
 
   void _surDeviation(Json json) => _noterDeviation(json, true);
@@ -205,6 +216,7 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
         taxi: memeResa ? state.taxi : null,
         taxiAuPoint: r.id == _auPoint,
         positionTaxiIndisponible: memeResa && state.positionTaxiIndisponible,
+        taxiSansNouvelles: memeResa && state.taxiSansNouvelles,
         taxiEnDeviation: _deviations[r.id] == r.serviceId,
         chargee: true,
       );
@@ -228,6 +240,7 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
     PositionTaxi? taxi,
     bool? taxiAuPoint,
     bool? positionTaxiIndisponible,
+    bool? taxiSansNouvelles,
     bool? taxiEnDeviation,
     bool? chargee,
   }) => EtatReservationCourante(
@@ -236,6 +249,7 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
     taxi: taxi ?? state.taxi,
     taxiAuPoint: taxiAuPoint ?? state.taxiAuPoint,
     positionTaxiIndisponible: positionTaxiIndisponible ?? state.positionTaxiIndisponible,
+    taxiSansNouvelles: taxiSansNouvelles ?? state.taxiSansNouvelles,
     taxiEnDeviation: taxiEnDeviation ?? state.taxiEnDeviation,
     finale: state.finale,
     chargee: chargee ?? state.chargee,

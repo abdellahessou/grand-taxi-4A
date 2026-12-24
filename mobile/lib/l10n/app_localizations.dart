@@ -662,6 +662,12 @@ abstract class AppLocalizations {
   /// **'Position du taxi momentanément indisponible.'**
   String get suiviPositionIndisponible;
 
+  /// No description provided for @suiviSansNouvelles.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune nouvelle du taxi depuis 1 minute. Sans position, la réservation sera annulée automatiquement.'**
+  String get suiviSansNouvelles;
+
   /// No description provided for @boutonDescendre.
   ///
   /// In fr, this message translates to:

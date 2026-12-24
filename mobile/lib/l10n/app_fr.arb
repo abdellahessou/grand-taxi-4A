@@ -302,6 +302,7 @@
   "suiviConsigneApproche": "Restez près du point de prise en charge : le chauffeur ne peut pas attendre longtemps.",
   "suiviConsigneABord": "Demandez au chauffeur de s'arrêter quand un point vous convient, puis appuyez sur « Je descends ici ».",
   "suiviPositionIndisponible": "Position du taxi momentanément indisponible.",
+  "suiviSansNouvelles": "Aucune nouvelle du taxi depuis 1 minute. Sans position, la réservation sera annulée automatiquement.",
   "boutonDescendre": "Je descends ici",
   "descenteEnregistree": "Arrêt demandé : la course se termine dès que le taxi s'arrête.",
   "descenteRappelChauffeur": "Le chauffeur peut aussi confirmer la dépose de son côté.",

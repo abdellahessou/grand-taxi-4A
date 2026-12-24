@@ -381,6 +381,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get suiviPositionIndisponible => 'Position du taxi momentanément indisponible.';
 
   @override
+  String get suiviSansNouvelles =>
+      'Aucune nouvelle du taxi depuis 1 minute. Sans position, la réservation sera annulée automatiquement.';
+
+  @override
   String get boutonDescendre => 'Je descends ici';
 
   @override
