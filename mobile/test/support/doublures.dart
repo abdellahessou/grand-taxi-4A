@@ -174,6 +174,9 @@ class PositionSimulee implements ServicePosition {
   PositionIndisponible? erreur;
   int lectures = 0;
   int abonnes = 0;
+
+  /// GPS lent : la réponse attend que le test termine ce Completer.
+  Completer<void>? attente;
   final _flux = StreamController<LatLng>.broadcast();
 
   void bouger(LatLng p) => _flux.add(p);
@@ -181,6 +184,7 @@ class PositionSimulee implements ServicePosition {
   @override
   Future<LatLng> positionActuelle() async {
     lectures++;
+    await attente?.future;
     if (erreur != null) throw erreur!;
     return position;
   }

@@ -31,6 +31,10 @@ class PageRecherche extends ConsumerStatefulWidget {
 class _PageRechercheState extends ConsumerState<PageRecherche> {
   final _champDestination = TextEditingController();
 
+  /// Un seul pour toute la vie de l'écran : recréé à chaque affichage, il faisait perdre le
+  /// focus et fermait les suggestions quand la position GPS arrivait pendant la saisie.
+  final _focusDestination = FocusNode();
+
   @override
   void initState() {
     super.initState();
@@ -44,6 +48,7 @@ class _PageRechercheState extends ConsumerState<PageRecherche> {
   @override
   void dispose() {
     _champDestination.dispose();
+    _focusDestination.dispose();
     super.dispose();
   }
 
@@ -177,7 +182,7 @@ class _PageRechercheState extends ConsumerState<PageRecherche> {
                   const SizedBox(height: 4),
                   Autocomplete<Arret>(
                     textEditingController: _champDestination,
-                    focusNode: FocusNode(),
+                    focusNode: _focusDestination,
                     displayStringForOption: (a) => a.nom,
                     optionsBuilder: (v) {
                       final q = v.text.trim().toLowerCase();
