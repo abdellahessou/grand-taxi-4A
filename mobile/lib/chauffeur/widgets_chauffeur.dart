@@ -209,7 +209,7 @@ class Encart extends StatelessWidget {
 
 /// Une erreur d'action (409 de l'API, réseau) en grand, sans bloquer l'écran.
 void montrerErreur(BuildContext context, Object erreur) {
-  final message = erreur is ErreurApi ? erreur.message : '$erreur';
+  final message = ErreurApi.depuis(erreur).message;
   ScaffoldMessenger.of(context)
     ..clearSnackBars()
     ..showSnackBar(SnackBar(content: Text(message, style: const TextStyle(fontSize: 18))));

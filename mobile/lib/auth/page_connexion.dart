@@ -50,10 +50,8 @@ class _PageConnexionState extends ConsumerState<PageConnexion> {
         _ => t.appClient,
       };
       setState(() => _erreur = t.mauvaiseApp(role, app));
-    } on ErreurApi catch (e) {
-      setState(() => _erreur = e.message);
-    } on FormatException catch (e) {
-      setState(() => _erreur = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _erreur = ErreurApi.depuis(e).message);
     } finally {
       if (mounted) setState(() => _enCours = false);
     }

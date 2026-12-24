@@ -237,7 +237,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('bouton-demander')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Serveur injoignable'), findsOneWidget);
+    expect(
+      find.text('Serveur injoignable. Vérifiez votre connexion et réessayez.'),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('bouton-demander')));
     await tester.pumpAndSettle();
 

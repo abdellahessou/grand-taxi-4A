@@ -19,29 +19,30 @@ Chaque cas repart d'une base vide. Il attend des conditions (un texte à l'écra
 
 Les tests vident leur base, donc ils ne doivent jamais viser celle de développement. Le lancement est refusé si l'adresse vise la base ou le Redis de développement, le port 3000 ou un port déjà pris. L'app refuse aussi une adresse absente ou sur le port 3000. Les apps de test ont un identifiant différent (`.e2e`), ce qui laisse les apps de démo en place.
 
-Cette protection a ses propres tests, lancés par la CI (`garde-e2e.spec.ts` et `garde_test.dart`). Le nombre de lignes de chaque table de la base de développement est le même avant et après les trois derniers passages.
+Cette protection a ses propres tests, lancés par la CI (`garde-e2e.spec.ts` et `garde_test.dart`). Le nombre de lignes de chaque table de la base de développement est le même avant et après les quatre derniers passages.
 
 ## 3. Cas testés
 
-Résultats des deux derniers passages (n° 7 et 8) :
+Résultats des trois derniers passages :
 
-| Cas | App | Avec Internet | Sans Internet |
-|---|---|---|---|
-| Parcours complet, de la recherche à la note | client | réussi, 121 s | réussi, 126 s |
-| Annulation avant l'acceptation (RM-08) | client | réussi, 15 s | réussi, 14 s |
-| Annulation après l'acceptation (RM-08, EF-34) | client | réussi, 10 s | réussi, 12 s |
-| Coupure réseau : la montée est rattrapée au retour | client | réussi, 12 s | réussi, 13 s |
-| Expiration après 30 s (RM-04) | client | réussi, 40 s | réussi, 40 s |
-| Réponse perdue : l'app retrouve sa demande | client | réussi, 12 s | réussi, 11 s |
-| Réponse perdue, puis nouvel appui | client | réussi, 11 s | réussi, 12 s |
-| Demande jamais partie, puis nouvel appui | client | réussi, 11 s | réussi, 19 s |
-| Taxi retrouvé après 60 s : les avertissements disparaissent | client | réussi, 92 s | réussi, 76 s |
-| Taxi perdu : messages à 20 s et 60 s, annulation à 180 s (RM-18) | client | réussi, 189 s | réussi, 190 s |
-| Parcours complet, du début à la fin du service | chauffeur | réussi, 127 s | réussi, 129 s |
-| Demande expirée : elle quitte l'écran | chauffeur | réussi, 41 s | réussi, 43 s |
-| Annulation par le client : la place revient | chauffeur | réussi, 11 s | réussi, 13 s |
-| Client absent : bouton ABSENT après 2 min (RM-07) | chauffeur | réussi, 137 s | réussi, 140 s |
-| Coupure réseau : DÉPOSÉ part à la reconnexion | chauffeur | réussi, 34 s | réussi, 54 s |
+| Cas | App | Passage 7, sans Internet | Passage 8, avec Internet | Passage 9, avec Internet |
+|---|---|---|---|---|
+| Parcours complet, de la recherche à la note | client | réussi, 126 s | réussi, 121 s | réussi, 121 s |
+| Annulation avant l'acceptation (RM-08) | client | réussi, 14 s | réussi, 15 s | réussi, 13 s |
+| Annulation après l'acceptation (RM-08, EF-34) | client | réussi, 12 s | réussi, 10 s | réussi, 10 s |
+| Coupure réseau : la montée est rattrapée au retour | client | réussi, 13 s | réussi, 12 s | réussi, 13 s |
+| Expiration après 30 s (RM-04) | client | réussi, 40 s | réussi, 40 s | réussi, 39 s |
+| Réponse perdue : l'app retrouve sa demande | client | réussi, 11 s | réussi, 12 s | réussi, 11 s |
+| Réponse perdue, puis nouvel appui | client | réussi, 12 s | réussi, 11 s | réussi, 10 s |
+| Demande jamais partie, puis nouvel appui | client | réussi, 19 s | réussi, 11 s | réussi, 10 s |
+| Taxi retrouvé après 60 s : les avertissements disparaissent | client | réussi, 76 s | réussi, 92 s | réussi, 70 s |
+| Taxi perdu : les messages restent après une reconnexion et une réouverture (n° 12) | client | pas encore écrit | pas encore écrit | réussi, 80 s |
+| Taxi perdu : messages à 20 s et 60 s, annulation à 180 s (RM-18) | client | réussi, 190 s | réussi, 189 s | réussi, 188 s |
+| Parcours complet, du début à la fin du service | chauffeur | réussi, 129 s | réussi, 127 s | réussi, 126 s |
+| Demande expirée : elle quitte l'écran | chauffeur | réussi, 43 s | réussi, 41 s | réussi, 40 s |
+| Annulation par le client : la place revient | chauffeur | réussi, 13 s | réussi, 11 s | réussi, 11 s |
+| Client absent : bouton ABSENT après 2 min (RM-07) | chauffeur | réussi, 140 s | réussi, 137 s | échec, 167 s |
+| Coupure réseau : DÉPOSÉ part à la reconnexion | chauffeur | réussi, 54 s | réussi, 34 s | réussi, 34 s |
 
 « Sans Internet » veut dire que l'émulateur ne résolvait aucun nom de domaine. L'API restait joignable, car l'app l'appelle par son adresse IP.
 
@@ -75,6 +76,7 @@ Une annulation faite avant l'acceptation ne compte pas dans les annulations rép
 | 6, sans Internet | 15 | 14 sur 15 | mon test attendait le mauvais état : à 350 m du client, le taxi est déjà « en approche » |
 | 7, sans Internet | 15 | 15 sur 15 | passage complet, après correction du test |
 | 8, avec Internet | 15 | 15 sur 15 | passage complet, émulateur redémarré |
+| 9, avec Internet | 16 | 15 sur 16 | après la correction des défauts n° 12 et 13 ; l'échec vient sans doute du défaut n° 15 |
 
 ### L'échec du passage 5
 
@@ -84,18 +86,29 @@ L'émulateur joignait encore une adresse IP publique, mais ne résolvait plus au
 
 Les tests ignorent maintenant les erreurs de chargement des tuiles OpenStreetMap, et seulement celles-là. Pour le vérifier, une autre image en erreur et une exception ajoutées exprès sur l'émulateur font bien échouer leur cas. Trois tests lancés par la CI contrôlent aussi ce filtre (`mobile/test/e2e/tuiles_test.dart`). Sans fond de carte, le tracé, le taxi et les boutons restent visibles, et le test du parcours complet le contrôle.
 
+### L'échec du passage 9
+
+Le cas « client absent » a échoué à sa dernière étape. Le bouton ABSENT était apparu, la réservation était passée à `NON_PRESENTE` et la place était rendue. Le test ferme ensuite le service et ouvre l'historique du chauffeur. À ce moment, l'app est revenue sur l'écran « En service », alors que le service était bien fermé en base.
+
+J'ai relancé ce cas seul trois fois de suite. Il a réussi les trois fois, en 145 s, 141 s et 141 s.
+
+Un essai à part, avec une API simulée, donne le même écran : une relecture du service part juste avant la fermeture, sa réponse arrive juste après, et l'app reprend cet ancien état. C'est l'explication la plus probable, mais je n'ai pas la trace réseau du passage 9 pour la confirmer.
+
 ## 5. Défauts trouvés
 
 | N° | Défaut | Suite donnée |
 |---|---|---|
 | 10 | Le champ destination perdait le focus et ses suggestions quand la position GPS arrivait pendant la saisie. | corrigé, avec un test qui échouait avant |
 | 11 | Pour un taxi perdu, l'app affichait un message à 20 s, mais rien de plus à 60 s, contrairement à RM-18. | corrigé : second message à 60 s, avec un test qui échouait avant |
-| 12 | Si l'app du client se reconnecte alors que le taxi est toujours perdu, les deux messages disparaissent. À la connexion, le serveur renvoie la dernière position connue, et l'app la prend pour une nouvelle. L'annulation à 180 s ne dépend pas de l'app : c'est le serveur qui la décide. | non corrigé |
-| 13 | Quand une connexion ouverte est coupée pendant l'envoi, l'app peut afficher un texte technique (« Erreur réseau : HttpException… »). La demande n'est pas perdue. | non corrigé |
+| 12 | Si l'app du client se reconnecte alors que le taxi est toujours perdu, les deux messages disparaissent. À la connexion, le serveur renvoie la dernière position connue, et l'app la prend pour une nouvelle. L'annulation à 180 s ne dépend pas de l'app : c'est le serveur qui la décide. | corrigé : le serveur renvoie l'avertissement en cours après la position, et l'app ne l'efface que pour une position plus récente. Des tests échouaient avant. |
+| 13 | Quand une connexion ouverte est coupée pendant l'envoi, l'app peut afficher un texte technique (« Erreur réseau : HttpException… »). La demande n'est pas perdue. | corrigé : « Serveur injoignable. Vérifiez votre connexion et réessayez. » D'autres textes techniques possibles ont été remplacés. Des tests échouaient avant. |
+| 14 | Dans l'app chauffeur, si le jeton d'accès expire et que le réseau coupe pendant son renouvellement, un DÉPOSÉ n'est pas gardé en file et n'est donc pas renvoyé. | non corrigé, reproduit par un essai à part |
+| 15 | Dans l'app chauffeur, une réponse du serveur arrivée en retard peut rouvrir l'écran « En service » après la fin du service. | non corrigé, reproduit par un essai à part |
 
 ## 6. Limites
 
 - Les mesures viennent d'un émulateur, avec un réseau simulé par un relais. Elles ne remplacent pas un essai sur téléphone, en 4G, dans un taxi.
+- Le cas « réouverture » recrée l'app entière dans le même processus et garde la session enregistrée. Il ne tue pas le processus Android.
 - Une seule app tourne à la fois. L'autre rôle est joué par un script qui passe par l'API.
 - Le GPS est simulé et OSRM est coupé : l'ETA suit le tracé de la ligne.
 - Firebase est coupé, donc les notifications push ne sont pas testées ici.

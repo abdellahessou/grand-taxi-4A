@@ -114,8 +114,8 @@ class _DialogueSuppressionState extends ConsumerState<_DialogueSuppression> {
       final navigateur = Navigator.of(context);
       await ref.read(sessionProvider.notifier).supprimerCompte(_motDePasse.text);
       navigateur.pop();
-    } on ErreurApi catch (e) {
-      if (mounted) setState(() => _erreur = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _erreur = ErreurApi.depuis(e).message);
     } finally {
       if (mounted) setState(() => _enCours = false);
     }
