@@ -8,6 +8,7 @@ import 'package:grand_taxi/auth/stockage_jetons.dart';
 import 'package:grand_taxi/config/saveur.dart';
 
 import 'garde.dart';
+import 'tuiles.dart';
 
 const _api = String.fromEnvironment('API_URL');
 const _pilote = String.fromEnvironment('PILOTE_URL');
@@ -42,6 +43,7 @@ class Banc {
   /// Base et session remises à zéro, puis app ouverte et connexion par le vrai écran.
   /// [scenario] prépare la course (taxi ou client simulé) avant l'ouverture de l'app.
   Future<void> connecter(WidgetTester tester, {Future<void> Function()? scenario}) async {
+    ignorerErreursDeTuiles();
     final compte = await commander('preparer', {'app': saveur.name});
     await scenario?.call();
     await StockageSecurise().effacer();

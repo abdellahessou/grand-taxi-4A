@@ -1,3 +1,4 @@
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grand_taxi/client/widgets.dart';
 import 'package:grand_taxi/config/saveur.dart';
@@ -12,12 +13,13 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   final banc = Banc(Saveur.client);
   final t = AppLocalizationsFr();
+  final boutonDemander = find.byKey(const Key('bouton-demander'));
 
   setUpAll(banc.verifier);
 
   /// Client à 4 700 m de la station Agdal, descente à l'arrêt Avenue Annakhil (531 m plus loin).
-  /// [scenario] place le taxi et renvoie son numéro.
-  Future<void> demander(
+  /// [scenario] place le taxi et renvoie son numéro. S'arrête juste avant l'envoi de la demande.
+  Future<void> choisirTaxi(
     WidgetTester tester, {
     required String scenario,
     required Map<String, Object?> params,
@@ -31,9 +33,9 @@ void main() {
     );
     final destination = find.byKey(const Key('champ-destination'));
     await tester.attendre(destination);
-    // Écran prêt : lignes chargées et GPS trouvé, avant de taper la destination.
+    // Lignes chargées, donc suggestions possibles. La position GPS, elle, peut arriver pendant
+    // la saisie : le champ doit garder le focus (défaut n° 10).
     await tester.attendre(find.text('Agdal → Hay Riad'));
-    await tester.attendre(find.text(t.departPosition));
     await tester.enterText(destination, 'annakhil');
     await tester.toucher(find.text('Avenue Annakhil'));
     final voir = find.byKey(const Key('bouton-voir-taxis'));
@@ -43,7 +45,16 @@ void main() {
     );
     await tester.toucher(voir);
     await tester.toucher(find.byKey(Key('taxi-$numero')));
-    await tester.toucher(find.byKey(const Key('bouton-demander')));
+    await tester.attendre(boutonDemander);
+  }
+
+  Future<void> demander(
+    WidgetTester tester, {
+    required String scenario,
+    required Map<String, Object?> params,
+  }) async {
+    await choisirTaxi(tester, scenario: scenario, params: params);
+    await tester.toucher(boutonDemander);
     await tester.attendre(find.text(t.attenteTitre));
   }
 
@@ -59,6 +70,33 @@ void main() {
   Future<List<Object?>> etatsVusParLeTaxi() async =>
       (await banc.commander('taxi-etats'))['etats'] as List<Object?>;
 
+  Future<void> annuler(WidgetTester tester) async {
+    await tester.toucher(find.byKey(const Key('bouton-annuler')));
+    await tester.toucher(find.byKey(const Key('confirmer-annulation')));
+    await tester.attendre(find.text(t.finReservationAnnuleeClient));
+  }
+
+  /// Une seule réservation, une seule place décomptée, quel que soit le nombre d'envois.
+  Future<void> verifierUneSeuleDemande({required int envois}) async {
+    expect(await banc.commander('demandes'), {'recues': envois, 'creees': 1});
+    final r = await banc.reservation();
+    expect((r['etat'], r['nbPlaces'], r['placesReservees']), ('DEMANDEE', 1, 1));
+  }
+
+  /// Le suivi reste utilisable même si le fond de carte ne s'est pas chargé.
+  void verifierCarte(String numero) {
+    final carte = find.byType(FlutterMap);
+    final trace = find.descendant(
+      of: carte,
+      matching: find.byWidgetPredicate(
+        (w) => w is PolylineLayer && w.polylines.any((p) => p.points.length > 10),
+      ),
+    );
+    expect(trace, findsOneWidget, reason: 'tracé de la ligne');
+    expect(find.descendant(of: carte, matching: find.text(numero)), findsOneWidget);
+    expect(find.byKey(const Key('bouton-annuler')).hitTestable(), findsOneWidget);
+  }
+
   testWidgets('parcours complet, de la recherche à la note', (tester) async {
     // Taxi du simulateur, 350 m derrière le client : la course tient en 3 minutes à vitesse réelle.
     await demander(tester, scenario: 'course-client', params: {'clientM': 4700, 'distanceM': 350});
@@ -69,6 +107,8 @@ void main() {
     // Acceptation, puis approche : l'écran de suivi remplace l'attente.
     await tester.attendre(find.byKey(const Key('titre-suivi')));
     expect(find.text(t.attenteTitre), findsNothing);
+    await tester.attendre(find.descendant(of: find.byType(FlutterMap), matching: find.text('100')));
+    verifierCarte('100');
     await tester.attendre(find.text(t.suiviAuPoint('100')), limite: const Duration(seconds: 120));
 
     // À bord : le prix à payer s'affiche, avec le montant de l'API (RM-23).
@@ -105,25 +145,28 @@ void main() {
     await tester.attendre(find.byKey(const Key('champ-destination')));
   });
 
-  testWidgets('demande sans réponse : expiration après 30 s (RM-04)', (tester) async {
+  testWidgets('annulation avant l’acceptation : elle ne compte pas (RM-08)', (tester) async {
     await demanderAuTaxiCommande(tester, taxiM: 4350);
-    await tester.attendre(find.text(t.finReservationExpiree), limite: const Duration(seconds: 45));
-    expect(find.text(t.attenteTitre), findsNothing);
+    await annuler(tester);
     final r = await banc.reservation();
-    expect(r['transitions'], ['DEMANDEE:CLIENT', 'EXPIREE:SYSTEME']);
+    expect(r['motif'], 'CLIENT');
+    expect(r['transitions'], ['DEMANDEE:CLIENT', 'ANNULEE:CLIENT']);
     expect(r['placesReservees'], 0, reason: 'la place est rendue');
-    expect(await etatsVusParLeTaxi(), contains('EXPIREE'), reason: 'le chauffeur est prévenu');
+    expect(await banc.commander('annulations'), {'comptees': 0, 'auSeuil': 0});
   });
 
-  testWidgets('annulation par le client avant la montée', (tester) async {
+  testWidgets('annulation après l’acceptation : elle compte une fois (RM-08, EF-34)', (
+    tester,
+  ) async {
     await demanderAuTaxiCommande(tester, taxiM: 4350);
     await accepter(tester);
-    await tester.toucher(find.byKey(const Key('bouton-annuler')));
-    await tester.toucher(find.byKey(const Key('confirmer-annulation')));
-    await tester.attendre(find.text(t.finReservationAnnuleeClient));
+    await annuler(tester);
     final r = await banc.reservation();
     expect(r['etat'], 'ANNULEE');
     expect(r['motif'], 'CLIENT');
+    expect(r['transitions'], contains('ACCEPTEE:CHAUFFEUR'));
+    // Comptée, mais encore sous le seuil de 3 en 30 jours de la liste du back-office.
+    expect(await banc.commander('annulations'), {'comptees': 1, 'auSeuil': 0});
     expect(r['placesReservees'], 0, reason: 'la place est rendue');
     expect(await etatsVusParLeTaxi(), contains('ANNULEE'), reason: 'le chauffeur est prévenu');
   });
@@ -145,26 +188,101 @@ void main() {
     expect(find.byKey(const Key('prix-a-payer')), findsOneWidget);
   });
 
-  testWidgets('taxi perdu : client averti, puis annulation par le système à 180 s', (tester) async {
+  // Après les cas courts : /auth accepte 5 connexions par minute, et chaque cas se connecte.
+  testWidgets('demande sans réponse : expiration après 30 s (RM-04)', (tester) async {
+    await demanderAuTaxiCommande(tester, taxiM: 4350);
+    await tester.attendre(find.text(t.finReservationExpiree), limite: const Duration(seconds: 45));
+    expect(find.text(t.attenteTitre), findsNothing);
+    final r = await banc.reservation();
+    expect(r['transitions'], ['DEMANDEE:CLIENT', 'EXPIREE:SYSTEME']);
+    expect(r['placesReservees'], 0, reason: 'la place est rendue');
+    expect(await etatsVusParLeTaxi(), contains('EXPIREE'), reason: 'le chauffeur est prévenu');
+  });
+
+  group('réseau coupé pendant l’envoi de la demande', () {
+    const taxi = {'clientM': 4700, 'taxiM': 4350};
+    // Le texte dépend du moment de la coupure (connexion refusée, fermée ou trop lente).
+    final messageErreur = find.byType(SnackBar);
+
+    testWidgets('réponse perdue : au retour du réseau, l’app retrouve sa demande', (tester) async {
+      await choisirTaxi(tester, scenario: 'taxi', params: taxi);
+      await banc.commander('perdre-reponse', {'requete': 'POST /reservations'});
+      await tester.toucher(boutonDemander);
+      await tester.attendre(messageErreur);
+      await verifierUneSeuleDemande(envois: 1);
+
+      await banc.commander('retablir-reseau');
+      await tester.attendre(find.text(t.attenteTitre));
+      await verifierUneSeuleDemande(envois: 1);
+    });
+
+    testWidgets('réponse perdue, nouvel appui : la même demande est rejouée', (tester) async {
+      await choisirTaxi(tester, scenario: 'taxi', params: taxi);
+      await banc.commander('perdre-reponse', {'requete': 'POST /reservations'});
+      await tester.toucher(boutonDemander);
+      await tester.attendre(messageErreur);
+      await verifierUneSeuleDemande(envois: 1);
+
+      await banc.commander('retablir-reseau');
+      await tester.toucher(boutonDemander);
+      await tester.attendre(find.text(t.attenteTitre));
+      await verifierUneSeuleDemande(envois: 2);
+    });
+
+    testWidgets('demande jamais partie, nouvel appui : une seule réservation', (tester) async {
+      await choisirTaxi(tester, scenario: 'taxi', params: taxi);
+      await banc.commander('couper-reseau');
+      await tester.toucher(boutonDemander);
+      await tester.attendre(messageErreur);
+      expect(await banc.commander('demandes'), {'recues': 0, 'creees': 0});
+
+      await banc.commander('retablir-reseau');
+      await tester.toucher(boutonDemander);
+      await tester.attendre(find.text(t.attenteTitre));
+      await verifierUneSeuleDemande(envois: 1);
+    });
+  });
+
+  testWidgets('taxi retrouvé après 60 s : les deux avertissements disparaissent', (tester) async {
     await demanderAuTaxiCommande(tester, taxiM: 4350);
     await accepter(tester);
-    final chrono = Stopwatch()..start();
     await banc.commander('taxi-disparait');
-    // L'app affiche ce message dès que la position n'est plus à jour (20 s, ENF-05).
-    await tester.attendre(
-      find.text(t.suiviPositionIndisponible),
-      limite: const Duration(seconds: 60),
-    );
-    expect((await banc.reservation())['etat'], isNot('ANNULEE'), reason: 'averti avant');
-    await tester.attendre(
-      find.text(t.finReservationAnnuleeAutre),
-      limite: const Duration(seconds: 200),
-    );
-    // La dernière position date de 5 s au plus avant la disparition.
-    expect(chrono.elapsed, greaterThan(const Duration(seconds: 170)));
-    final r = await banc.reservation();
-    expect(r['etat'], 'ANNULEE');
-    expect(r['motif'], 'SYSTEME');
-    expect(r['placesReservees'], 0, reason: 'la place est rendue');
+    await tester.attendre(find.text(t.suiviSansNouvelles), limite: const Duration(seconds: 90));
+    expect(find.text(t.suiviPositionIndisponible), findsOneWidget);
+    await banc.commander('taxi-revient');
+    await tester.attendreAbsence(find.text(t.suiviSansNouvelles));
+    expect(find.text(t.suiviPositionIndisponible), findsNothing);
+    // À 350 m du client, le taxi est « en approche » (500 m) : la course continue.
+    await banc.attendreEtat(tester, 'EN_APPROCHE');
   });
+
+  testWidgets(
+    'taxi perdu : client averti à 20 s et à 60 s, puis annulation par le système à 180 s',
+    (tester) async {
+      await demanderAuTaxiCommande(tester, taxiM: 4350);
+      await accepter(tester);
+      final chrono = Stopwatch()..start();
+      await banc.commander('taxi-disparait');
+      // La dernière position date de 5 s au plus avant la disparition : chaque seuil peut donc
+      // arriver jusqu'à 5 s plus tôt sur ce chronomètre.
+      await tester.attendre(
+        find.text(t.suiviPositionIndisponible),
+        limite: const Duration(seconds: 40),
+      );
+      expect(chrono.elapsed, greaterThan(const Duration(seconds: 14)), reason: 'ENF-05 : 20 s');
+      expect(find.text(t.suiviSansNouvelles), findsNothing, reason: 'pas avant 60 s');
+      await tester.attendre(find.text(t.suiviSansNouvelles), limite: const Duration(seconds: 60));
+      expect(chrono.elapsed, greaterThan(const Duration(seconds: 54)), reason: 'RM-18 : 60 s');
+      expect((await banc.reservation())['etat'], isNot('ANNULEE'), reason: 'averti avant');
+      await tester.attendre(
+        find.text(t.finReservationAnnuleeAutre),
+        limite: const Duration(seconds: 200),
+      );
+      expect(chrono.elapsed, greaterThan(const Duration(seconds: 170)));
+      final r = await banc.reservation();
+      expect(r['etat'], 'ANNULEE');
+      expect(r['motif'], 'SYSTEME');
+      expect(r['placesReservees'], 0, reason: 'la place est rendue');
+    },
+  );
 }

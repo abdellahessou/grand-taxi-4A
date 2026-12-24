@@ -6,6 +6,9 @@ import net from 'node:net';
  */
 export class Relais {
   private coupe = false;
+  private reponseAPerdre: string | null = null;
+  /** Demandes de réservation arrivées jusqu'à l'API de test. */
+  demandesRecues = 0;
   private readonly connexions = new Set<net.Socket>();
   private readonly serveur: net.Server;
 
@@ -16,9 +19,27 @@ export class Relais {
         return;
       }
       const sortie = net.connect(portApi, '127.0.0.1');
+      entree.on('data', (d) => this.lireRequete(d, entree, sortie));
       this.lier(entree, sortie);
       this.lier(sortie, entree);
     });
+  }
+
+  /** Dio écrit la ligne de requête en tête d'un paquet, une requête à la fois par connexion. */
+  private lireRequete(donnees: Buffer, entree: net.Socket, sortie: net.Socket): void {
+    const ligne = donnees.toString('latin1', 0, 80);
+    if (ligne.startsWith('POST /reservations HTTP')) this.demandesRecues++;
+    if (this.reponseAPerdre === null || !ligne.startsWith(`${this.reponseAPerdre} HTTP`)) return;
+    this.reponseAPerdre = null;
+    // Le réseau tombe dès que la requête est partie : le WebSocket ne peut pas annoncer la
+    // réservation à l'app. Quand l'API répond, elle a fini son travail, mais tout est coupé.
+    this.couper([entree, sortie]);
+    sortie.prependOnceListener('data', () => this.couper());
+  }
+
+  /** La prochaine requête (ex. « POST /reservations ») arrive à l'API, sa réponse se perd. */
+  perdreReponse(requete: string): void {
+    this.reponseAPerdre = requete;
   }
 
   private lier(a: net.Socket, b: net.Socket): void {
@@ -38,13 +59,14 @@ export class Relais {
     });
   }
 
-  couper(): void {
+  couper(sauf: net.Socket[] = []): void {
     this.coupe = true;
-    for (const c of this.connexions) c.destroy();
+    for (const c of this.connexions) if (!sauf.includes(c)) c.destroy();
   }
 
   retablir(): void {
     this.coupe = false;
+    this.reponseAPerdre = null;
   }
 
   fermer(): void {

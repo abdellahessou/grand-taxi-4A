@@ -10,6 +10,7 @@ import {
   Identite,
   LigneSimulee,
   nettoyer,
+  RoleSimule,
   signeur,
 } from '../../simulateur/comptes';
 import { Contexte, Horloge, statistiquesVides } from '../../simulateur/contexte';
@@ -17,7 +18,7 @@ import { Coord, pointA } from '../../simulateur/geometrie';
 import { generateur, lireHeure } from '../../simulateur/modele';
 import { DEFAUTS } from '../../simulateur/options';
 import { TaxiSimule } from '../../simulateur/taxi';
-import { ClientCommande, TaxiCommande } from './acteurs';
+import { ClientCommande, exiger, TaxiCommande } from './acteurs';
 import { Relais } from './relais';
 
 /** Comptes du taxi simulé des tests, sous le préfixe du simulateur. */
@@ -31,6 +32,8 @@ export interface OutilsPilote {
   urlApi: string;
   nomBase: string;
   comptes: ComptesDemo;
+  /** Téléphone du compte SUPPORT de la base de test (requête du back-office). */
+  support: string;
   /** Commande adb sur l'émulateur (GPS, permissions). */
   adb: (...args: string[]) => string;
   journal: (m: string) => void;
@@ -97,6 +100,12 @@ export class Pilote {
         return this.o.relais.couper();
       case 'retablir-reseau':
         return this.o.relais.retablir();
+      case 'perdre-reponse':
+        return this.o.relais.perdreReponse(String(p.requete));
+      case 'demandes':
+        return this.demandes();
+      case 'annulations':
+        return this.annulations();
       // Taxi commandé par le test (cas d'échec de l'app client).
       case 'taxi':
         return this.ouvrirTaxi(Number(p.clientM), Number(p.taxiM));
@@ -106,6 +115,8 @@ export class Pilote {
         return this.taxiAgit(String(p.action));
       case 'taxi-disparait':
         return this.exigerTaxi().disparaitre();
+      case 'taxi-revient':
+        return this.exigerTaxi().revenir();
       case 'taxi-etats':
         return { etats: this.exigerTaxi().etatsRecus };
       // Client commandé par le test et GPS du chauffeur (app chauffeur).
@@ -129,6 +140,7 @@ export class Pilote {
     if (app !== 'client' && app !== 'chauffeur') throw new Error(`App inconnue : ${app}`);
     await this.arreterActeurs();
     this.o.relais.retablir();
+    this.o.relais.demandesRecues = 0;
     await nettoyer(this.o.pool, PREFIXE_E2E);
     await this.o.pool.query('TRUNCATE reservation, service_taxi CASCADE');
     await this.o.redis.flushdb();
@@ -214,7 +226,7 @@ export class Pilote {
     return { numeroTaxi: '100' };
   }
 
-  private async identite(telephone: string, role: 'CLIENT' | 'CHAUFFEUR') {
+  private async identite(telephone: string, role: 'CLIENT' | 'CHAUFFEUR' | 'SUPPORT') {
     const u = await this.o.pool.query<{ id: string; vehicule: string | null }>(
       `SELECT u.id, cv.vehicule_id AS vehicule FROM utilisateur u
          LEFT JOIN chauffeur c ON c.utilisateur_id = u.id
@@ -224,7 +236,8 @@ export class Pilote {
     );
     const { jwt, dureeS } = signeur();
     const { id, vehicule } = u.rows[0];
-    return { qui: new Identite(id, role, jwt, dureeS), vehicule: vehicule ?? '' };
+    // Le simulateur ne connaît que deux rôles ; le jeton, lui, accepte aussi SUPPORT.
+    return { qui: new Identite(id, role as RoleSimule, jwt, dureeS), vehicule: vehicule ?? '' };
   }
 
   /** Taxi arrêté à taxiM, client (GPS de l'émulateur) à clientM ; il n'agit que sur ordre. */
@@ -282,6 +295,33 @@ export class Pilote {
          FROM service_taxi ORDER BY debut DESC LIMIT 1`,
     );
     return r.rows[0] ?? {};
+  }
+
+  /** Envois arrivés à l'API et réservations créées : une demande rejouée n'en crée qu'une. */
+  private async demandes(): Promise<unknown> {
+    const r = await this.o.pool.query<{ creees: number }>(
+      'SELECT count(*)::int AS creees FROM reservation',
+    );
+    return { recues: this.o.relais.demandesRecues, creees: r.rows[0].creees };
+  }
+
+  /**
+   * RM-08 / EF-34 : compteur d'annulations du client, lu par la requête du back-office
+   * (GET /admin/annulations), avec min=1 au lieu du seuil de 3 pour voir une seule annulation.
+   */
+  private async annulations(): Promise<unknown> {
+    const support = await this.identite(this.o.support, 'SUPPORT');
+    const client = await this.identite(this.o.comptes.client.telephone, 'CLIENT');
+    const lire = async (requete: string) => {
+      const l = await exiger<{ utilisateurId: string; annulations: number }[]>(
+        new Api(this.o.urlApi),
+        'GET',
+        `/admin/annulations${requete}`,
+        support.qui,
+      );
+      return l.find((x) => x.utilisateurId === client.qui.id)?.annulations ?? 0;
+    };
+    return { comptees: await lire('?min=1'), auSeuil: await lire('') };
   }
 
   /** Dernière réservation, lue en base : c'est ce que les tests comparent à l'écran. */

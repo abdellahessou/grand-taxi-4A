@@ -4,7 +4,7 @@ import { Identite, LigneSimulee } from '../../simulateur/comptes';
 import { pointA } from '../../simulateur/geometrie';
 
 /** Erreur claire quand l'API refuse une action attendue par le scénario. */
-async function exiger<T>(
+export async function exiger<T>(
   api: Api,
   methode: 'GET' | 'POST' | 'PATCH',
   chemin: string,
@@ -85,6 +85,14 @@ export class TaxiCommande {
     if (this.minuterie) clearInterval(this.minuterie);
     this.minuterie = null;
     this.socket.close();
+  }
+
+  /** Le réseau du taxi revient : WebSocket rouvert et positions reprises. */
+  async revenir(): Promise<void> {
+    this.socket = this.api.socket(this.qui);
+    await attendreConnexion(this.socket);
+    await this.emettre();
+    this.minuterie = setInterval(() => void this.emettre(), 5000);
   }
 
   /** Action du chauffeur sur la réservation en cours de ce taxi. */

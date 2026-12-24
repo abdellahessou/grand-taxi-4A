@@ -130,14 +130,24 @@ function lancerFlutter(app: App, cas: string | null, ports: { relais: number; pi
   });
 }
 
+function supprimerRedisDeTest() {
+  try {
+    execFileSync('docker', ['rm', '-f', CONTENEUR_REDIS], { stdio: 'ignore' });
+  } catch {
+    /* déjà supprimé */
+  }
+}
+
 async function principal(): Promise<number> {
   const { apps, cas } = lireArguments(process.argv.slice(2));
 
   // 1. Protection : rien n'est ouvert ni écrit avant ces deux contrôles.
   const { base, redis: urlRedis, ports } = verifierCibles(process.env);
-  for (const port of [...Object.values(ports), Number(urlRedis.port)]) {
-    await verifierPortLibre(port);
-  }
+  for (const port of Object.values(ports)) await verifierPortLibre(port);
+  // Ports libres, donc aucun autre lancement en cours : un Redis de test encore là vient d'un
+  // passage interrompu par Ctrl+C.
+  supprimerRedisDeTest();
+  await verifierPortLibre(Number(urlRedis.port));
   journal(
     `Protection : base ${nomBase(base)}, Redis ${urlRedis.host}, API sur le port ${ports.api}`,
   );
@@ -191,6 +201,13 @@ async function principal(): Promise<number> {
       chauffeur: compte('+212610000002'),
     };
     await creerComptesDemo(pool, comptes);
+    // Compte SUPPORT, sans mot de passe utilisable : le pilote signe son jeton pour lire le
+    // compteur d'annulations du back-office.
+    const support = '+212610000009';
+    await pool.query(
+      `INSERT INTO utilisateur (telephone, mot_de_passe_hash, role) VALUES ($1, '-', 'SUPPORT')`,
+      [support],
+    );
     journal('Base de test recréée, migrée, 4 lignes et comptes de test créés');
 
     noeud(
@@ -225,6 +242,7 @@ async function principal(): Promise<number> {
       urlApi,
       nomBase: nomBase(base),
       comptes,
+      support,
       adb,
       journal,
     });
@@ -246,11 +264,7 @@ async function principal(): Promise<number> {
     redis?.disconnect();
     await pool?.end();
     api?.kill();
-    try {
-      execFileSync('docker', ['rm', '-f', CONTENEUR_REDIS], { stdio: 'ignore' });
-    } catch {
-      /* déjà supprimé */
-    }
+    supprimerRedisDeTest();
   }
 
   console.log('\n| Cas | App testée | Résultat | Durée |\n|---|---|---|---|');
