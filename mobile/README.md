@@ -266,6 +266,7 @@ Docker et l'émulateur allumés. Depuis `backend/` :
 npm run test:e2e                                  # les deux apps, environ 17 minutes
 npm run test:e2e -- --app client                  # une seule app
 npm run test:e2e -- --app client --cas "parcours" # les cas dont le nom contient ce texte
+npm run test:e2e -- --mesures oui                 # mesures ENF-03 et ENF-06, environ 30 minutes
 ```
 
 La commande recrée la base `grandtaxi_e2e_test`, lance un Redis et une API à part (ports 6390 et
@@ -288,7 +289,8 @@ de la course est joué par `backend/test/e2e/pilote.ts`, qui coupe aussi le rés
 - **Pas dans la CI**, qui n'a pas d'émulateur : elle analyse ces fichiers et teste la protection
   (`test/e2e/`, `backend/test/unit/garde-e2e.spec.ts`), sans lancer les parcours.
 
-Résultats : [`docs/rapport/resultats-e2e.md`](../docs/rapport/resultats-e2e.md).
+Résultats : [`docs/rapport/resultats-e2e.md`](../docs/rapport/resultats-e2e.md) pour les parcours,
+[`docs/rapport/resultats-6f.md`](../docs/rapport/resultats-6f.md) pour les mesures.
 
 ### Contrôle intelligent des applications (Windows 11)
 
