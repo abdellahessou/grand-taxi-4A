@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="762" viewBox="0 0 1000 762" font-family="Inter, 'Segoe UI', Arial, sans-serif">
+<title>Planning prévu et planning réel</title>
+<defs><marker id="f" markerWidth="8" markerHeight="8" refX="9" refY="4" viewBox="0 0 10 8" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="#181818"/></marker><marker id="g" markerWidth="8" markerHeight="8" refX="0" refY="4" viewBox="0 0 10 8" orient="auto"><path d="M9,0 L0,4 L9,8 z" fill="#181818"/></marker></defs>
+<rect width="1000" height="762" fill="#FFFFFF"/>
+<text x="20" y="30" font-size="17" text-anchor="start" font-weight="700" fill="#181818">Prévu : 14 semaines, 7 sprints de 2 semaines</text>
+<rect x="350.0" y="44" width="45.0" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="372.5" y="62" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">S1</text>
+<rect x="395.0" y="44" width="45.0" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="417.5" y="62" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">S2</text>
+<rect x="440.0" y="44" width="45.0" height="26" fill="#FFFFFF" stroke="#BBBBBB"/>
+<text x="462.5" y="62" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">S3</text>
+<rect x="485.0" y="44" width="45.0" height="26" fill="#FFFFFF" stroke="#BBBBBB"/>
+<text x="507.5" y="62" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">S4</text>
+<rect x="530.0" y="44" width="45.0" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="552.5" y="62" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">S5</text>
+<rect x="575.0" y="44" width="45.0" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="597.5" y="62" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">S6</text>
+<rect x="620.0" y="44" width="45.0" height="26" fill="#FFFFFF" stroke="#BBBBBB"/>
+<text x="642.5" y="62" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">S7</text>
+<rect x="665.0" y="44" width="45.0" height="26" fill="#FFFFFF" stroke="#BBBBBB"/>
+<text x="687.5" y="62" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">S8</text>
+<rect x="710.0" y="44" width="45.0" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="732.5" y="62" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">S9</text>
+<rect x="755.0" y="44" width="45.0" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="777.5" y="62" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">S10</text>
+<rect x="800.0" y="44" width="45.0" height="26" fill="#FFFFFF" stroke="#BBBBBB"/>
+<text x="822.5" y="62" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">S11</text>
+<rect x="845.0" y="44" width="45.0" height="26" fill="#FFFFFF" stroke="#BBBBBB"/>
+<text x="867.5" y="62" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">S12</text>
+<rect x="890.0" y="44" width="45.0" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="912.5" y="62" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">S13</text>
+<rect x="935.0" y="44" width="45.0" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="957.5" y="62" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">S14</text>
+<text x="20" y="93" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Étude de terrain et cahier des charges</text>
+<rect x="352.0" y="79" width="86.0" height="19" rx="3" fill="#8E8EC4"/>
+<line x1="20" y1="101" x2="980" y2="101" stroke="#E4E4E4"/>
+<text x="20" y="119" font-size="15" text-anchor="start" font-weight="400" fill="#181818">UML et maquettes</text>
+<rect x="442.0" y="105" width="86.0" height="19" rx="3" fill="#8E8EC4"/>
+<line x1="20" y1="127" x2="980" y2="127" stroke="#E4E4E4"/>
+<text x="20" y="145" font-size="15" text-anchor="start" font-weight="400" fill="#181818">API, temps réel et simulateur</text>
+<rect x="532.0" y="131" width="131.0" height="19" rx="3" fill="#8E8EC4"/>
+<line x1="20" y1="153" x2="980" y2="153" stroke="#E4E4E4"/>
+<text x="20" y="171" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Apps et back-office</text>
+<rect x="667.0" y="157" width="131.0" height="19" rx="3" fill="#8E8EC4"/>
+<line x1="20" y1="179" x2="980" y2="179" stroke="#E4E4E4"/>
+<text x="20" y="197" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Appariement, croisés, IA et tests</text>
+<rect x="802.0" y="183" width="86.0" height="19" rx="3" fill="#8E8EC4"/>
+<line x1="20" y1="205" x2="980" y2="205" stroke="#E4E4E4"/>
+<text x="20" y="223" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Rapport et soutenance</text>
+<rect x="892.0" y="209" width="86.0" height="19" rx="3" fill="#8E8EC4"/>
+<line x1="20" y1="231" x2="980" y2="231" stroke="#E4E4E4"/>
+<text x="20" y="266" font-size="17" text-anchor="start" font-weight="700" fill="#181818">Réel : du 9 au 25 décembre 2026, d'après l'historique Git</text>
+<rect x="350.0" y="280" width="37.05882352941177" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="368.52941176470586" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">9</text>
+<rect x="387.05882352941177" y="280" width="37.05882352941177" height="26" fill="#FFFFFF" stroke="#BBBBBB"/>
+<text x="405.5882352941177" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">10</text>
+<rect x="424.11764705882354" y="280" width="37.05882352941177" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="442.6470588235294" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">11</text>
+<rect x="461.1764705882353" y="280" width="37.05882352941177" height="26" fill="#FFFFFF" stroke="#BBBBBB"/>
+<text x="479.7058823529412" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">12</text>
+<rect x="498.2352941176471" y="280" width="37.05882352941177" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="516.7647058823529" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">13</text>
+<rect x="535.2941176470588" y="280" width="37.05882352941177" height="26" fill="#FFFFFF" stroke="#BBBBBB"/>
+<text x="553.8235294117648" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">14</text>
+<rect x="572.3529411764706" y="280" width="37.05882352941177" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="590.8823529411765" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">15</text>
+<rect x="609.4117647058824" y="280" width="37.05882352941177" height="26" fill="#FFFFFF" stroke="#BBBBBB"/>
+<text x="627.9411764705883" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">16</text>
+<rect x="646.4705882352941" y="280" width="37.05882352941177" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="665.0" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">17</text>
+<rect x="683.5294117647059" y="280" width="37.05882352941177" height="26" fill="#FFFFFF" stroke="#BBBBBB"/>
+<text x="702.0588235294118" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">18</text>
+<rect x="720.5882352941177" y="280" width="37.05882352941177" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="739.1176470588235" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">19</text>
+<rect x="757.6470588235295" y="280" width="37.05882352941177" height="26" fill="#FFFFFF" stroke="#BBBBBB"/>
+<text x="776.1764705882354" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">20</text>
+<rect x="794.7058823529412" y="280" width="37.05882352941177" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="813.2352941176471" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">21</text>
+<rect x="831.7647058823529" y="280" width="37.05882352941177" height="26" fill="#FFFFFF" stroke="#BBBBBB"/>
+<text x="850.2941176470589" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">22</text>
+<rect x="868.8235294117648" y="280" width="37.05882352941177" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="887.3529411764706" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">23</text>
+<rect x="905.8823529411766" y="280" width="37.05882352941177" height="26" fill="#FFFFFF" stroke="#BBBBBB"/>
+<text x="924.4117647058824" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">24</text>
+<rect x="942.9411764705883" y="280" width="37.05882352941177" height="26" fill="#EFEFF7" stroke="#BBBBBB"/>
+<text x="961.4705882352941" y="298" font-size="14.5" text-anchor="middle" font-weight="400" fill="#181818">25</text>
+<text x="20" y="329" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Études, UML, maquettes (versés au dépôt)</text>
+<rect x="352.0" y="315" width="33.05882352941177" height="19" rx="3" fill="#1F5FA8"/>
+<line x1="20" y1="337" x2="980" y2="337" stroke="#E4E4E4"/>
+<text x="20" y="355" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Base, lignes, Docker, CI, comptes</text>
+<rect x="352.0" y="341" width="33.05882352941177" height="19" rx="3" fill="#1F5FA8"/>
+<line x1="20" y1="363" x2="980" y2="363" stroke="#E4E4E4"/>
+<text x="20" y="381" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Réservations et concurrence (4C)</text>
+<rect x="389.05882352941177" y="367" width="33.05882352941177" height="19" rx="3" fill="#1F5FA8"/>
+<line x1="20" y1="389" x2="980" y2="389" stroke="#E4E4E4"/>
+<text x="20" y="407" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Temps réel et simulateur (4D)</text>
+<rect x="426.11764705882354" y="393" width="33.05882352941177" height="19" rx="3" fill="#1F5FA8"/>
+<line x1="20" y1="415" x2="980" y2="415" stroke="#E4E4E4"/>
+<text x="20" y="433" font-size="15" text-anchor="start" font-weight="400" fill="#181818">App client (5A, 5B)</text>
+<rect x="463.1764705882353" y="419" width="70.11764705882348" height="19" rx="3" fill="#1F5FA8"/>
+<line x1="20" y1="441" x2="980" y2="441" stroke="#E4E4E4"/>
+<text x="539.2941176470588" y="433" font-size="14.5" text-anchor="start" font-weight="400" fill="#181818">PR 1 à 4</text>
+<text x="20" y="459" font-size="15" text-anchor="start" font-weight="400" fill="#181818">App chauffeur (5C)</text>
+<rect x="537.2941176470588" y="445" width="33.058823529411825" height="19" rx="3" fill="#1F5FA8"/>
+<line x1="20" y1="467" x2="980" y2="467" stroke="#E4E4E4"/>
+<text x="576.3529411764706" y="459" font-size="14.5" text-anchor="start" font-weight="400" fill="#181818">PR 5</text>
+<text x="20" y="485" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Back-office (5D)</text>
+<rect x="574.3529411764706" y="471" width="33.058823529411825" height="19" rx="3" fill="#1F5FA8"/>
+<line x1="20" y1="493" x2="980" y2="493" stroke="#E4E4E4"/>
+<text x="613.4117647058824" y="485" font-size="14.5" text-anchor="start" font-weight="400" fill="#181818">PR 6</text>
+<text x="20" y="511" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Notifications (5E)</text>
+<rect x="611.4117647058824" y="497" width="33.05882352941171" height="19" rx="3" fill="#1F5FA8"/>
+<line x1="20" y1="519" x2="980" y2="519" stroke="#E4E4E4"/>
+<text x="650.4705882352941" y="511" font-size="14.5" text-anchor="start" font-weight="400" fill="#181818">PR 7, 8</text>
+<text x="20" y="537" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Encadrant et calibrage (6-0)</text>
+<rect x="685.5294117647059" y="523" width="70.11764705882365" height="19" rx="3" fill="#1F5FA8"/>
+<line x1="20" y1="545" x2="980" y2="545" stroke="#E4E4E4"/>
+<text x="761.6470588235295" y="537" font-size="14.5" text-anchor="start" font-weight="400" fill="#181818">PR 9 à 11</text>
+<text x="20" y="563" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Comptes et profils (6-A)</text>
+<rect x="722.5882352941177" y="549" width="70.11764705882354" height="19" rx="3" fill="#1F5FA8"/>
+<line x1="20" y1="571" x2="980" y2="571" stroke="#E4E4E4"/>
+<text x="798.7058823529412" y="563" font-size="14.5" text-anchor="start" font-weight="400" fill="#181818">PR 12, 13</text>
+<text x="20" y="589" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Lignes et tarifs (6-B)</text>
+<rect x="759.6470588235295" y="575" width="33.05882352941171" height="19" rx="3" fill="#1F5FA8"/>
+<line x1="20" y1="597" x2="980" y2="597" stroke="#E4E4E4"/>
+<text x="798.7058823529412" y="589" font-size="14.5" text-anchor="start" font-weight="400" fill="#181818">PR 14</text>
+<text x="20" y="615" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Appariement et croisés (6-C)</text>
+<rect x="796.7058823529412" y="601" width="70.11764705882354" height="19" rx="3" fill="#1F5FA8"/>
+<line x1="20" y1="623" x2="980" y2="623" stroke="#E4E4E4"/>
+<text x="872.8235294117648" y="615" font-size="14.5" text-anchor="start" font-weight="400" fill="#181818">PR 15</text>
+<text x="20" y="641" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Carte en direct (6-D)</text>
+<rect x="833.7647058823529" y="627" width="33.058823529411825" height="19" rx="3" fill="#1F5FA8"/>
+<line x1="20" y1="649" x2="980" y2="649" stroke="#E4E4E4"/>
+<text x="872.8235294117648" y="641" font-size="14.5" text-anchor="start" font-weight="400" fill="#181818">PR 16</text>
+<text x="20" y="667" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Prévision de la demande (6-E)</text>
+<rect x="833.7647058823529" y="653" width="70.11764705882365" height="19" rx="3" fill="#1F5FA8"/>
+<line x1="20" y1="675" x2="980" y2="675" stroke="#E4E4E4"/>
+<text x="827.7647058823529" y="667" font-size="14.5" text-anchor="end" font-weight="400" fill="#181818">PR 17</text>
+<text x="20" y="693" font-size="15" text-anchor="start" font-weight="400" fill="#181818">Tests de bout en bout, corrections</text>
+<rect x="870.8235294117648" y="679" width="107.17647058823525" height="19" rx="3" fill="#1F5FA8"/>
+<line x1="20" y1="701" x2="980" y2="701" stroke="#E4E4E4"/>
+<text x="20" y="726" font-size="14.5" text-anchor="start" font-weight="400" fill="#181818">Les deux échelles sont différentes : des semaines en haut, des jours en bas.</text>
+<text x="20" y="746" font-size="14.5" text-anchor="start" font-weight="400" fill="#181818">Pour les études, l'UML et les maquettes, Git donne seulement la date de leur ajout au dépôt.</text>
+</svg>
