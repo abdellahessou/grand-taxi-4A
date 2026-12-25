@@ -57,7 +57,8 @@ const _fermeeParClient = 'io client disconnect';
 /// transitions ; les actions restent en REST.
 ///
 /// Reconnexion :
-/// - coupure réseau : socket.io retente seul (1 s, puis jusqu'à 5 s entre deux essais) ;
+/// - coupure réseau : socket.io retente seul (1 s, puis jusqu'à 3 s entre deux essais) et
+///   abandonne un essai sans réponse après 5 s ;
 /// - « jeton:expire » puis fermeture par le serveur (le jeton d'accès a 15 min de vie),
 ///   ou refus du jeton à la poignée de main : on renouvelle le jeton (POST /auth/rafraichir)
 ///   et on se reconnecte nous-mêmes, car socket.io ne le fait pas après une fermeture
@@ -227,7 +228,10 @@ PriseSocket priseSocketIo(String url, Future<Map<String, String>> Function() aut
         .enableForceNew()
         .enableReconnection()
         .setReconnectionDelay(1000)
-        .setReconnectionDelayMax(5000)
+        // ENF-06 : un essai lancé pendant la coupure peut rester sans réponse. Avec le délai
+        // par défaut (20 s), l'app mettait jusqu'à 24 s à revenir. Ici, au pire 5 s + 3 s.
+        .setReconnectionDelayMax(3000)
+        .setTimeout(5000)
         .setAuthFn((rappel) => authentifier().then(rappel))
         .build(),
   );
