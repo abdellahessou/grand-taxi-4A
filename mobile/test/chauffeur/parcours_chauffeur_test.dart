@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -261,6 +263,117 @@ void main() {
     expect(find.text('Démarrer le service'), findsOneWidget);
     expect(gps.flux.hasListener, isFalse);
     expect(appareil.ecran, isFalse);
+  });
+
+  /// Retient la prochaine réponse à [chemin], calculée par le serveur tout de suite, jusqu'à ce
+  /// que le test la libère : c'est une réponse partie avant l'action suivante du chauffeur.
+  Completer<void> retenir(String chemin) {
+    final libre = Completer<void>();
+    var faite = false;
+    api.serveur = (r) async {
+      final reponse = serveur(r);
+      if (r.path == chemin && !faite) {
+        faite = true;
+        await libre.future;
+      }
+      return reponse;
+    };
+    return libre;
+  }
+
+  group('n° 15 : une réponse partie avant la fin du service ne rouvre pas l’écran', () {
+    final enService = find.text('En service · Agdal → Hay Riad');
+    final horsService = find.text('Démarrer le service');
+
+    /// [declencher] fait partir la requête retenue ; le chauffeur finit alors son service.
+    Future<void> verifier(
+      WidgetTester tester, {
+      required String chemin,
+      required Future<void> Function() declencher,
+    }) async {
+      service = serviceApi();
+      await demarrer(tester);
+      expect(enService, findsOneWidget);
+      final libre = retenir(chemin);
+      await declencher();
+      await appuiLong(tester, 'bouton-fin-service');
+      expect(service, isNull);
+      expect(horsService, findsOneWidget);
+      libre.complete();
+      await tester.pumpAndSettle();
+      expect(horsService, findsOneWidget);
+      expect(enService, findsNothing);
+      expect(gps.flux.hasListener, isFalse, reason: 'position plus envoyée');
+      expect(appareil.ecran, isFalse);
+
+      // Un vrai nouveau service s'ouvre toujours.
+      await appuyer(tester, 'ligne-l-1');
+      await appuyer(tester, 'bouton-demarrer');
+      expect(enService, findsOneWidget);
+      expect(gps.flux.hasListener, isTrue);
+    }
+
+    testWidgets('relecture après un événement du temps réel', (tester) async {
+      await verifier(
+        tester,
+        chemin: '/services/courant',
+        declencher: () async {
+          fabrique.derniere!.pousser('reservation', reservationApi(id: 'r-7', etat: 'EXPIREE'));
+          await tester.pump();
+        },
+      );
+    });
+
+    testWidgets('relecture complète après une reconnexion', (tester) async {
+      await verifier(
+        tester,
+        chemin: '/services/courant/reservations',
+        declencher: () async {
+          fabrique.derniere!.emettre('disconnect', 'transport close');
+          await tester.pump();
+          fabrique.derniere!.emettre('connect');
+          await tester.pumpAndSettle();
+        },
+      );
+    });
+
+    testWidgets('correction des places (MONTÉ)', (tester) async {
+      await verifier(
+        tester,
+        chemin: '/services/courant/places',
+        declencher: () => appuyer(tester, 'bouton-monte'),
+      );
+    });
+
+    testWidgets('événement en retard du service fermé', (tester) async {
+      service = serviceApi();
+      await demarrer(tester);
+      await appuiLong(tester, 'bouton-fin-service');
+      fabrique.derniere!
+        ..pousser('demande', reservationApi())
+        ..pousser('reservation', reservationApi(etat: 'A_BORD'))
+        ..pousser('attente', {'reservationId': 'r-1', 'absentPossibleDansS': 1})
+        ..pousser('deviation', {'serviceId': 's-1', 'enDeviation': true});
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(horsService, findsOneWidget);
+    });
+
+    testWidgets('lecture « aucun service » en retard : le service démarré reste ouvert', (
+      tester,
+    ) async {
+      await demarrer(tester);
+      final libre = retenir('/services/courant');
+      fabrique.derniere!.emettre('disconnect', 'transport close');
+      await tester.pump();
+      fabrique.derniere!.emettre('connect');
+      await tester.pumpAndSettle();
+      await appuyer(tester, 'ligne-l-1');
+      await appuyer(tester, 'bouton-demarrer');
+      expect(enService, findsOneWidget);
+      libre.complete();
+      await tester.pumpAndSettle();
+      expect(enService, findsOneWidget);
+    });
   });
 
   testWidgets('demande : son, compte à rebours, ACCEPTER, prise en charge, À BORD, DÉPOSÉ', (

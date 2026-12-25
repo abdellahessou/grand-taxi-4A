@@ -1,6 +1,6 @@
 # Résultats des tests de bout en bout sur émulateur
 
-Ces tests ont été écrits et lancés les 23 et 24/12/2026 sur la branche `test/bout-en-bout`. Ils pilotent les vraies apps Flutter, avec leurs vrais écrans, contre une vraie API. Les tests précédents vérifiaient l'API sans app, ou les écrans avec une API simulée. Ici, un même essai va de l'écran jusqu'à la base de données.
+Ces tests ont été écrits et lancés du 23 au 25/12/2026 sur la branche `test/bout-en-bout`. Ils pilotent les vraies apps Flutter, avec leurs vrais écrans, contre une vraie API. Les tests précédents vérifiaient l'API sans app, ou les écrans avec une API simulée. Ici, un même essai va de l'écran jusqu'à la base de données.
 
 ## 1. Montage
 
@@ -19,30 +19,30 @@ Chaque cas repart d'une base vide. Il attend des conditions (un texte à l'écra
 
 Les tests vident leur base, donc ils ne doivent jamais viser celle de développement. Le lancement est refusé si l'adresse vise la base ou le Redis de développement, le port 3000 ou un port déjà pris. L'app refuse aussi une adresse absente ou sur le port 3000. Les apps de test ont un identifiant différent (`.e2e`), ce qui laisse les apps de démo en place.
 
-Cette protection a ses propres tests, lancés par la CI (`garde-e2e.spec.ts` et `garde_test.dart`). Le nombre de lignes de chaque table de la base de développement est le même avant et après les quatre derniers passages.
+Cette protection a ses propres tests, lancés par la CI (`garde-e2e.spec.ts` et `garde_test.dart`). Le nombre de lignes de chaque table de la base de développement est le même avant et après les cinq derniers passages.
 
 ## 3. Cas testés
 
-Résultats des trois derniers passages :
+Résultats des quatre derniers passages :
 
-| Cas | App | Passage 7, sans Internet | Passage 8, avec Internet | Passage 9, avec Internet |
-|---|---|---|---|---|
-| Parcours complet, de la recherche à la note | client | réussi, 126 s | réussi, 121 s | réussi, 121 s |
-| Annulation avant l'acceptation (RM-08) | client | réussi, 14 s | réussi, 15 s | réussi, 13 s |
-| Annulation après l'acceptation (RM-08, EF-34) | client | réussi, 12 s | réussi, 10 s | réussi, 10 s |
-| Coupure réseau : la montée est rattrapée au retour | client | réussi, 13 s | réussi, 12 s | réussi, 13 s |
-| Expiration après 30 s (RM-04) | client | réussi, 40 s | réussi, 40 s | réussi, 39 s |
-| Réponse perdue : l'app retrouve sa demande | client | réussi, 11 s | réussi, 12 s | réussi, 11 s |
-| Réponse perdue, puis nouvel appui | client | réussi, 12 s | réussi, 11 s | réussi, 10 s |
-| Demande jamais partie, puis nouvel appui | client | réussi, 19 s | réussi, 11 s | réussi, 10 s |
-| Taxi retrouvé après 60 s : les avertissements disparaissent | client | réussi, 76 s | réussi, 92 s | réussi, 70 s |
-| Taxi perdu : les messages restent après une reconnexion et une réouverture (n° 12) | client | pas encore écrit | pas encore écrit | réussi, 80 s |
-| Taxi perdu : messages à 20 s et 60 s, annulation à 180 s (RM-18) | client | réussi, 190 s | réussi, 189 s | réussi, 188 s |
-| Parcours complet, du début à la fin du service | chauffeur | réussi, 129 s | réussi, 127 s | réussi, 126 s |
-| Demande expirée : elle quitte l'écran | chauffeur | réussi, 43 s | réussi, 41 s | réussi, 40 s |
-| Annulation par le client : la place revient | chauffeur | réussi, 13 s | réussi, 11 s | réussi, 11 s |
-| Client absent : bouton ABSENT après 2 min (RM-07) | chauffeur | réussi, 140 s | réussi, 137 s | échec, 167 s |
-| Coupure réseau : DÉPOSÉ part à la reconnexion | chauffeur | réussi, 54 s | réussi, 34 s | réussi, 34 s |
+| Cas | App | Passage 7, sans Internet | Passage 8, avec Internet | Passage 9, avec Internet | Passage 10, avec Internet |
+|---|---|---|---|---|---|
+| Parcours complet, de la recherche à la note | client | réussi, 126 s | réussi, 121 s | réussi, 121 s | réussi, 125 s |
+| Annulation avant l'acceptation (RM-08) | client | réussi, 14 s | réussi, 15 s | réussi, 13 s | réussi, 13 s |
+| Annulation après l'acceptation (RM-08, EF-34) | client | réussi, 12 s | réussi, 10 s | réussi, 10 s | réussi, 12 s |
+| Coupure réseau : la montée est rattrapée au retour | client | réussi, 13 s | réussi, 12 s | réussi, 13 s | réussi, 12 s |
+| Expiration après 30 s (RM-04) | client | réussi, 40 s | réussi, 40 s | réussi, 39 s | réussi, 40 s |
+| Réponse perdue : l'app retrouve sa demande | client | réussi, 11 s | réussi, 12 s | réussi, 11 s | réussi, 12 s |
+| Réponse perdue, puis nouvel appui | client | réussi, 12 s | réussi, 11 s | réussi, 10 s | réussi, 10 s |
+| Demande jamais partie, puis nouvel appui | client | réussi, 19 s | réussi, 11 s | réussi, 10 s | réussi, 11 s |
+| Taxi retrouvé après 60 s : les avertissements disparaissent | client | réussi, 76 s | réussi, 92 s | réussi, 70 s | réussi, 70 s |
+| Taxi perdu : les messages restent après une reconnexion et une réouverture (n° 12) | client | pas encore écrit | pas encore écrit | réussi, 80 s | réussi, 75 s |
+| Taxi perdu : messages à 20 s et 60 s, annulation à 180 s (RM-18) | client | réussi, 190 s | réussi, 189 s | réussi, 188 s | échec, 96 s |
+| Parcours complet, du début à la fin du service | chauffeur | réussi, 129 s | réussi, 127 s | réussi, 126 s | réussi, 125 s |
+| Demande expirée : elle quitte l'écran | chauffeur | réussi, 43 s | réussi, 41 s | réussi, 40 s | réussi, 47 s |
+| Annulation par le client : la place revient | chauffeur | réussi, 13 s | réussi, 11 s | réussi, 11 s | réussi, 12 s |
+| Client absent : bouton ABSENT après 2 min (RM-07) | chauffeur | réussi, 140 s | réussi, 137 s | échec, 167 s | réussi, 138 s |
+| Coupure réseau : DÉPOSÉ part à la reconnexion | chauffeur | réussi, 54 s | réussi, 34 s | réussi, 34 s | réussi, 38 s |
 
 « Sans Internet » veut dire que l'émulateur ne résolvait aucun nom de domaine. L'API restait joignable, car l'app l'appelle par son adresse IP.
 
@@ -77,6 +77,7 @@ Une annulation faite avant l'acceptation ne compte pas dans les annulations rép
 | 7, sans Internet | 15 | 15 sur 15 | passage complet, après correction du test |
 | 8, avec Internet | 15 | 15 sur 15 | passage complet, émulateur redémarré |
 | 9, avec Internet | 16 | 15 sur 16 | après la correction des défauts n° 12 et 13 ; l'échec vient sans doute du défaut n° 15 |
+| 10, avec Internet | 16 | 15 sur 16 | après la correction des défauts n° 14 et 15 ; l'échec concerne un autre cas, sa cause n'est pas trouvée |
 
 ### L'échec du passage 5
 
@@ -94,6 +95,27 @@ J'ai relancé ce cas seul trois fois de suite. Il a réussi les trois fois, en 1
 
 Un essai à part, avec une API simulée, donne le même écran : une relecture du service part juste avant la fermeture, sa réponse arrive juste après, et l'app reprend cet ancien état. C'est l'explication la plus probable, mais je n'ai pas la trace réseau du passage 9 pour la confirmer.
 
+Après la correction du défaut n° 15, j'ai relancé ce cas cinq fois. Il a réussi 5 fois sur 5, en 153 s, 142 s, 141 s, 143 s et 140 s. Il a aussi réussi au passage 10.
+
+### L'échec du passage 10
+
+Le cas « taxi perdu, annulation à 180 s » a échoué à l'étape de 60 s. Le premier message (20 s) était bien affiché. Le journal de l'API montre que le serveur a traité l'avertissement de 60 s à 17:33:43, mais l'app ne l'a pas affiché. Le test a abandonné environ 27 s plus tard, donc il n'a pas vérifié l'annulation à 180 s.
+
+L'app se croyait toujours connectée. L'événement s'est peut-être perdu entre le serveur et l'app, mais je n'ai pas de trace réseau de ce passage pour le prouver. La cause reste donc inconnue.
+
+J'ai ensuite relancé cinq fois, dans le même ordre, ce cas et celui qui le précède, avec la trace WebSocket du serveur. Les deux ont réussi 5 fois sur 5 et l'échec ne s'est pas reproduit. Ces relances ont servi au diagnostic : le résultat du passage 10 reste 15 sur 16.
+
+### Les autres suites au passage 10
+
+| Suite | Résultat |
+|---|---|
+| Tests Flutter | 178 sur 178, analyse et format sans erreur |
+| API, tests unitaires | 383 sur 383 |
+| API, tests d'intégration | 283 sur 283 |
+| Concurrence sur la dernière place (ENF-01) | 100 essais de 50 clients, 0 surréservation |
+| Back-office | 68 sur 68 |
+| ESLint, Prettier, TypeScript | sans erreur |
+
 ## 5. Défauts trouvés
 
 | N° | Défaut | Suite donnée |
@@ -102,8 +124,9 @@ Un essai à part, avec une API simulée, donne le même écran : une relecture d
 | 11 | Pour un taxi perdu, l'app affichait un message à 20 s, mais rien de plus à 60 s, contrairement à RM-18. | corrigé : second message à 60 s, avec un test qui échouait avant |
 | 12 | Si l'app du client se reconnecte alors que le taxi est toujours perdu, les deux messages disparaissent. À la connexion, le serveur renvoie la dernière position connue, et l'app la prend pour une nouvelle. L'annulation à 180 s ne dépend pas de l'app : c'est le serveur qui la décide. | corrigé : le serveur renvoie l'avertissement en cours après la position, et l'app ne l'efface que pour une position plus récente. Des tests échouaient avant. |
 | 13 | Quand une connexion ouverte est coupée pendant l'envoi, l'app peut afficher un texte technique (« Erreur réseau : HttpException… »). La demande n'est pas perdue. | corrigé : « Serveur injoignable. Vérifiez votre connexion et réessayez. » D'autres textes techniques possibles ont été remplacés. Des tests échouaient avant. |
-| 14 | Dans l'app chauffeur, si le jeton d'accès expire et que le réseau coupe pendant son renouvellement, un DÉPOSÉ n'est pas gardé en file et n'est donc pas renvoyé. | non corrigé, reproduit par un essai à part |
-| 15 | Dans l'app chauffeur, une réponse du serveur arrivée en retard peut rouvrir l'écran « En service » après la fin du service. | non corrigé, reproduit par un essai à part |
+| 14 | Dans l'app chauffeur, si le jeton d'accès expire et que le réseau coupe pendant son renouvellement, un DÉPOSÉ n'est pas gardé en file et n'est donc pas renvoyé. | corrigé : il ne sort de la file que si le serveur l'accepte ou le refuse définitivement (400, 404 ou 409). Un second blocage a été trouvé au même endroit : après un renouvellement réussi, un refus du serveur bloquait les erreurs suivantes. Des tests échouaient avant. |
+| 15 | Dans l'app chauffeur, une réponse du serveur arrivée en retard peut rouvrir l'écran « En service » après la fin du service. | corrigé : une réponse demandée avant l'ouverture ou la fin d'un service est ignorée. Des tests échouaient avant. |
+| 16 | Dans l'app client, le message de 60 s ne s'est pas affiché une fois (passage 10), alors que le serveur l'avait traité. | non corrigé, cause inconnue, non reproduit en cinq relances. L'annulation à 180 s est décidée par le serveur et ne dépend pas de ce message. |
 
 ## 6. Limites
 
@@ -111,5 +134,8 @@ Un essai à part, avec une API simulée, donne le même écran : une relecture d
 - Le cas « réouverture » recrée l'app entière dans le même processus et garde la session enregistrée. Il ne tue pas le processus Android.
 - Une seule app tourne à la fois. L'autre rôle est joué par un script qui passe par l'API.
 - Le GPS est simulé et OSRM est coupé : l'ETA suit le tracé de la ligne.
+- L'app n'accuse pas réception des avertissements de taxi perdu. Si l'un d'eux se perd, le serveur ne le renvoie qu'à la reconnexion suivante.
+- Seul DÉPOSÉ est gardé en file. Si À BORD ou ABSENT échoue, l'app affiche l'erreur et le chauffeur doit appuyer de nouveau. Le serveur ne compte pas l'action deux fois.
+- Si le jeton est renouvelé mais que la réponse se perd, l'ancien jeton n'est plus valable et le chauffeur doit se reconnecter. Ses déposes en attente restent sur le téléphone et repartent quand il se reconnecte.
 - Firebase est coupé, donc les notifications push ne sont pas testées ici.
 - La CI ne lance pas ces parcours, car elle n'a pas d'émulateur. Elle analyse leur code et lance les tests de la protection et du filtre.
