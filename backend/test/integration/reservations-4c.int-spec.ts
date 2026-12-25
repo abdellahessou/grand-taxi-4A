@@ -7,6 +7,7 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { configurerApp } from '../../src/app.setup';
 import { JetonsService } from '../../src/auth/jetons.service';
+import { cleResa } from '../../src/etat-taxi/etat-taxi.store';
 import { REDIS } from '../../src/redis/redis.module';
 import { ExpirationService } from '../../src/reservations/expiration.service';
 import { CLE_EXPIRATIONS, ReservationsService } from '../../src/reservations/reservations.service';
@@ -292,6 +293,50 @@ describe('cycle de vie (diagramme 03, RM-03, RM-06, RM-08, RM-15, D5c, D6c)', ()
     expect(refus.status).toBe(409);
     // Message affiché tel quel par les apps : un libellé, pas le code ACCEPTEE.
     expect(refus.body.message).toBe('Action impossible, état de la réservation : acceptée');
+  });
+
+  it('n° 14 : une action renvoyée (réponse perdue) ne change les places qu’une fois', async () => {
+    // Deux passagers hors app à bord : une double libération se verrait sur leurs places.
+    const taxi = await fx.taxi(LIGNE, 2);
+    const [client, absent] = await fx.clients(2);
+    const agir = (id: string, nom: string) =>
+      http().post(`/reservations/${id}/${nom}`).set(bearer(taxi.chauffeur));
+    const deuxFois = async (id: string, nom: string, etatVoulu: string) => {
+      const enMemeTemps = await Promise.all([agir(id, nom), agir(id, nom)]);
+      const plusTard = await agir(id, nom);
+      for (const r of [...enMemeTemps, plusTard]) {
+        expect([r.status, r.body.etat]).toEqual([200, etatVoulu]);
+      }
+      const t = await pool.query(
+        'SELECT 1 FROM transition_etat WHERE reservation_id = $1 AND vers = $2',
+        [id, etatVoulu],
+      );
+      expect(t.rows).toHaveLength(1);
+    };
+
+    const id = await demander(client, taxi, 2);
+    await agir(id, 'accepter');
+    await reservations.passerEnApproche(id);
+    await deuxFois(id, 'prise-en-charge', 'A_BORD');
+    expect(await fx.compteurs(taxi.serviceId)).toMatchObject({
+      places_occupees: 4,
+      places_reservees: 0,
+    });
+    await deuxFois(id, 'depose', 'TERMINEE');
+    expect(await fx.compteurs(taxi.serviceId)).toMatchObject({
+      places_occupees: 2,
+      places_reservees: 0,
+    });
+
+    const autre = await demander(absent, taxi, 1);
+    await agir(autre, 'accepter');
+    await reservations.passerEnApproche(autre);
+    await redis.hset(cleResa(autre), 'attente_debut', Date.now() - 200_000);
+    await deuxFois(autre, 'absent', 'NON_PRESENTE');
+    expect(await fx.compteurs(taxi.serviceId)).toMatchObject({
+      places_occupees: 2,
+      places_reservees: 0,
+    });
   });
 
   it('libère les places au refus (RM-03)', async () => {
