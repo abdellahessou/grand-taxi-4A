@@ -2,6 +2,7 @@ import type { Socket } from 'socket.io-client';
 import { Api, attendreConnexion, pause } from '../../simulateur/api';
 import { Identite, LigneSimulee } from '../../simulateur/comptes';
 import { pointA } from '../../simulateur/geometrie';
+import { Emission } from './mesures';
 
 /** Erreur claire quand l'API refuse une action attendue par le scénario. */
 export async function exiger<T>(
@@ -28,6 +29,8 @@ export class TaxiCommande {
   private minuterie: NodeJS.Timeout | null = null;
   /** États reçus par le chauffeur sur son WebSocket, dans l'ordre. */
   readonly etatsRecus: string[] = [];
+  /** Positions envoyées, avec leur heure (mesures ENF-03 et ENF-06). */
+  readonly emissions: Emission[] = [];
   private vitesseKmh = 0;
   private cible: number;
   private dernier = Date.now();
@@ -63,10 +66,12 @@ export class TaxiCommande {
     this.dernier = t;
     this.abscisse = Math.min(this.cible, this.abscisse + pas);
     if (this.abscisse >= this.cible) this.vitesseKmh = 0;
+    const point = pointA(this.ligne.trace, this.ligne.cumul, this.abscisse);
+    this.emissions.push({ t, lat: point.lat, lon: point.lon });
     await this.socket
       .timeout(4000)
       .emitWithAck('position', {
-        ...pointA(this.ligne.trace, this.ligne.cumul, this.abscisse),
+        ...point,
         vitesse: this.vitesseKmh,
         horodatage: t,
       })
@@ -110,6 +115,8 @@ export class TaxiCommande {
 export class ClientCommande {
   private socket: Socket | null = null;
   readonly etatsRecus: string[] = [];
+  /** Appelé à chaque position reçue du taxi, avec son heure d'arrivée au serveur. */
+  surPosition: (recuLe: number) => void = () => undefined;
 
   constructor(
     private readonly api: Api,
@@ -121,6 +128,7 @@ export class ClientCommande {
   async reserver(depuisM: number, versM: number, nbPlaces: number, cle: string): Promise<string> {
     this.socket = this.api.socket(this.qui);
     this.socket.on('reservation', (r: { etat: string }) => this.etatsRecus.push(r.etat));
+    this.socket.on('taxi:position', (p: { recuLe: number }) => this.surPosition(p.recuLe));
     await attendreConnexion(this.socket);
     const position = pointA(this.ligne.trace, this.ligne.cumul, depuisM);
     const destination = pointA(this.ligne.trace, this.ligne.cumul, versM);

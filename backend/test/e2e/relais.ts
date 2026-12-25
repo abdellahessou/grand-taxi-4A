@@ -1,4 +1,5 @@
 import net from 'node:net';
+import { Transform } from 'node:stream';
 
 /**
  * Relais TCP entre l'app et l'API de test. Le couper ferme les connexions en cours et refuse
@@ -7,6 +8,8 @@ import net from 'node:net';
 export class Relais {
   private coupe = false;
   private reponseAPerdre: string | null = null;
+  private delaiMs = 0;
+  private variationMs = 0;
   /** Demandes de réservation arrivées jusqu'à l'API de test. */
   demandesRecues = 0;
   private readonly connexions = new Set<net.Socket>();
@@ -44,12 +47,40 @@ export class Relais {
 
   private lier(a: net.Socket, b: net.Socket): void {
     this.connexions.add(a);
-    a.pipe(b);
+    a.pipe(this.ralentisseur()).pipe(b);
     a.on('error', () => b.destroy());
     a.on('close', () => {
       this.connexions.delete(a);
       b.destroy();
     });
+  }
+
+  /**
+   * Réseau lent (mesure ENF-03) : chaque paquet, dans chaque sens, arrive après
+   * delaiMs ± variationMs. L'ordre est gardé, comme avec TCP. À 0, rien ne change.
+   */
+  ralentir(delaiMs: number, variationMs: number): void {
+    this.delaiMs = delaiMs;
+    this.variationMs = variationMs;
+  }
+
+  private ralentisseur(): Transform {
+    const file: Buffer[] = [];
+    let arrivee = 0;
+    const flux = new Transform({
+      transform: (paquet: Buffer, _encodage, suite) => {
+        if (this.delaiMs === 0 && file.length === 0) return suite(null, paquet);
+        const delai = this.delaiMs + (2 * Math.random() - 1) * this.variationMs;
+        arrivee = Math.max(arrivee, Date.now() + delai);
+        file.push(paquet);
+        setTimeout(() => {
+          const premier = file.shift();
+          if (premier && !flux.destroyed) flux.push(premier);
+        }, arrivee - Date.now());
+        suite();
+      },
+    });
+    return flux;
   }
 
   ecouter(port: number): Promise<void> {

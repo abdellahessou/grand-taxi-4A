@@ -8,6 +8,7 @@ import { creerComptesDemo } from '../../scripts/creer-comptes-demo';
 import { importerDossier, lireBbox } from '../../scripts/importer-geojson';
 import { nomBase } from '../support/base-test';
 import { CibleInterdite, verifierBasesOuvertes, verifierCibles, verifierPortLibre } from './garde';
+import { Mesures } from './mesures';
 import { Pilote } from './pilote';
 import { Relais } from './relais';
 
@@ -17,6 +18,7 @@ import { Relais } from './relais';
  *   npm run test:e2e                                   les deux apps
  *   npm run test:e2e -- --app client                   une seule app
  *   npm run test:e2e -- --app client --cas "parcours"  les cas dont le nom contient ce texte
+ *   npm run test:e2e -- --mesures oui                  mesures ENF-03 et ENF-06, pas de tests
  *
  * Ordre : la protection (garde.ts) d'abord ; aucune connexion n'est ouverte avant son accord.
  */
@@ -31,16 +33,18 @@ type App = (typeof APPS)[number];
 const journal = (m: string) => console.log(`[e2e] ${m}`);
 const pause = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 
-function lireArguments(argv: string[]): { apps: App[]; cas: string | null } {
+function lireArguments(argv: string[]): { apps: App[]; cas: string | null; mesures: boolean } {
   let apps: App[] = [...APPS];
   let cas: string | null = null;
+  let mesures = false;
   for (let i = 0; i < argv.length; i += 2) {
     const valeur = argv[i + 1];
     if (argv[i] === '--app' && APPS.includes(valeur as App)) apps = [valeur as App];
     else if (argv[i] === '--cas' && valeur && !/["%]/.test(valeur)) cas = valeur;
+    else if (argv[i] === '--mesures' && valeur === 'oui') mesures = true;
     else throw new Error(`Argument non reconnu : ${argv[i]} ${valeur ?? ''}`);
   }
-  return { apps, cas };
+  return { apps, cas, mesures };
 }
 
 function trouverAdb(): string {
@@ -104,19 +108,25 @@ function lireRapport(app: App, fichier: string): Resultat[] {
   return res;
 }
 
-function lancerFlutter(app: App, cas: string | null, ports: { relais: number; pilote: number }) {
-  const rapport = path.join(SORTIE, `${app}.json`);
+function lancerFlutter(
+  app: App,
+  cas: string | null,
+  mesures: boolean,
+  ports: { relais: number; pilote: number },
+) {
+  const nom = mesures ? `mesures_${app}` : app;
+  const rapport = path.join(SORTIE, `${nom}.json`);
   fs.rmSync(rapport, { force: true });
   const args = [
     'test',
-    `integration_test/${app}_test.dart`,
+    `integration_test/${nom}_test.dart`,
     `-d ${process.env.APPAREIL ?? 'emulator-5554'}`,
     `--flavor ${app}`,
     // Le lanceur désinstalle lui-même l'app ….e2e : jamais l'app de démo, même par erreur.
     '--no-uninstall',
     `--dart-define=API_URL=http://10.0.2.2:${ports.relais}`,
     `--dart-define=PILOTE_URL=http://10.0.2.2:${ports.pilote}`,
-    `--file-reporter json:build/e2e/${app}.json`,
+    `--file-reporter json:build/e2e/${nom}.json`,
     ...(cas ? [`--plain-name "${cas}"`] : []),
   ];
   return new Promise<{ code: number; resultats: Resultat[] }>((ok) => {
@@ -139,7 +149,7 @@ function supprimerRedisDeTest() {
 }
 
 async function principal(): Promise<number> {
-  const { apps, cas } = lireArguments(process.argv.slice(2));
+  const { apps, cas, mesures } = lireArguments(process.argv.slice(2));
 
   // 1. Protection : rien n'est ouvert ni écrit avant ces deux contrôles.
   const { base, redis: urlRedis, ports } = verifierCibles(process.env);
@@ -240,6 +250,8 @@ async function principal(): Promise<number> {
       redis,
       relais,
       urlApi,
+      urlRelais: `http://127.0.0.1:${ports.relais}`,
+      mesures: new Mesures(path.join(SORTIE, 'mesures.json')),
       nomBase: nomBase(base),
       comptes,
       support,
@@ -249,7 +261,7 @@ async function principal(): Promise<number> {
     await pilote.ecouter(ports.pilote);
 
     for (const app of apps) {
-      const r = await lancerFlutter(app, cas, ports);
+      const r = await lancerFlutter(app, cas, mesures, ports);
       resultats.push(...r.resultats);
       code ||= r.code;
       try {

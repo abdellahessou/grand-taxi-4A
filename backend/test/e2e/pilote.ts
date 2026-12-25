@@ -19,6 +19,7 @@ import { generateur, lireHeure } from '../../simulateur/modele';
 import { DEFAUTS } from '../../simulateur/options';
 import { TaxiSimule } from '../../simulateur/taxi';
 import { ClientCommande, exiger, TaxiCommande } from './acteurs';
+import { Mesures } from './mesures';
 import { Relais } from './relais';
 
 /** Comptes du taxi simulé des tests, sous le préfixe du simulateur. */
@@ -36,6 +37,9 @@ export interface OutilsPilote {
   support: string;
   /** Commande adb sur l'émulateur (GPS, permissions). */
   adb: (...args: string[]) => string;
+  /** Adresse de l'API à travers le relais, donc avec le réseau simulé. */
+  urlRelais: string;
+  mesures: Mesures;
   journal: (m: string) => void;
 }
 
@@ -48,6 +52,7 @@ export class Pilote {
   private taxi: TaxiSimule | null = null;
   private taxiCommande: TaxiCommande | null = null;
   private client: ClientCommande | null = null;
+  private roule = 0;
 
   constructor(private readonly o: OutilsPilote) {
     this.serveur = http.createServer((req, res) => {
@@ -108,9 +113,9 @@ export class Pilote {
         return this.annulations();
       // Taxi commandé par le test (cas d'échec de l'app client).
       case 'taxi':
-        return this.ouvrirTaxi(Number(p.clientM), Number(p.taxiM));
+        return this.ouvrirTaxi(Number(p.clientM), Number(p.taxiM), p.viaRelais === true);
       case 'taxi-avance':
-        return this.exigerTaxi().avancer(Number(p.versM));
+        return this.exigerTaxi().avancer(Number(p.versM), Number(p.kmh ?? 30));
       case 'taxi-agit':
         return this.taxiAgit(String(p.action));
       case 'taxi-disparait':
@@ -130,6 +135,32 @@ export class Pilote {
         return this.clientAnnule();
       case 'client-etats':
         return { etats: this.client?.etatsRecus ?? [] };
+      case 'rouler-en-fond':
+        void this.rouler(Number(p.deM), Number(p.versM), Number(p.kmh));
+        return {};
+      // Mesures ENF-03 et ENF-06 (integration_test/mesures_*_test.dart).
+      case 'reseau':
+        return this.o.relais.ralentir(Number(p.delaiMs), Number(p.variationMs));
+      case 'mesure-aller-retour':
+        return this.o.mesures.allerRetour(p.ms as number[]);
+      case 'mesure-serie':
+        return this.o.mesures.ouvrirSerie(String(p.nom), Number(p.nb));
+      case 'mesure-vue':
+        return this.o.mesures.vue(
+          { lat: Number(p.lat), lon: Number(p.lon) },
+          this.exigerTaxi().emissions,
+        );
+      case 'mesure-retour':
+        this.o.relais.retablir();
+        return this.o.mesures.retour(String(p.nom), Number(p.dureeS));
+      case 'mesure-reconnectee':
+        return this.o.mesures.reconnectee();
+      case 'mesure-attend':
+        return { attend: this.o.mesures.attend };
+      case 'mesure-clore':
+        return this.o.mesures.clore();
+      case 'mesures-bilan':
+        return this.o.journal(`Mesures\n${this.o.mesures.tableaux()}\n`);
       default:
         throw new Error(`Commande inconnue : ${nom}`);
     }
@@ -165,12 +196,13 @@ export class Pilote {
     this.gps(pointA(ligne.trace, ligne.cumul, m));
   }
 
-  /** Le téléphone du chauffeur avance le long de la ligne, un point par seconde à 30 km/h. */
-  private async rouler(deM: number, versM: number): Promise<void> {
+  /** Le téléphone du chauffeur avance le long de la ligne, un point par seconde. */
+  private async rouler(deM: number, versM: number, kmh = 30): Promise<void> {
     const { ligne } = await this.lignes();
-    const kmh = 30;
+    const tour = ++this.roule;
     const debut = Date.now();
     for (;;) {
+      if (tour !== this.roule) return; // un nouveau scénario a commencé
       const m = deM + (kmh / 3.6) * ((Date.now() - debut) / 1000);
       if (m >= versM) break;
       this.gps(pointA(ligne.trace, ligne.cumul, m), kmh);
@@ -241,11 +273,12 @@ export class Pilote {
   }
 
   /** Taxi arrêté à taxiM, client (GPS de l'émulateur) à clientM ; il n'agit que sur ordre. */
-  private async ouvrirTaxi(clientM: number, taxiM: number): Promise<unknown> {
+  private async ouvrirTaxi(clientM: number, taxiM: number, viaRelais: boolean): Promise<unknown> {
     const { ligne } = await this.lignes();
     this.gps(pointA(ligne.trace, ligne.cumul, clientM));
     const { qui, vehicule } = await this.identite(this.o.comptes.chauffeur.telephone, 'CHAUFFEUR');
-    this.taxiCommande = new TaxiCommande(new Api(this.o.urlApi), qui, vehicule, ligne, taxiM);
+    const api = new Api(viaRelais ? this.o.urlRelais : this.o.urlApi);
+    this.taxiCommande = new TaxiCommande(api, qui, vehicule, ligne, taxiM);
     await this.taxiCommande.demarrer(4);
     return { numeroTaxi: '901' };
   }
@@ -269,6 +302,12 @@ export class Pilote {
     const { ligne } = await this.lignes();
     const { qui } = await this.identite(this.o.comptes.client.telephone, 'CLIENT');
     this.client = new ClientCommande(new Api(this.o.urlApi), qui, ligne);
+    this.client.surPosition = (recuLe) => {
+      // Une position arrivée au serveur après le retour du réseau : l'app n'en garde aucune
+      // en réserve pendant la coupure, elle a donc aussi été envoyée après.
+      const retour = this.o.mesures.retourLe;
+      if (retour !== null && recuLe > retour) this.o.mesures.positionVue(recuLe);
+    };
     return { id: await this.client.reserver(depuisM, versM, nbPlaces, randomUUID()) };
   }
 
@@ -285,6 +324,8 @@ export class Pilote {
     this.taxiCommande = null;
     this.client?.fermer();
     this.client = null;
+    this.roule++;
+    this.o.relais.ralentir(0, 0);
   }
 
   /** Compteurs du dernier service ouvert ou fermé. */
