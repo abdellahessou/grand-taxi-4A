@@ -669,7 +669,8 @@ npm run test:e2e        # vraies apps sur l'émulateur, voir mobile/README.md
 ```
 
 Résultats des tests sur l'émulateur :
-[`docs/rapport/resultats-e2e.md`](docs/rapport/resultats-e2e.md).
+[`docs/rapport/resultats-e2e.md`](docs/rapport/resultats-e2e.md). Mesures d'ENF-03 et d'ENF-06 dans les
+apps : [`docs/rapport/resultats-6f.md`](docs/rapport/resultats-6f.md).
 
 **Base de test séparée.** `test:int` et `test:concurrence` ne touchent jamais la base de
 développement : ils utilisent `TEST_DATABASE_URL` (base `grandtaxi_test`, dans le même conteneur
@@ -766,7 +767,7 @@ docker volume rm grand-taxi_pgdata grand-taxi_redisdata
 ### 3. Recréer une base propre
 
 ```powershell
-docker compose up -d
+docker compose up -d --build
 cd backend
 npm run migrer
 npm run importer:geojson
@@ -776,6 +777,12 @@ npm run simulateur -- --historique --debut 2026-09-21 --jours 91 --graine 42
 npm run prevision
 cd ..
 ```
+
+Faire ensuite une nouvelle sauvegarde (étape 1). Un commentaire de la migration 012 a été corrigé
+juste avant cette recréation, et `npm run migrer` compare l'empreinte de chaque fichier avec celle
+notée dans la base. Une sauvegarde faite avant cette correction garde l'ancienne empreinte : elle se
+restaure, mais `npm run migrer` la refuse ensuite. La base de test `grandtaxi_test` est dans le même
+volume : elle est supprimée aussi, et `npm run test:int` la recrée.
 
 ### 4. Restaurer une sauvegarde
 
