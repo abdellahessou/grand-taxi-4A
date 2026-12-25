@@ -14,7 +14,7 @@
 -- - point fixe (client, arrêt, destination ; p_abs_attendue NULL) : le premier passage,
 --   c'est-à-dire la plus petite abscisse, celui que le taxi rencontre en premier (D2 a) ;
 -- - taxi (p_abs_attendue donnée) : le passage le plus proche de l'abscisse attendue, dernière
---   abscisse + dernière vitesse × Δt (correction de Younes au plan 5B-bis).
+--   abscisse + dernière vitesse × Δt (correction apportée au plan 5B-bis).
 --
 -- Convention d'abscisse inchangée (non-régression) : fraction de ST_LineLocatePoint (longueur
 -- en degrés) multipliée par longueur_m (longueur géodésique). Elle déforme un peu les
