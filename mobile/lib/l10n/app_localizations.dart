@@ -89,13 +89,13 @@ abstract class AppLocalizations {
   /// No description provided for @titreClient.
   ///
   /// In fr, this message translates to:
-  /// **'Grand Taxi · Client'**
+  /// **'TaxiKbir · Client'**
   String get titreClient;
 
   /// No description provided for @titreChauffeur.
   ///
   /// In fr, this message translates to:
-  /// **'Grand Taxi · Chauffeur'**
+  /// **'TaxiKbir · Chauffeur'**
   String get titreChauffeur;
 
   /// No description provided for @connexionTitre.
@@ -107,7 +107,7 @@ abstract class AppLocalizations {
   /// No description provided for @connexionSousTitre.
   ///
   /// In fr, this message translates to:
-  /// **'Grand Taxi · Rabat'**
+  /// **'TaxiKbir'**
   String get connexionSousTitre;
 
   /// No description provided for @champTelephone.
@@ -239,7 +239,7 @@ abstract class AppLocalizations {
   /// No description provided for @rechercheSurTitre.
   ///
   /// In fr, this message translates to:
-  /// **'Grand Taxi · Rabat'**
+  /// **'TaxiKbir'**
   String get rechercheSurTitre;
 
   /// No description provided for @rechercheTitre.

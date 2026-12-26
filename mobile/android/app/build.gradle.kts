@@ -46,12 +46,12 @@ android {
         create("client") {
             dimension = "app"
             applicationIdSuffix = ".client$suffixeTest"
-            manifestPlaceholders["nomApp"] = "Grand Taxi"
+            manifestPlaceholders["nomApp"] = "TaxiKbir"
         }
         create("chauffeur") {
             dimension = "app"
             applicationIdSuffix = ".chauffeur$suffixeTest"
-            manifestPlaceholders["nomApp"] = "Grand Taxi Chauffeur"
+            manifestPlaceholders["nomApp"] = "TaxiKbir Chauffeur"
         }
     }
 

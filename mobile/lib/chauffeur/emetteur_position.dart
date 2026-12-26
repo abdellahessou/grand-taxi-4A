@@ -168,7 +168,7 @@ class EmetteurPosition {
 
 final sourcePositionChauffeurProvider = Provider<SourcePositionChauffeur>(
   (ref) => const SourceGeolocator(
-    titre: 'Grand Taxi · En service',
+    titre: 'TaxiKbir · En service',
     texte: 'Votre position est envoyée aux clients de votre ligne.',
   ),
 );

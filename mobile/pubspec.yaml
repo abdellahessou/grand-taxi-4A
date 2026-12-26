@@ -1,5 +1,5 @@
 name: grand_taxi
-description: "Grand Taxi Rabat : app client et app chauffeur (une base, deux flavors)."
+description: "TaxiKbir : app client et app chauffeur (une base, deux flavors)."
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -50,3 +50,4 @@ flutter:
   # 5C, D3 a : sons de l'app chauffeur, générés par tool/generer_sons.dart.
   assets:
     - assets/sons/
+    - assets/logo/

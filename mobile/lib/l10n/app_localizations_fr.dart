@@ -10,16 +10,16 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
-  String get titreClient => 'Grand Taxi · Client';
+  String get titreClient => 'TaxiKbir · Client';
 
   @override
-  String get titreChauffeur => 'Grand Taxi · Chauffeur';
+  String get titreChauffeur => 'TaxiKbir · Chauffeur';
 
   @override
   String get connexionTitre => 'Connexion';
 
   @override
-  String get connexionSousTitre => 'Grand Taxi · Rabat';
+  String get connexionSousTitre => 'TaxiKbir';
 
   @override
   String get champTelephone => 'Téléphone';
@@ -89,7 +89,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sessionExpiree => 'Votre session a expiré. Reconnectez-vous.';
 
   @override
-  String get rechercheSurTitre => 'Grand Taxi · Rabat';
+  String get rechercheSurTitre => 'TaxiKbir';
 
   @override
   String get rechercheTitre => 'Où allez-vous ?';

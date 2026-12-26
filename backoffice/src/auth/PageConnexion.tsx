@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ErreurApi } from '../api/client';
+import logo from '../assets/taxikbir-logo.svg';
 import { useSession } from './session';
 
 /** Connexion au back-office (téléphone et mot de passe, comme dans les apps). */
@@ -26,7 +27,9 @@ export function PageConnexion() {
   return (
     <main className="connexion">
       <form onSubmit={soumettre} aria-labelledby="titre-connexion">
-        <h1 id="titre-connexion">Grand Taxi · Back-office</h1>
+        {/* Le titre dit déjà le nom : image décorative pour un lecteur d'écran. */}
+        <img className="logo" src={logo} alt="" />
+        <h1 id="titre-connexion">TaxiKbir · Back-office</h1>
         <p className="discret">Réservé à l'administration et au support.</p>
         <label>
           Téléphone

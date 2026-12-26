@@ -117,10 +117,7 @@ class _PageRechercheState extends ConsumerState<PageRecherche> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          t.rechercheSurTitre.toUpperCase(),
-          style: Theme.of(context).textTheme.labelLarge,
-        ),
+        title: Text(t.rechercheSurTitre, style: Theme.of(context).textTheme.labelLarge),
         actions: [
           const Padding(padding: EdgeInsets.only(right: 4), child: VoyantTempsReel()),
           IconButton(
