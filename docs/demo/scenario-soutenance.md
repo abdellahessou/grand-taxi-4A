@@ -95,5 +95,5 @@ fin : la commande supprime aussi l'historique simulé, donc les statistiques et 
 | Pas de notification, API sans erreur | FIREBASE_IDENTIFIANTS vide (journal seulement) | remplir `.env`, `docker compose up -d backend` |
 | Pas de son sur « Nouvelle demande » | canal créé avant la copie du son, ou mode silencieux | désinstaller puis réinstaller l'app chauffeur |
 | Le taxi de démo n'est pas trouvé | taxi encore à la station : il n'est proposé qu'aux clients à moins de 150 m de la station (RM-11) | scénario client : `-DistanceM` au plus 2100 ; scénario chauffeur : faire rouler `trajet-chauffeur.ps1` au-delà de 300 m |
-| L'app client reste sur « À bord » alors que la course est terminée | vu une fois sur trois répétitions, quand la course se termine juste après « Je descends ici » | attendre une dizaine de secondes après la montée avant d'appuyer ; sinon, fermer et rouvrir l'app |
+| L'app client reste sur « À bord » alors que la course est terminée | défaut n° 17, corrigé après la répétition | si cela arrive quand même, fermer et rouvrir l'app |
 | « Action impossible, état de la réservation : acceptée » en appuyant sur À BORD | l'approche du taxi n'est pas encore détectée par le serveur | attendre quelques secondes, puis appuyer de nouveau |

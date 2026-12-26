@@ -145,6 +145,24 @@ void main() {
     await tester.attendre(find.byKey(const Key('champ-destination')));
   });
 
+  testWidgets('descente demandée avec « Je descends ici » : l’écran de fin s’affiche (n° 17)', (
+    tester,
+  ) async {
+    // Appui dès la montée, taxi encore près du point : la fin de course et la réponse de la
+    // demande partent presque en même temps.
+    await demander(tester, scenario: 'course-client', params: {'clientM': 4700, 'distanceM': 150});
+    await tester.attendre(find.text(t.suiviABord('100')), limite: const Duration(seconds: 120));
+    await tester.toucher(find.byKey(const Key('bouton-descendre')));
+    await tester.attendre(find.text(t.finTitre), limite: const Duration(seconds: 40));
+    // L'écran ne revient pas en arrière quand la réponse arrive après l'événement.
+    await Future<void>.delayed(const Duration(seconds: 3));
+    await tester.pump();
+    expect(find.text(t.finTitre), findsOneWidget);
+    final r = await banc.reservation();
+    expect(r['etat'], 'TERMINEE');
+    expect(r['placesOccupees'], r['passagersHorsApp'], reason: 'la place du client est libérée');
+  });
+
   testWidgets('annulation avant l’acceptation : elle ne compte pas (RM-08)', (tester) async {
     await demanderAuTaxiCommande(tester, taxiM: 4350);
     await annuler(tester);

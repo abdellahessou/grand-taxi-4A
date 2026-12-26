@@ -1,6 +1,6 @@
 # Résultats des tests de bout en bout sur émulateur
 
-Ces tests ont été écrits et lancés du 23 au 25/12/2026 sur la branche `test/bout-en-bout`. Ils pilotent les vraies apps Flutter, avec leurs vrais écrans, contre une vraie API. Les tests précédents vérifiaient l'API sans app, ou les écrans avec une API simulée. Ici, un même essai va de l'écran jusqu'à la base de données.
+Ces tests ont été écrits et lancés du 23 au 26/12/2026 sur la branche `test/bout-en-bout`. Ils pilotent les vraies apps Flutter, avec leurs vrais écrans, contre une vraie API. Les tests précédents vérifiaient l'API sans app, ou les écrans avec une API simulée. Ici, un même essai va de l'écran jusqu'à la base de données.
 
 ## 1. Montage
 
@@ -116,6 +116,20 @@ J'ai ensuite relancé cinq fois, dans le même ordre, ce cas et celui qui le pr�
 | Back-office | 68 sur 68 |
 | ESLint, Prettier, TypeScript | sans erreur |
 
+### Après le passage 10
+
+Pendant une répétition de la démo, le 26/12, l'app client est restée sur « À bord » alors que la course était terminée en base (défaut n° 17). Un test avec une API simulée reproduit cet écran : l'événement de fin de course arrive avant la réponse à « Je descends ici », et l'app reprend l'état de cette réponse, plus ancien.
+
+L'app ignore maintenant une version de la réservation moins avancée que celle qu'elle connaît. La règle vaut aussi pour la relecture après une reconnexion et pour une réservation annulée. Les trois tests échouaient avant la correction.
+
+| Vérification après la correction | Résultat |
+|---|---|
+| Tests Flutter | 187 sur 187, analyse et format sans erreur |
+| Parcours complet du client sur l'émulateur | réussi |
+| « Je descends ici » dès la montée, sur l'émulateur | 5 essais réussis sur 5 |
+
+Le dernier cas a été ajouté à la suite. Les autres cas sur émulateur n'ont pas été relancés après cette correction. Les cinq essais montrent que l'écran de fin s'affiche, mais ils ne forcent pas l'ordre d'arrivée des messages : c'est le test avec l'API simulée qui le fait.
+
 ## 5. Défauts trouvés
 
 | N° | Défaut | Suite donnée |
@@ -127,6 +141,7 @@ J'ai ensuite relancé cinq fois, dans le même ordre, ce cas et celui qui le pr�
 | 14 | Dans l'app chauffeur, si le jeton d'accès expire et que le réseau coupe pendant son renouvellement, un DÉPOSÉ n'est pas gardé en file et n'est donc pas renvoyé. | corrigé : il ne sort de la file que si le serveur l'accepte ou le refuse définitivement (400, 404 ou 409). Un second blocage a été trouvé au même endroit : après un renouvellement réussi, un refus du serveur bloquait les erreurs suivantes. Des tests échouaient avant. |
 | 15 | Dans l'app chauffeur, une réponse du serveur arrivée en retard peut rouvrir l'écran « En service » après la fin du service. | corrigé : une réponse demandée avant l'ouverture ou la fin d'un service est ignorée. Des tests échouaient avant. |
 | 16 | Dans l'app client, le message de 60 s ne s'est pas affiché une fois (passage 10), alors que le serveur l'avait traité. | non corrigé, cause inconnue, non reproduit en cinq relances. L'annulation à 180 s est décidée par le serveur et ne dépend pas de ce message. |
+| 17 | Dans l'app client, l'écran peut rester sur « À bord » après la fin de la course, si la réponse à « Je descends ici » arrive après l'événement de fin. | corrigé : une version moins avancée que l'état connu est ignorée. Des tests échouaient avant. |
 
 ## 6. Limites
 

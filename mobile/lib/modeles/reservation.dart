@@ -26,6 +26,10 @@ enum EtatReservation {
   /// La réservation engage encore des places (ETATS_ACTIFS côté API).
   bool get active => this == demandee || this == acceptee || this == enApproche || this == aBord;
 
+  /// Avancement dans le cycle de vie : une réservation n'avance que dans ce sens (etats.ts côté
+  /// API) et un état final ne change plus. Les états actifs sont déclarés dans l'ordre.
+  int get avancement => active ? index : aBord.index + 1;
+
   /// Le client peut encore annuler (RM-08 : jusqu'à À bord, exclu).
   bool get annulable => this == demandee || this == acceptee || this == enApproche;
 

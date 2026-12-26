@@ -259,9 +259,13 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
     if (ref.mounted && !state.chargee) state = _copie(chargee: true);
   }
 
-  /// Nouvelle version de la réservation (réponse REST ou événement).
+  /// Nouvelle version de la réservation (réponse REST ou événement). Une réponse peut arriver
+  /// après un événement plus récent (défaut n° 17) : une version en retard sur l'état connu est
+  /// ignorée, sinon l'écran reviendrait à « À bord » alors que la course est terminée.
   void appliquer(Reservation r, {DateTime? heureServeur}) {
     if (!ref.mounted) return;
+    final connue = state.reservation ?? state.finale;
+    if (connue?.id == r.id && r.etat.avancement < connue!.etat.avancement) return;
     if (r.etat.active || r.etat == EtatReservation.terminee) {
       final memeResa = state.reservation?.id == r.id;
       // Suivi d'une autre réservation ou d'un autre taxi : oublié.
