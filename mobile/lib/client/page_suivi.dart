@@ -1,5 +1,6 @@
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../carte/carte_lignes.dart';
@@ -53,17 +54,17 @@ class PageSuivi extends ConsumerWidget {
                     pattern: const StrokePattern.dotted(),
                   ),
               ],
+              // Du dessous vers le dessus : le client, les points de la course, puis le taxi.
               marqueurs: [
+                if (client != null)
+                  marqueurClient(
+                    client,
+                    key: const Key('marqueur-client'),
+                    surTige: const Distance()(client, r.priseEnCharge) < 150,
+                  ),
                 marqueurPoint(r.priseEnCharge, Couleurs.bleu, taille: 20),
                 if (destination != null) marqueurPoint(r.depose, Colors.black87, taille: 14),
                 marqueurDestination(destination ?? r.depose),
-                if (client != null)
-                  marqueurPoint(
-                    client,
-                    Colors.white,
-                    taille: 16,
-                    key: const Key('marqueur-client'),
-                  ),
                 if (taxi != null) marqueurTaxi(taxi.position, r.numeroTaxi),
               ],
             ),
@@ -125,6 +126,7 @@ class _Panneau extends ConsumerWidget {
               const SizedBox(height: 12),
               FriseEtats(r.etat),
               const SizedBox(height: 12),
+              if (aBord) PrixAPayer(r),
               if (etat.taxiEnDeviation)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -141,6 +143,14 @@ class _Panneau extends ConsumerWidget {
                 Text(
                   t.suiviPositionIndisponible,
                   style: const TextStyle(color: Couleurs.voyantAttente),
+                ),
+              if (etat.taxiSansNouvelles && !aBord)
+                Text(
+                  t.suiviSansNouvelles,
+                  style: const TextStyle(
+                    color: Couleurs.voyantAttente,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               Text(
                 aBord ? t.suiviConsigneABord : t.suiviConsigneApproche,

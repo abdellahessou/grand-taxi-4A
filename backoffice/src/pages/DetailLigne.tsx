@@ -35,7 +35,7 @@ export function DetailLigne({ id, onSupprimee }: { id: string; onSupprimee: () =
   };
 
   return (
-    <Etat chargement={detail.isPending} erreur={detail.error}>
+    <Etat requete={detail}>
       {detail.data && (
         <div className="carte fiche-ligne">
           <header>
@@ -56,7 +56,7 @@ export function DetailLigne({ id, onSupprimee }: { id: string; onSupprimee: () =
           </p>
           <Renommage ligne={detail.data} onFait={rafraichir} />
           <Tarifs ligne={detail.data} onFait={rafraichir} />
-          <Etat chargement={historique.isPending} erreur={historique.error}>
+          <Etat requete={historique}>
             <HistoriqueTarifs changements={historique.data ?? []} />
           </Etat>
           <Arrets ligne={detail.data} onFait={rafraichir} />

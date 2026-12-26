@@ -11,11 +11,12 @@ import type { Server, Socket } from 'socket.io';
 import { JetonsService } from '../auth/jetons.service';
 import type { UtilisateurConnecte } from '../auth/types';
 import { DatabaseService } from '../database/database.module';
-import { EtatTaxiStore, versDiffusion } from '../etat-taxi/etat-taxi.store';
+import { EtatTaxiStore } from '../etat-taxi/etat-taxi.store';
 import { ParametresService } from '../parametres/parametres.service';
 import { DiffusionService, salleSuivi, salleUtilisateur } from './diffusion.service';
 import { AccusePosition, PositionsService } from './positions.service';
 import { absentPossibleDansS } from './regles';
+import { reprisePosition } from './reprise-position';
 
 /** Événements sans typage strict (la charge de chaque événement est documentée à part). */
 type Evenements = Record<string, (...args: unknown[]) => void>;
@@ -91,7 +92,8 @@ export class TempsReelGateway implements OnGatewayInit, OnGatewayConnection {
   /**
    * Client dont la réservation est ACCEPTEE ou EN_APPROCHE : il rejoint la salle du taxi et
    * reçoit la dernière position connue. Si le taxi l'attend déjà au point, « taxi:au-point »
-   * est renvoyé (6-D) : l'événement d'origine n'est émis qu'une fois.
+   * est renvoyé (6-D) : l'événement d'origine n'est émis qu'une fois. De même, si le taxi est
+   * perdu, l'avertissement en cours suit la position (ENF-05, RM-18 : voir reprisePosition).
    *
    * 6-E, même défaut pour RM-16 : l'état de déviation du taxi est renvoyé à chaque connexion,
    * dans les états prévenus par DeviationService (demande en attente et client à bord compris).
@@ -109,6 +111,7 @@ export class TempsReelGateway implements OnGatewayInit, OnGatewayConnection {
     const { id: reservationId, service_id: serviceId, etat } = r.rows[0];
     const suivi = etat === 'ACCEPTEE' || etat === 'EN_APPROCHE';
     if (suivi) await socket.join(salleSuivi(serviceId));
+    const seuils = await this.parametres.seuils();
     const taxi = await this.etatTaxi.lire(serviceId);
     if (taxi) {
       // Aucune attente entre la lecture et l'envoi : un changement d'état survenu après la
@@ -117,7 +120,9 @@ export class TempsReelGateway implements OnGatewayInit, OnGatewayConnection {
         serviceId,
         reservationId,
       });
-      if (suivi) socket.emit('taxi:position', versDiffusion(taxi));
+      if (suivi) {
+        for (const [nom, charge] of reprisePosition(taxi, seuils)) socket.emit(nom, charge);
+      }
     }
     if (!suivi) return;
     if ((await this.etatTaxi.debutAttente(reservationId)) !== null) {

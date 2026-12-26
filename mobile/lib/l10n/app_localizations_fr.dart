@@ -10,16 +10,16 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
-  String get titreClient => 'Grand Taxi · Client';
+  String get titreClient => 'TaxiKbir · Client';
 
   @override
-  String get titreChauffeur => 'Grand Taxi · Chauffeur';
+  String get titreChauffeur => 'TaxiKbir · Chauffeur';
 
   @override
   String get connexionTitre => 'Connexion';
 
   @override
-  String get connexionSousTitre => 'Grand Taxi · Rabat';
+  String get connexionSousTitre => 'TaxiKbir';
 
   @override
   String get champTelephone => 'Téléphone';
@@ -49,6 +49,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get appChauffeur => 'chauffeur';
+
+  @override
+  String get roleAdmin => 'administrateur';
+
+  @override
+  String get roleSupport => 'support';
 
   @override
   String get tempsReelConnecte => 'Temps réel connecté';
@@ -83,7 +89,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sessionExpiree => 'Votre session a expiré. Reconnectez-vous.';
 
   @override
-  String get rechercheSurTitre => 'Grand Taxi · Rabat';
+  String get rechercheSurTitre => 'TaxiKbir';
 
   @override
   String get rechercheTitre => 'Où allez-vous ?';
@@ -143,8 +149,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String taxisSousTitre(String depart) {
-    return 'Depuis $depart · classés par temps d\'attente';
+    return 'Depuis $depart · les trajets les plus pratiques d\'abord';
   }
+
+  @override
+  String get votrePosition => 'Votre position';
 
   @override
   String taxiNumero(String numero) {
@@ -375,6 +384,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get suiviPositionIndisponible => 'Position du taxi momentanément indisponible.';
 
   @override
+  String get suiviSansNouvelles =>
+      'Aucune nouvelle du taxi depuis 1 minute. Sans position, la réservation sera annulée automatiquement.';
+
+  @override
   String get boutonDescendre => 'Je descends ici';
 
   @override
@@ -383,6 +396,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get descenteRappelChauffeur => 'Le chauffeur peut aussi confirmer la dépose de son côté.';
+
+  @override
+  String prixAPayer(String montant) {
+    return 'Prix à payer au chauffeur : $montant DH';
+  }
 
   @override
   String get finTitre => 'Vous êtes arrivé';

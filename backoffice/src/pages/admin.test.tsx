@@ -104,13 +104,15 @@ describe('Paramètres 6-C : marche maximale (RM-09) et déviation (RM-16)', () =
   };
 
   it('affiche les deux seuils avec leurs bornes et rend le refus croisé de l’API', async () => {
-    const message = 'marche_max_m (200 m) ne peut pas être inférieur à corridor_m (300 m)';
+    const message = 'La marche maximale (200 m) ne peut pas être inférieure à la largeur du corridor (300 m)';
     const sim = new ApiSimulee()
       .sur('GET /admin/parametres', [MARCHE, DEVIATION])
       .sur('PATCH /admin/parametres/marche_max_m', { statut: 400, corps: { message } });
     rendreApp(clientConnecte(sim, ADMIN), '/parametres');
-    expect(await screen.findByText(/marche_max_m · entre 100 et 1000 m/)).toBeInTheDocument();
-    expect(screen.getByText(/deviation_s · entre 15 et 120 s/)).toBeInTheDocument();
+    expect(await screen.findByText(/^entre 100 et 1000 m$/)).toBeInTheDocument();
+    expect(screen.getByText(/^entre 15 et 120 s$/)).toBeInTheDocument();
+    // Le nom technique du paramètre reste dans l'API, il n'est pas affiché.
+    expect(screen.queryByText(/marche_max_m|deviation_s/)).toBeNull();
     const [champMarche] = screen.getAllByRole('spinbutton');
     const [boutonMarche] = screen.getAllByRole('button', { name: 'Enregistrer' });
     // Dans les bornes de la clé, mais sous le corridor : seul le serveur connaît la règle croisée.
@@ -126,6 +128,7 @@ const STATS: Statistiques = {
   du: '2026-10-05',
   au: '2026-10-05',
   total: 2,
+  simulees: 0,
   tauxExpiration: 0,
   tauxRefus: 50,
   parLigne: [
@@ -162,10 +165,49 @@ describe('Statistiques (EF-30, D7 a)', () => {
     const sim = new ApiSimulee().sur('GET /lignes', []);
     sim.sur('GET /admin/statistiques', STATS);
     rendreApp(clientConnecte(sim, ADMIN), '/statistiques');
-    expect(await screen.findByText('50 %')).toBeInTheDocument();
+    expect(await screen.findByText('50,0 %')).toBeInTheDocument();
     const ligne = screen.getByRole('row', { name: /Agdal → Hay Riad/ });
-    expect(within(ligne).getByText('1 (50 %)')).toBeInTheDocument();
+    expect(within(ligne).getByText('1 (50,0 %)')).toBeInTheDocument();
     expect(sim.appelsA('GET', '/admin/statistiques')[0]!.chemin).toMatch(/du=\d{4}-\d{2}-\d{2}&au=/);
+    // Aucune demande simulée sur la période : pas de mention.
+    expect(screen.queryByText(/viennent du simulateur/)).toBeNull();
+  });
+
+  it('dit combien de demandes viennent du simulateur, avec la virgule décimale', async () => {
+    const sim = new ApiSimulee()
+      .sur('GET /lignes', [])
+      .sur('GET /admin/statistiques', {
+        ...STATS,
+        total: 1023,
+        simulees: 1020,
+        tauxExpiration: 10.5,
+        parLigne: [{ ...STATS.parLigne[0]!, expirees: 24, tauxExpiration: 9.9 }],
+      });
+    rendreApp(clientConnecte(sim, ADMIN), '/statistiques');
+    const mention = await screen.findByRole('note');
+    expect(mention).toHaveTextContent(
+      'Données simulées : 1020 de ces 1023 demandes viennent du simulateur, pas de vrais clients.',
+    );
+    expect(screen.getByText('10,5 %')).toBeInTheDocument();
+    expect(screen.getByText('24 (9,9 %)')).toBeInTheDocument();
+  });
+
+  it('EF-62 : chargement en échec, « Réessayer » affiche le chargement puis le contenu', async () => {
+    let finir = () => {};
+    const sim = new ApiSimulee()
+      .sur('GET /lignes', [])
+      .sur('GET /admin/statistiques', { statut: 500, corps: { message: 'Erreur interne' } })
+      .sur('GET /admin/previsions', { etat: 'AUCUNE' });
+    rendreApp(clientConnecte(sim, ADMIN), '/statistiques');
+    const alerte = await screen.findByRole('alert');
+    expect(alerte).toHaveTextContent('Erreur interne');
+
+    sim.sur('GET /admin/statistiques', () => new Promise((ok) => (finir = () => ok({ corps: STATS }))));
+    await userEvent.click(within(alerte).getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByText('Chargement…')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    finir();
+    expect(await screen.findByText('50,0 %')).toBeInTheDocument();
   });
 });
 

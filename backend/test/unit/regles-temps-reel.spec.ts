@@ -7,6 +7,7 @@ import {
   aQuitteLaStation,
   clientALaStation,
   AVANCE_MAX_MS,
+  avertissementPosition,
   besoinEtaApproche,
   raisonIgnorer,
   validerPosition,
@@ -185,6 +186,19 @@ describe('fenetreTaxi (5B-bis, D1 a)', () => {
     expect(fenetreTaxi(prec, 'autre', 5000, SEUILS)).toEqual(entier);
     expect(fenetreTaxi(prec, 'l', 60000, SEUILS)).not.toEqual(entier);
     expect(fenetreTaxi(prec, 'l', 60001, SEUILS)).toEqual(entier);
+  });
+});
+
+describe('avertissementPosition (n° 12)', () => {
+  it.each([
+    [0, null],
+    [19.9, null],
+    [20, 'taxi:non-a-jour'],
+    [59.9, 'taxi:non-a-jour'],
+    [60, 'taxi:position-indisponible'],
+    [179, 'taxi:position-indisponible'],
+  ])('à %d s : %s', (ageS, attendu) => {
+    expect(avertissementPosition(ageS, SEUILS)).toBe(attendu);
   });
 });
 

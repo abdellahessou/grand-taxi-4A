@@ -48,6 +48,8 @@ export function PageCarte() {
     combine: (rs) => ({
       lignes: rs.flatMap((r) => (r.data ? [r.data] : [])),
       erreur: rs.some((r) => r.isError),
+      enCours: rs.some((r) => r.isFetching),
+      relancer: () => rs.filter((r) => r.isError).forEach((r) => void r.refetch()),
     }),
   });
 
@@ -97,11 +99,20 @@ export function PageCarte() {
           {releve.error && <span className="discret"> ({releve.error.message})</span>}
         </p>
       )}
-      {(lignes.isError || traces.erreur) && (
-        <p role="alert" className="erreur">
-          Le tracé d'au moins une ligne n'a pas pu être chargé : rechargez la page.
-        </p>
-      )}
+      {(lignes.isError || traces.erreur) &&
+        (lignes.isFetching || traces.enCours ? (
+          <p className="discret">Chargement des lignes…</p>
+        ) : (
+          <div role="alert" className="erreur">
+            <p>Le tracé d'au moins une ligne n'a pas pu être chargé.</p>
+            <button
+              type="button"
+              onClick={() => (lignes.isError ? void lignes.refetch() : traces.relancer())}
+            >
+              Réessayer
+            </button>
+          </div>
+        ))}
       {!data && !perdue && <p className="discret">Chargement…</p>}
       {data && taxis.length === 0 && (
         <p role="status">

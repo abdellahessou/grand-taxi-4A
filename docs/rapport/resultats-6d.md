@@ -106,6 +106,6 @@ Les tests ont tourné sur PostgreSQL 18, Redis 7.0 et Node 24. Le projet utilise
 - La mesure a été faite une seule fois, sur une machine locale et sans fond de carte : les tuiles OpenStreetMap n'étaient pas accessibles. Leur chargement n'est donc pas compté.
 - La carte a jusqu'à 5 s de retard sur l'API, en plus des 5 s entre deux positions d'un taxi en mouvement.
 - Quand plusieurs taxis se suivent de près, leurs marqueurs se recouvrent. Il faut zoomer pour les séparer.
-- L'app client perd encore le bandeau de déviation (RM-16) après une reconnexion pendant la déviation. Ce défaut ressemble à celui de la section 1, mais il n'était pas dans le plan et n'est pas corrigé.
+- À la fin de 6-D, l'app client perdait encore le bandeau de déviation (RM-16) après une reconnexion pendant la déviation. Ce défaut ressemble à celui de la section 1, mais il n'était pas dans le plan de 6-D. Il a été corrigé en 6-E (commit d1454a2).
 - L'affichage de l'immatriculation a été vérifié par des tests de l'app, pas sur un téléphone.
-- La page de confidentialité ne dit pas que l'ADMIN voit la position des taxis en service. Le texte est à compléter avant une mise en service.
+- À la fin de 6-D, la page de confidentialité ne disait pas que l'ADMIN voit la position des taxis en service. Le texte a été complété en 6-E, dans l'app client (commit bb5aaa6) et dans l'app chauffeur (commit 5b82690).

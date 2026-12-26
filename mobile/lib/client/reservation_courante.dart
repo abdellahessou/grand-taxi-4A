@@ -23,6 +23,7 @@ class EtatReservationCourante {
     this.taxi,
     this.taxiAuPoint = false,
     this.positionTaxiIndisponible = false,
+    this.taxiSansNouvelles = false,
     this.taxiEnDeviation = false,
     this.finale,
     this.chargee = false,
@@ -38,8 +39,12 @@ class EtatReservationCourante {
   /// « taxi:au-point » reçu : le taxi est à moins de 100 m du point (séquence 08).
   final bool taxiAuPoint;
 
-  /// « taxi:non-a-jour » ou « taxi:position-indisponible » reçu depuis la dernière position.
+  /// ENF-05 : « taxi:non-a-jour » (20 s) reçu depuis la dernière position.
   final bool positionTaxiIndisponible;
+
+  /// RM-18 : « taxi:position-indisponible » (60 s) reçu depuis la dernière position. Sans
+  /// nouvelle position, le système annule la réservation à 3 min.
+  final bool taxiSansNouvelles;
 
   /// RM-16 (6-C) : « taxi:deviation » reçu, jusqu'à « taxi:retour-ligne ». Le bandeau du suivi
   /// rappelle que l'annulation ne compte pas contre le client.
@@ -51,6 +56,52 @@ class EtatReservationCourante {
 
   /// Vrai après la première lecture de GET /reservations/courante.
   final bool chargee;
+}
+
+/// Ce que l'app sait du taxi suivi : dernière position et avertissement en cours.
+/// Une position n'efface l'avertissement que si elle est vraiment récente : jugée à jour par
+/// le serveur, et reçue par lui après celle dont l'avertissement parle (défaut n° 12). Toutes
+/// les heures comparées viennent du serveur.
+@immutable
+class _SuiviTaxi {
+  const _SuiviTaxi(this.serviceId, {this.position, this.averti, this.sansNouvelles = false});
+
+  final String serviceId;
+  final PositionTaxi? position;
+
+  /// Heure de la position dont parle l'avertissement affiché, null sans avertissement.
+  final DateTime? averti;
+
+  /// RM-18 : l'avertissement est celui de 60 s.
+  final bool sansNouvelles;
+
+  _SuiviTaxi avecPosition(PositionTaxi p) {
+    final connue = position;
+    if (connue != null && p.recuLe.isBefore(connue.recuLe)) return this; // arrivée en retard
+    final recente = p.aJour && (averti == null || p.recuLe.isAfter(averti!));
+    return _SuiviTaxi(
+      serviceId,
+      position: p,
+      averti: recente ? null : averti,
+      sansNouvelles: !recente && sansNouvelles,
+    );
+  }
+
+  _SuiviTaxi avecAvertissement(Json json, {required bool sansNouvelles}) {
+    final recuLe = switch (json['recuLe']) {
+      final num ms => DateTime.fromMillisecondsSinceEpoch(ms.toInt()),
+      _ => position?.recuLe ?? DateTime.fromMillisecondsSinceEpoch(0),
+    };
+    // Une position plus récente est déjà là : l'avertissement est périmé.
+    if (position?.recuLe.isAfter(recuLe) ?? false) return this;
+    final memePerte = averti != null && !recuLe.isAfter(averti!);
+    return _SuiviTaxi(
+      serviceId,
+      position: position,
+      averti: recuLe,
+      sansNouvelles: sansNouvelles || (memePerte && this.sansNouvelles),
+    );
+  }
 }
 
 /// Une réservation à la fois (index reservation_une_active_par_client côté API).
@@ -67,6 +118,10 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
   /// l'événement avant que GET /reservations/courante ait répondu : on le garde pour elle.
   String? _auPoint;
 
+  /// Taxi suivi. Même cas que [_auPoint] : quand l'app se rouvre, la position et
+  /// l'avertissement arrivent avant la réservation ; ils sont gardés pour elle.
+  _SuiviTaxi? _suivi;
+
   /// 6-E : déviations annoncées (RM-16), réservation → taxi (serviceId). Même cas que
   /// [_auPoint] : une déviation reçue avant la réservation est gardée ici, puis appliquée
   /// seulement si la réservation lue est celle-ci, dans ce taxi.
@@ -76,6 +131,7 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
   EtatReservationCourante build() {
     final client = ref.watch(saveurProvider) == Saveur.client;
     final connecte = ref.watch(sessionProvider.select((s) => s.active));
+    _suivi = null;
     if (!client || !connecte) return const EtatReservationCourante(chargee: true);
 
     final tempsReel = ref.watch(tempsReelProvider);
@@ -92,7 +148,7 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
       tempsReel.evenement('taxi:non-a-jour').listen((d) => _surEvenement(d, _surIndisponible)),
       tempsReel
           .evenement('taxi:position-indisponible')
-          .listen((d) => _surEvenement(d, _surIndisponible)),
+          .listen((d) => _surEvenement(d, _surSansNouvelles)),
       tempsReel.evenement('taxi:deviation').listen((d) => _surEvenement(d, _surDeviation)),
       tempsReel.evenement('taxi:retour-ligne').listen((d) => _surEvenement(d, _surRetourLigne)),
     ];
@@ -134,8 +190,17 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
 
   void _surPosition(Json json) {
     final p = PositionTaxi.fromJson(json);
-    if (p.serviceId != state.reservation?.serviceId) return;
-    state = _copie(taxi: p, positionTaxiIndisponible: false);
+    _suivre(p.serviceId, (s) => s.avecPosition(p));
+  }
+
+  /// Applique [changer] au suivi du taxi [serviceId], sauf s'il n'est pas celui de la réservation.
+  void _suivre(Object? serviceId, _SuiviTaxi Function(_SuiviTaxi) changer) {
+    if (serviceId is! String) return;
+    final r = state.reservation;
+    if (r != null && r.serviceId != serviceId) return;
+    final avant = _suivi;
+    _suivi = changer(avant?.serviceId == serviceId ? avant! : _SuiviTaxi(serviceId));
+    if (r != null) state = _copie();
   }
 
   void _surAuPoint(Json json) {
@@ -144,10 +209,12 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
     state = _copie(taxiAuPoint: true);
   }
 
-  void _surIndisponible(Json json) {
-    if (json['serviceId'] != state.reservation?.serviceId) return;
-    state = _copie(positionTaxiIndisponible: true);
-  }
+  void _surIndisponible(Json json) =>
+      _suivre(json['serviceId'], (s) => s.avecAvertissement(json, sansNouvelles: false));
+
+  /// Le premier message reste affiché, même si son événement s'est perdu.
+  void _surSansNouvelles(Json json) =>
+      _suivre(json['serviceId'], (s) => s.avecAvertissement(json, sansNouvelles: true));
 
   void _surDeviation(Json json) => _noterDeviation(json, true);
 
@@ -192,23 +259,33 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
     if (ref.mounted && !state.chargee) state = _copie(chargee: true);
   }
 
-  /// Nouvelle version de la réservation (réponse REST ou événement).
+  /// Nouvelle version de la réservation (réponse REST ou événement). Une réponse peut arriver
+  /// après un événement plus récent (défaut n° 17) : une version en retard sur l'état connu est
+  /// ignorée, sinon l'écran reviendrait à « À bord » alors que la course est terminée.
   void appliquer(Reservation r, {DateTime? heureServeur}) {
     if (!ref.mounted) return;
+    final connue = state.reservation ?? state.finale;
+    if (connue?.id == r.id && r.etat.avancement < connue!.etat.avancement) return;
     if (r.etat.active || r.etat == EtatReservation.terminee) {
       final memeResa = state.reservation?.id == r.id;
+      // Suivi d'une autre réservation ou d'un autre taxi : oublié.
+      if ((state.reservation != null && !memeResa) || _suivi?.serviceId != r.serviceId) {
+        _suivi = null;
+      }
       state = EtatReservationCourante(
         reservation: r,
         echeance: r.etat == EtatReservation.demandee
             ? (memeResa && state.echeance != null ? state.echeance : _echeance(r, heureServeur))
             : null,
-        taxi: memeResa ? state.taxi : null,
+        taxi: _suivi?.position,
         taxiAuPoint: r.id == _auPoint,
-        positionTaxiIndisponible: memeResa && state.positionTaxiIndisponible,
+        positionTaxiIndisponible: _suivi?.averti != null,
+        taxiSansNouvelles: _suivi?.sansNouvelles ?? false,
         taxiEnDeviation: _deviations[r.id] == r.serviceId,
         chargee: true,
       );
     } else {
+      _suivi = null;
       state = EtatReservationCourante(finale: r, chargee: true);
     }
   }
@@ -224,22 +301,18 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
     return maintenant().add(borne);
   }
 
-  EtatReservationCourante _copie({
-    PositionTaxi? taxi,
-    bool? taxiAuPoint,
-    bool? positionTaxiIndisponible,
-    bool? taxiEnDeviation,
-    bool? chargee,
-  }) => EtatReservationCourante(
-    reservation: state.reservation,
-    echeance: state.echeance,
-    taxi: taxi ?? state.taxi,
-    taxiAuPoint: taxiAuPoint ?? state.taxiAuPoint,
-    positionTaxiIndisponible: positionTaxiIndisponible ?? state.positionTaxiIndisponible,
-    taxiEnDeviation: taxiEnDeviation ?? state.taxiEnDeviation,
-    finale: state.finale,
-    chargee: chargee ?? state.chargee,
-  );
+  EtatReservationCourante _copie({bool? taxiAuPoint, bool? taxiEnDeviation, bool? chargee}) =>
+      EtatReservationCourante(
+        reservation: state.reservation,
+        echeance: state.echeance,
+        taxi: _suivi?.position,
+        taxiAuPoint: taxiAuPoint ?? state.taxiAuPoint,
+        positionTaxiIndisponible: _suivi?.averti != null,
+        taxiSansNouvelles: _suivi?.sansNouvelles ?? false,
+        taxiEnDeviation: taxiEnDeviation ?? state.taxiEnDeviation,
+        finale: state.finale,
+        chargee: chargee ?? state.chargee,
+      );
 
   /// EF-05. Erreurs (409 places prises, réseau…) remontées à l'écran en ErreurApi.
   Future<void> reserver({
@@ -276,6 +349,7 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
   /// Écran de fin quitté : la réservation TERMINEE n'est plus « courante ».
   void terminer() {
     if (state.reservation?.etat == EtatReservation.terminee) {
+      _suivi = null;
       state = const EtatReservationCourante(chargee: true);
     }
   }

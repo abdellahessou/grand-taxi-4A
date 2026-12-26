@@ -1,4 +1,10 @@
-import { DEFAUTS, lireOptions, nombreTaxis, TAXIS_PAR_LIGNE } from '../../simulateur/options';
+import {
+  DEFAUTS,
+  lireDistanceDemo,
+  lireOptions,
+  nombreTaxis,
+  TAXIS_PAR_LIGNE,
+} from '../../simulateur/options';
 
 /* Ligne de commande du simulateur (D13d). */
 
@@ -55,5 +61,17 @@ describe('options du simulateur', () => {
     expect(() => lireOptions(['--heure', '8h'])).toThrow('HH:MM');
     expect(() => lireOptions(['--debut', '02/11/2026'])).toThrow('AAAA-MM-JJ');
     expect(() => lireOptions(['--vitesse', '3'])).toThrow('Option inconnue : --vitesse');
+  });
+});
+
+describe('--distance-m du scénario client de la démo', () => {
+  it('400 m par défaut, sinon la valeur donnée', () => {
+    expect(lireDistanceDemo(undefined)).toBe(400);
+    expect(lireDistanceDemo('800')).toBe(800);
+    expect(lireDistanceDemo('2100')).toBe(2100);
+  });
+
+  it.each(['199', '2101', '400.5', '-400', 'abc', ''])('refuse « %s »', (texte) => {
+    expect(() => lireDistanceDemo(texte)).toThrow('--distance-m attend un entier de 200 à 2100');
   });
 });

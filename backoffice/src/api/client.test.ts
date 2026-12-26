@@ -27,7 +27,9 @@ describe('ClientApi (D3 a)', () => {
       .sur('POST /auth/deconnexion', { statut: 204 });
     const stockage = stockageMemoire();
     const api = new ClientApi(sim.fetch, stockage);
-    await expect(api.connecter('0611111111', 'x')).rejects.toThrow(/réservé/);
+    await expect(api.connecter('0611111111', 'x')).rejects.toThrow(
+      "Ce compte est un compte client : le back-office est réservé à l'administration et au support.",
+    );
     expect(sim.appelsA('POST', '/auth/deconnexion')[0]!.corps).toEqual({ refreshToken: 'r-client' });
     expect(stockage.valeur).toBeNull();
     expect(api.connecte).toBe(false);

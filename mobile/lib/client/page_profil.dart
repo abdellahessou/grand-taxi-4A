@@ -7,6 +7,7 @@ import '../comptes/comptes_depot.dart';
 import '../comptes/format.dart';
 import '../l10n/app_localizations.dart';
 import '../reseau/erreurs.dart';
+import 'widgets.dart';
 
 /// EF-55 (6-A) : profil du client. Le prénom et le numéro ne se modifient pas dans l'app
 /// (le numéro est l'identifiant) ; on peut changer le mot de passe, relire la page de
@@ -74,7 +75,10 @@ class PageProfilClient extends ConsumerWidget {
             ),
           ],
         ),
-        AsyncError(:final error) => Center(child: Text(ErreurApi.depuis(error).message)),
+        AsyncError(:final error, isLoading: false) => ErreurChargement(
+          erreur: error,
+          relancer: () => ref.invalidate(profilProvider),
+        ),
         _ => const Center(child: CircularProgressIndicator()),
       },
     );
@@ -110,8 +114,8 @@ class _DialogueSuppressionState extends ConsumerState<_DialogueSuppression> {
       final navigateur = Navigator.of(context);
       await ref.read(sessionProvider.notifier).supprimerCompte(_motDePasse.text);
       navigateur.pop();
-    } on ErreurApi catch (e) {
-      if (mounted) setState(() => _erreur = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _erreur = ErreurApi.depuis(e).message);
     } finally {
       if (mounted) setState(() => _enCours = false);
     }

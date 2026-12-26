@@ -46,8 +46,8 @@ export class MotDePasseTemporaireService {
   ): Promise<void> {
     const debut =
       contexte === 'CREATION'
-        ? 'Grand Taxi : votre compte chauffeur est créé.'
-        : 'Grand Taxi : votre mot de passe a été réinitialisé.';
+        ? 'TaxiKbir : votre compte chauffeur est créé.'
+        : 'TaxiKbir : votre mot de passe a été réinitialisé.';
     // Heure de Rabat = UTC (choix de 5D pour les statistiques, sans changement d'heure).
     const jusquA = m.expireLe.slice(0, 16).replace('T', ' ');
     await this.sms.envoyer(telephone, {

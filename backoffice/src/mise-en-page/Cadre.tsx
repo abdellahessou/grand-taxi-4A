@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router';
+import logo from '../assets/taxikbir-logo-fond-sombre.svg';
 import { useSession } from '../auth/session';
 import { menuPour } from './menu';
 
@@ -9,7 +10,9 @@ export function Cadre() {
   return (
     <div className="cadre">
       <nav aria-label="Menu principal">
-        <p className="marque">Grand Taxi</p>
+        <p className="marque">
+          <img src={logo} alt="TaxiKbir" />
+        </p>
         <ul>
           {menuPour(utilisateur.role).map((e) => (
             <li key={e.chemin}>

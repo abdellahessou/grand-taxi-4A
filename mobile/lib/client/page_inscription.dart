@@ -56,8 +56,8 @@ class _PageInscriptionState extends ConsumerState<PageInscription> {
             prenom: _prenom.text,
             consentement: _consentement,
           );
-    } on ErreurApi catch (e) {
-      setState(() => _erreur = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _erreur = ErreurApi.depuis(e).message);
     } finally {
       if (mounted) setState(() => _enCours = false);
     }

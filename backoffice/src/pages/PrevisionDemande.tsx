@@ -13,6 +13,7 @@ import {
 import type { CreneauPrevu, Erreurs, PrevisionDemande, SemainePrevue } from '../api/types';
 import { useApi } from '../auth/session';
 import { Etat } from '../commun/Etat';
+import { nombre } from '../commun/format';
 
 /** Paire validée sur fond blanc (daltonisme et contraste) : une couleur par série, partout. */
 const COULEUR_REEL = '#1f5fa8';
@@ -21,9 +22,6 @@ const COULEUR_PREVU = '#eb6834';
 const COMMANDES = `npm run migrer
 npm run simulateur -- --historique --debut 2026-09-21 --jours 91 --graine 42
 npm run prevision`;
-
-const nombre = (n: number, decimales: number) =>
-  n.toLocaleString('fr-FR', { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
 
 /** Écart relatif du modèle avec une référence ; négatif si l'erreur du modèle est plus petite. */
 export function ecart(modele: number, reference: number): string {
@@ -232,7 +230,7 @@ export function SectionPrevision({ ligneId }: { ligneId: string }) {
         <strong>Données simulées</strong> : la demande réelle et la prévision viennent de l’historique du simulateur,
         pas de vraies réservations.
       </p>
-      <Etat chargement={q.isPending} erreur={q.error}>
+      <Etat requete={q}>
         {q.data &&
           (q.data.etat === 'PRETE' ? (
             <Resultats p={q.data} ligneId={ligneId} />

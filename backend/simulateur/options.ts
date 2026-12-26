@@ -203,3 +203,18 @@ export function lireOptions(argv: string[]): Options {
 export function nombreTaxis(o: Options, nbLignes: number): number {
   return o.taxis ?? o.taxisParLigne * nbLignes;
 }
+
+/** Démo sur émulateur : place du client sur « Agdal → Hay Riad » (6,3 km), en mètres. */
+export const ABSCISSE_CLIENT_DEMO_M = 2500;
+/** Le taxi de démo part après la sortie de station (300 m), sinon le client ne le voit pas (RM-11). */
+const DEPART_DEMO_MIN_M = 400;
+
+/** --distance-m : distance entre le taxi de démo et le client au départ, 400 m par défaut. */
+export function lireDistanceDemo(texte: string | undefined): number {
+  const m = Number(texte ?? 400);
+  const max = ABSCISSE_CLIENT_DEMO_M - DEPART_DEMO_MIN_M;
+  if (!Number.isInteger(m) || m < 200 || m > max) {
+    throw new Error(`--distance-m attend un entier de 200 à ${max}`);
+  }
+  return m;
+}

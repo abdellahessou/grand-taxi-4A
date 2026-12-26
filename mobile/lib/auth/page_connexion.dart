@@ -42,11 +42,16 @@ class _PageConnexionState extends ConsumerState<PageConnexion> {
       await ref.read(sessionProvider.notifier).connecter(_telephone.text, _motDePasse.text);
     } on MauvaiseApp catch (e) {
       final app = e.role == 'CHAUFFEUR' ? t.appChauffeur : t.appClient;
-      setState(() => _erreur = t.mauvaiseApp(e.role, app));
-    } on ErreurApi catch (e) {
-      setState(() => _erreur = e.message);
-    } on FormatException catch (e) {
-      setState(() => _erreur = e.message);
+      // Libellé du rôle, jamais le code de l'API (CLIENT, ADMIN…).
+      final role = switch (e.role) {
+        'CHAUFFEUR' => t.appChauffeur,
+        'ADMIN' => t.roleAdmin,
+        'SUPPORT' => t.roleSupport,
+        _ => t.appClient,
+      };
+      setState(() => _erreur = t.mauvaiseApp(role, app));
+    } catch (e) {
+      if (mounted) setState(() => _erreur = ErreurApi.depuis(e).message);
     } finally {
       if (mounted) setState(() => _enCours = false);
     }
@@ -70,7 +75,20 @@ class _PageConnexionState extends ConsumerState<PageConnexion> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(titre.toUpperCase(), style: Theme.of(context).textTheme.labelLarge),
+                    // Thème clair (client) ou sombre (chauffeur) : le logo a une version pour chacun.
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Image.asset(
+                        Theme.of(context).brightness == Brightness.dark
+                            ? 'assets/logo/taxikbir-logo-fond-sombre.png'
+                            : 'assets/logo/taxikbir-logo.png',
+                        key: const Key('logo'),
+                        width: 220,
+                        excludeFromSemantics: true, // le titre juste dessous dit déjà le nom
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(titre, style: Theme.of(context).textTheme.labelLarge),
                     const SizedBox(height: 8),
                     Text(t.connexionTitre, style: Theme.of(context).textTheme.headlineLarge),
                     const SizedBox(height: 24),

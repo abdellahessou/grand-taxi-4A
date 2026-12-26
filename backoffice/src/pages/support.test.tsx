@@ -32,6 +32,7 @@ describe('Signalements (EF-31)', () => {
         transitions: [
           { de: null, vers: 'DEMANDEE', acteur: 'CLIENT', horodatage: '2026-12-15T08:30:00.000Z' },
           { de: 'DEMANDEE', vers: 'ACCEPTEE', acteur: 'CHAUFFEUR', horodatage: '2026-12-15T08:30:10.000Z' },
+          { de: 'ACCEPTEE', vers: 'ANNULEE', acteur: 'SYSTEME', horodatage: '2026-12-15T08:31:00.000Z' },
         ],
       })
       .sur('PATCH /admin/utilisateurs/u-ch/suspension', { id: 'u-ch', suspendu: true })
@@ -40,8 +41,9 @@ describe('Signalements (EF-31)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Historique de la course' }));
     const histo = await screen.findByRole('list', { name: 'Historique de la course' });
     expect(within(histo).getAllByRole('listitem').map((l) => l.textContent)).toEqual([
-      '15/12/2026 08:30 · Demandée (CLIENT)',
-      '15/12/2026 08:30 · Acceptée (CHAUFFEUR)',
+      '15/12/2026 08:30 · Demandée (client)',
+      '15/12/2026 08:30 · Acceptée (chauffeur)',
+      '15/12/2026 08:31 · Annulée (système)',
     ]);
     await userEvent.click(screen.getByRole('button', { name: 'Suspendre le chauffeur' }));
     await userEvent.click(screen.getByRole('button', { name: 'Marquer traité' }));

@@ -1,6 +1,6 @@
 {
-    "name": "grand_taxi",
-    "short_name": "grand_taxi",
+    "name": "TaxiKbir",
+    "short_name": "TaxiKbir",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

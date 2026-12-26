@@ -1,9 +1,9 @@
 {
   "@@locale": "fr",
-  "titreClient": "Grand Taxi · Client",
-  "titreChauffeur": "Grand Taxi · Chauffeur",
+  "titreClient": "TaxiKbir · Client",
+  "titreChauffeur": "TaxiKbir · Chauffeur",
   "connexionTitre": "Connexion",
-  "connexionSousTitre": "Grand Taxi · Rabat",
+  "connexionSousTitre": "TaxiKbir",
   "champTelephone": "Téléphone",
   "champMotDePasse": "Mot de passe",
   "boutonConnexion": "Se connecter",
@@ -23,6 +23,8 @@
   },
   "appClient": "client",
   "appChauffeur": "chauffeur",
+  "roleAdmin": "administrateur",
+  "roleSupport": "support",
   "tempsReelConnecte": "Temps réel connecté",
   "tempsReelConnexion": "Connexion au temps réel…",
   "tempsReelReconnexion": "Reconnexion…",
@@ -40,7 +42,7 @@
   "legendeLignes": "Lignes",
   "attributionOsm": "OpenStreetMap contributors",
   "sessionExpiree": "Votre session a expiré. Reconnectez-vous.",
-  "rechercheSurTitre": "Grand Taxi · Rabat",
+  "rechercheSurTitre": "TaxiKbir",
   "rechercheTitre": "Où allez-vous ?",
   "champDepart": "Départ (position GPS)",
   "champDestination": "Destination",
@@ -78,7 +80,7 @@
       }
     }
   },
-  "taxisSousTitre": "Depuis {depart} · classés par temps d'attente",
+  "taxisSousTitre": "Depuis {depart} · les trajets les plus pratiques d'abord",
   "@taxisSousTitre": {
     "placeholders": {
       "depart": {
@@ -86,6 +88,7 @@
       }
     }
   },
+  "votrePosition": "Votre position",
   "taxiNumero": "Taxi n° {numero}",
   "@taxiNumero": {
     "placeholders": {
@@ -300,9 +303,18 @@
   "suiviConsigneApproche": "Restez près du point de prise en charge : le chauffeur ne peut pas attendre longtemps.",
   "suiviConsigneABord": "Demandez au chauffeur de s'arrêter quand un point vous convient, puis appuyez sur « Je descends ici ».",
   "suiviPositionIndisponible": "Position du taxi momentanément indisponible.",
+  "suiviSansNouvelles": "Aucune nouvelle du taxi depuis 1 minute. Sans position, la réservation sera annulée automatiquement.",
   "boutonDescendre": "Je descends ici",
   "descenteEnregistree": "Arrêt demandé : la course se termine dès que le taxi s'arrête.",
   "descenteRappelChauffeur": "Le chauffeur peut aussi confirmer la dépose de son côté.",
+  "prixAPayer": "Prix à payer au chauffeur : {montant} DH",
+  "@prixAPayer": {
+    "placeholders": {
+      "montant": {
+        "type": "String"
+      }
+    }
+  },
   "finTitre": "Vous êtes arrivé",
   "finDetail": "{places} · {ligne} · payé en espèces",
   "@finDetail": {

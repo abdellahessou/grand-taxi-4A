@@ -9,6 +9,10 @@ export function dateHeure(iso: string | null): string {
   return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
 
+/** Nombre avec la virgule décimale française ; [decimales] fixe leur nombre. */
+export const nombre = (n: number, decimales: number) =>
+  n.toLocaleString('fr-FR', { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
+
 /** Heure de Rabat à la seconde (6-D, relevés de la carte en direct). */
 export function heure(iso: string): string {
   return new Date(iso).toISOString().slice(11, 19);
@@ -35,6 +39,13 @@ export const LIBELLES_MOTIF: Record<string, string> = {
   TARIF_NON_RESPECTE: 'Tarif non respecté',
   ABSENT_AU_RENDEZ_VOUS: 'Absent au rendez-vous',
   AUTRE: 'Autre',
+};
+
+/** Acteurs des transitions et rôles des comptes, à l'intérieur d'une phrase. */
+export const LIBELLES_ACTEUR: Record<string, string> = {
+  CLIENT: 'client',
+  CHAUFFEUR: 'chauffeur',
+  SYSTEME: 'système',
 };
 
 /** Jour UTC au format AAAA-MM-JJ, décalé de [jours]. */

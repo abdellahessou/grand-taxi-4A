@@ -96,6 +96,16 @@ void main() {
     expect(stockage.session, isNull);
   });
 
+  testWidgets('réponse illisible à la connexion : message en français, sans détail technique', (
+    tester,
+  ) async {
+    api.serveur = (r) => const ReponseSimulee(200, {'utilisateur': 'inattendu'});
+    await demarrer(tester, Saveur.chauffeur);
+    await seConnecter(tester, 'bon-mot-de-passe');
+    expect(find.text('Une erreur est survenue. Réessayez.'), findsOneWidget);
+    expect(find.textContaining('attendu'), findsNothing);
+  });
+
   testWidgets('connexion : carte avec la ligne et sa légende, temps réel connecté', (tester) async {
     await demarrer(tester, Saveur.client);
     await seConnecter(tester, 'bon-mot-de-passe');
@@ -112,7 +122,7 @@ void main() {
   testWidgets('un CLIENT dans l’app chauffeur est refusé et son refresh révoqué', (tester) async {
     await demarrer(tester, Saveur.chauffeur);
     await seConnecter(tester, 'bon-mot-de-passe');
-    expect(find.text('Ce compte est un compte CLIENT. Utilisez l\'app client.'), findsOneWidget);
+    expect(find.text('Ce compte est un compte client. Utilisez l\'app client.'), findsOneWidget);
     expect(api.nombre('/auth/deconnexion'), 1);
     expect(stockage.session, isNull);
   });

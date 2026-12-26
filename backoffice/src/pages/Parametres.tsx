@@ -23,7 +23,7 @@ export function PageParametres() {
         Les bornes sont des hypothèses de travail (HR-13). Le détour du taxi n'est pas réglable :
         aucun détour (RM-09).
       </p>
-      <Etat chargement={q.isPending} erreur={q.error}>
+      <Etat requete={q}>
         {q.data?.map((p) => <LigneParametre key={p.cle} p={p} />)}
       </Etat>
     </section>
@@ -51,7 +51,7 @@ function LigneParametre({ p }: { p: Parametre }) {
       <label>
         <strong>{p.libelle}</strong>
         <span className="discret">
-          {p.cle} · entre {p.min} et {p.max} {p.unite}
+          entre {p.min} et {p.max} {p.unite}
         </span>
         <span className="saisie">
           <input

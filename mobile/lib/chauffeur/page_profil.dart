@@ -6,7 +6,6 @@ import '../comptes/comptes_depot.dart';
 import '../comptes/format.dart';
 import '../l10n/app_localizations.dart';
 import '../modeles/profil.dart';
-import '../reseau/erreurs.dart';
 import 'widgets_chauffeur.dart';
 
 /// EF-56 (6-A) : profil du chauffeur, en lecture seule (RM-19 : l'identité, le véhicule et
@@ -24,8 +23,9 @@ class PageProfilChauffeur extends ConsumerWidget {
       body: SafeArea(
         child: switch (p) {
           AsyncData(:final value) => _Contenu(value),
-          AsyncError(:final error) => Center(
-            child: Text(ErreurApi.depuis(error).message, style: const TextStyle(fontSize: 18)),
+          AsyncError(:final error, isLoading: false) => ErreurChargement(
+            erreur: error,
+            relancer: () => ref.invalidate(profilProvider),
           ),
           _ => const Center(child: CircularProgressIndicator()),
         },

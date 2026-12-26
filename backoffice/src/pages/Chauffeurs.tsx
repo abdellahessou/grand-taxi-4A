@@ -77,7 +77,7 @@ export function PageChauffeurs() {
         </select>
       </label>
       <ErreurAction erreur={statut.error} />
-      <Etat chargement={q.isPending} erreur={q.error}>
+      <Etat requete={q}>
         {q.data?.length === 0 && <p className="discret">Aucun dossier.</p>}
         {q.data?.map((c) => (
           <article key={c.id} className="carte">

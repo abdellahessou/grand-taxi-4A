@@ -37,6 +37,8 @@ export interface BilanSurveillance {
  *           le client est déjà dans le taxi).
  * Chaque étape n'a lieu qu'une fois : HSETNX sur un drapeau du hash, effacé à la position
  * suivante. Plusieurs instances peuvent donc surveiller en même temps sans doublon.
+ * recuLe : heure de réception de la dernière position, pour que l'app ignore un avertissement
+ * arrivé après une position plus récente.
  */
 @Injectable()
 export class SurveillanceService implements OnModuleInit, OnModuleDestroy {
@@ -111,11 +113,12 @@ export class SurveillanceService implements OnModuleInit, OnModuleDestroy {
         await this.diffusion.emettre(salleSuivi(serviceId), 'taxi:non-a-jour', {
           serviceId,
           depuisS: Math.floor(ageS),
+          recuLe: Number(lastSeen),
         });
         bilan.nonAJour++;
       }
       if (a.avertir && (await this.redis.hsetnx(cle, 'averti', 1)) === 1) {
-        await this.avertir(serviceId, Math.floor(ageS));
+        await this.avertir(serviceId, Math.floor(ageS), Number(lastSeen));
         bilan.avertis++;
       }
       if (a.retirer && (await this.redis.hsetnx(cle, 'retire', 1)) === 1) {
@@ -131,10 +134,11 @@ export class SurveillanceService implements OnModuleInit, OnModuleDestroy {
     return bilan;
   }
 
-  private async avertir(serviceId: string, depuisS: number): Promise<void> {
+  private async avertir(serviceId: string, depuisS: number, recuLe: number): Promise<void> {
     await this.diffusion.emettre(salleSuivi(serviceId), 'taxi:position-indisponible', {
       serviceId,
       depuisS,
+      recuLe,
     });
     const r = await this.db.query<{ uid: string }>(
       `SELECT ch.utilisateur_id AS uid FROM service_taxi s

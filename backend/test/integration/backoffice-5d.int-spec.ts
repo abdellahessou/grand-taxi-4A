@@ -370,7 +370,7 @@ describe('EF-29 : paramètres modifiables (D8 a)', () => {
       .set(bearer(admin))
       .send({ valeur: 900 });
     expect(trop.status).toBe(400);
-    expect(trop.body.message).toBe('corridor_m : entre 100 et 800 m');
+    expect(trop.body.message).toBe('La valeur doit être entre 100 et 800 m');
     const peu = await http()
       .patch('/admin/parametres/attente_absent_s')
       .set(bearer(admin))
@@ -395,7 +395,7 @@ describe('EF-29 : paramètres modifiables (D8 a)', () => {
       .send({ valeur: 250 });
     expect(marche.status).toBe(400);
     expect(marche.body.message).toBe(
-      'marche_max_m (250 m) ne peut pas être inférieur à corridor_m (300 m)',
+      'La marche maximale (250 m) ne peut pas être inférieure à la largeur du corridor (300 m)',
     );
     const corridor = await http()
       .patch('/admin/parametres/corridor_m')
@@ -442,6 +442,16 @@ describe('EF-30 : statistiques (D7 a, heure UTC)', () => {
     expect(s.body.parLigne).toEqual([
       expect.objectContaining({ ligneId, nom: LIGNE, total: 2, refusees: 1, tauxRefus: 50 }),
     ]);
+
+    // Aucun compte du simulateur, puis un des deux clients passe sous son préfixe de téléphone.
+    expect(s.body.simulees).toBe(0);
+    await pool.query(`UPDATE utilisateur SET telephone = '+212699910777' WHERE id = $1`, [a.id]);
+    const avecSimule = await http()
+      .get('/admin/statistiques')
+      .query({ du: '2026-10-05', au: '2026-10-05', ligneId })
+      .set(bearer(admin));
+    expect(avecSimule.body).toMatchObject({ total: 2, simulees: 1, tauxRefus: 50 });
+    expect(avecSimule.body.parLigne).toEqual(s.body.parLigne);
 
     const veille = await http()
       .get('/admin/statistiques')

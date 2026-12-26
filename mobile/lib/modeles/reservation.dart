@@ -26,6 +26,10 @@ enum EtatReservation {
   /// La réservation engage encore des places (ETATS_ACTIFS côté API).
   bool get active => this == demandee || this == acceptee || this == enApproche || this == aBord;
 
+  /// Avancement dans le cycle de vie : une réservation n'avance que dans ce sens (etats.ts côté
+  /// API) et un état final ne change plus. Les états actifs sont déclarés dans l'ordre.
+  int get avancement => active ? index : aBord.index + 1;
+
   /// Le client peut encore annuler (RM-08 : jusqu'à À bord, exclu).
   bool get annulable => this == demandee || this == acceptee || this == enApproche;
 
@@ -80,6 +84,7 @@ class Reservation {
     this.trajetCroise = false,
     this.destinationClient,
     this.marcheArriveeM,
+    this.montantDuDh,
   });
 
   factory Reservation.fromJson(Json json) {
@@ -114,6 +119,7 @@ class Reservation {
       trajetCroise: json['trajetCroise'] == true,
       destinationClient: destination is Map ? point('destinationClient') : null,
       marcheArriveeM: (json['marcheArriveeM'] as num?)?.round(),
+      montantDuDh: lireDoubleOuNul(json, 'montantDuDh'),
       transitions: transitions == null
           ? const []
           : lireListe(
@@ -157,6 +163,10 @@ class Reservation {
   final LatLng? destinationClient;
   final int? marcheArriveeM;
 
+  /// RM-23, EF-79 : montant dû, calculé par l'API (0 avant À bord). Envoyé au client seulement :
+  /// null dans l'app chauffeur.
+  final double? montantDuDh;
+
   /// D2 (a) : durée totale de la demande, calculée avec deux heures du serveur.
   Duration get dureeDemande => expireLe.difference(demandeeLe);
 
@@ -183,6 +193,7 @@ class Reservation {
     trajetCroise: trajetCroise,
     destinationClient: destinationClient,
     marcheArriveeM: marcheArriveeM,
+    montantDuDh: montantDuDh,
   );
 }
 
@@ -194,6 +205,7 @@ class PositionTaxi {
     required this.vitesseKmh,
     required this.abscisseM,
     required this.recuLe,
+    this.aJour = true,
   });
 
   factory PositionTaxi.fromJson(Json json) => PositionTaxi(
@@ -202,13 +214,21 @@ class PositionTaxi {
     vitesseKmh: lireDouble(json, 'vitesse'),
     abscisseM: lireChamp<num>(json, 'abscisse').round(),
     recuLe: DateTime.fromMillisecondsSinceEpoch(lireChamp<num>(json, 'recuLe').toInt()),
+    aJour: json['etatPosition'] != 'non_a_jour',
   );
 
   final String serviceId;
   final LatLng position;
   final double vitesseKmh;
   final int abscisseM;
+
+  /// Heure de réception par le serveur. À comparer seulement à une autre heure du serveur :
+  /// l'horloge du téléphone peut être décalée.
   final DateTime recuLe;
+
+  /// Faux si le serveur la jugeait déjà trop vieille (ENF-05, 20 s) en l'envoyant : à la
+  /// reconnexion, il renvoie la dernière position connue, même ancienne.
+  final bool aJour;
 }
 
 /// A6 : GET /parametres/publics.

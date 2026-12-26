@@ -37,6 +37,8 @@ label { display: inline-flex; flex-direction: column; gap: 0.25rem; }
   display: flex; flex-direction: column; gap: 1rem; width: min(360px, 92vw);
 }
 
+.connexion .logo { width: 210px; height: auto; }
+
 .cadre { display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
 .cadre > nav {
   background: #17324d; color: #fff; padding: 1.25rem 1rem; display: flex; flex-direction: column;
@@ -44,7 +46,8 @@ label { display: inline-flex; flex-direction: column; gap: 0.25rem; }
 .cadre > nav ul { list-style: none; padding: 0; margin: 1rem 0; flex: 1; }
 .cadre > nav a { display: block; color: #d7e3ef; text-decoration: none; padding: 0.45rem 0.6rem; border-radius: 6px; }
 .cadre > nav a.active { background: #2b5279; color: #fff; }
-.cadre > nav .marque { font-weight: 700; font-size: 1.15rem; margin: 0; }
+.cadre > nav .marque { margin: 0; }
+.cadre > nav .marque img { display: block; width: 170px; height: auto; }
 .cadre > nav .compte { display: flex; flex-direction: column; gap: 0.2rem; }
 .cadre > nav .compte .discret { color: #b6c6d6; }
 .cadre > nav button.lien { color: #fff; text-align: left; }

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Back-office React du PFA Grand Taxi (partie 5D) : administration et support.",
+  "description": "Back-office React du PFA TaxiKbir (partie 5D) : administration et support.",
   "engines": {
     "node": ">=24"
   },

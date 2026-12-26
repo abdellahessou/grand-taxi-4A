@@ -89,13 +89,13 @@ abstract class AppLocalizations {
   /// No description provided for @titreClient.
   ///
   /// In fr, this message translates to:
-  /// **'Grand Taxi · Client'**
+  /// **'TaxiKbir · Client'**
   String get titreClient;
 
   /// No description provided for @titreChauffeur.
   ///
   /// In fr, this message translates to:
-  /// **'Grand Taxi · Chauffeur'**
+  /// **'TaxiKbir · Chauffeur'**
   String get titreChauffeur;
 
   /// No description provided for @connexionTitre.
@@ -107,7 +107,7 @@ abstract class AppLocalizations {
   /// No description provided for @connexionSousTitre.
   ///
   /// In fr, this message translates to:
-  /// **'Grand Taxi · Rabat'**
+  /// **'TaxiKbir'**
   String get connexionSousTitre;
 
   /// No description provided for @champTelephone.
@@ -163,6 +163,18 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'chauffeur'**
   String get appChauffeur;
+
+  /// No description provided for @roleAdmin.
+  ///
+  /// In fr, this message translates to:
+  /// **'administrateur'**
+  String get roleAdmin;
+
+  /// No description provided for @roleSupport.
+  ///
+  /// In fr, this message translates to:
+  /// **'support'**
+  String get roleSupport;
 
   /// No description provided for @tempsReelConnecte.
   ///
@@ -227,7 +239,7 @@ abstract class AppLocalizations {
   /// No description provided for @rechercheSurTitre.
   ///
   /// In fr, this message translates to:
-  /// **'Grand Taxi · Rabat'**
+  /// **'TaxiKbir'**
   String get rechercheSurTitre;
 
   /// No description provided for @rechercheTitre.
@@ -329,8 +341,14 @@ abstract class AppLocalizations {
   /// No description provided for @taxisSousTitre.
   ///
   /// In fr, this message translates to:
-  /// **'Depuis {depart} · classés par temps d\'attente'**
+  /// **'Depuis {depart} · les trajets les plus pratiques d\'abord'**
   String taxisSousTitre(String depart);
+
+  /// No description provided for @votrePosition.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre position'**
+  String get votrePosition;
 
   /// No description provided for @taxiNumero.
   ///
@@ -650,6 +668,12 @@ abstract class AppLocalizations {
   /// **'Position du taxi momentanément indisponible.'**
   String get suiviPositionIndisponible;
 
+  /// No description provided for @suiviSansNouvelles.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune nouvelle du taxi depuis 1 minute. Sans position, la réservation sera annulée automatiquement.'**
+  String get suiviSansNouvelles;
+
   /// No description provided for @boutonDescendre.
   ///
   /// In fr, this message translates to:
@@ -667,6 +691,12 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Le chauffeur peut aussi confirmer la dépose de son côté.'**
   String get descenteRappelChauffeur;
+
+  /// No description provided for @prixAPayer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prix à payer au chauffeur : {montant} DH'**
+  String prixAPayer(String montant);
 
   /// No description provided for @finTitre.
   ///

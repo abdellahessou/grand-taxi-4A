@@ -3,7 +3,7 @@
 <marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#23262D" stroke-width="1.4"/></marker>
 <marker id="tri" viewBox="0 0 12 12" refX="11.5" refY="6" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M0,0 L12,6 L0,12 z" fill="#FFFFFF" stroke="#23262D" stroke-width="1.2"/></marker>
 </defs><rect width="1264" height="1290" fill="#FFFFFF"/><rect x="170.0" y="20.0" width="900.0" height="1150.0" rx="4" fill="#FCFCFD" stroke="#23262D" stroke-width="1.2"/>
-<text x="186.0" y="42.0" font-size="14" font-weight="600" text-anchor="start" fill="#23262D">Plateforme Grand Taxi</text>
+<text x="186.0" y="42.0" font-size="14" font-weight="600" text-anchor="start" fill="#23262D">Plateforme TaxiKbir</text>
 <rect x="195.0" y="56.0" width="370.0" height="900.0" rx="4" fill="#F6F8FC" stroke="#8A93A6" stroke-width="1.2"/>
 <text x="207.0" y="76.0" font-size="13" font-weight="600" text-anchor="start" fill="#23262D">App client</text>
 <rect x="675.0" y="56.0" width="370.0" height="900.0" rx="4" fill="#F6F8FC" stroke="#8A93A6" stroke-width="1.2"/>

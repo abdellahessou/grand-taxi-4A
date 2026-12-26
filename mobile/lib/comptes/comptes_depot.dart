@@ -50,4 +50,5 @@ final comptesDepotProvider = Provider<ComptesDepot>((ref) => ComptesDepot(ref.wa
 
 final profilProvider = FutureProvider.autoDispose<Profil>(
   (ref) => ref.watch(comptesDepotProvider).profil(),
+  retry: sansReprise,
 );

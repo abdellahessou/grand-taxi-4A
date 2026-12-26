@@ -1,4 +1,5 @@
 import 'json.dart';
+import 'reservation.dart';
 
 /// GET /moi (EF-55, EF-56). Jamais le CIN : l'API ne l'envoie pas aux apps (RM-21).
 class Profil {
@@ -123,14 +124,14 @@ class ReservationPassee {
     id: lireChamp<String>(json, 'id'),
     demandeeLe: DateTime.parse(lireChamp<String>(json, 'demandeeLe')),
     nbPlaces: lireChamp<int>(json, 'nbPlaces'),
-    etat: lireChamp<String>(json, 'etat'),
+    etat: EtatReservation.depuis(lireChamp<String>(json, 'etat')),
     trajetCroise: json['trajetCroise'] == true,
   );
 
   final String id;
   final DateTime demandeeLe;
   final int nbPlaces;
-  final String etat;
+  final EtatReservation etat;
   final bool trajetCroise;
 }
 

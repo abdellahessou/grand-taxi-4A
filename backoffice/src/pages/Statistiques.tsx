@@ -13,7 +13,7 @@ import {
 import type { LigneResume, Statistiques } from '../api/types';
 import { useApi } from '../auth/session';
 import { Etat } from '../commun/Etat';
-import { jourUtc } from '../commun/format';
+import { jourUtc, nombre } from '../commun/format';
 import { SectionPrevision } from './PrevisionDemande';
 
 /** 24 créneaux d'une heure (heure de Rabat = UTC, décision de 4D). */
@@ -73,7 +73,7 @@ export function PageStatistiques() {
         </label>
       </div>
       <p className="discret">Heures de Rabat (UTC depuis le 20/09/2026).</p>
-      <Etat chargement={q.isPending} erreur={q.error}>
+      <Etat requete={q}>
         {q.data && (
           <>
             <div className="indicateurs">
@@ -81,12 +81,18 @@ export function PageStatistiques() {
                 <strong>{q.data.total}</strong> demandes
               </p>
               <p>
-                <strong>{q.data.tauxExpiration} %</strong> expirées
+                <strong>{nombre(q.data.tauxExpiration, 1)} %</strong> expirées
               </p>
               <p>
-                <strong>{q.data.tauxRefus} %</strong> refusées
+                <strong>{nombre(q.data.tauxRefus, 1)} %</strong> refusées
               </p>
             </div>
+            {q.data.simulees > 0 && (
+              <p role="note" className="simulees">
+                <strong>Données simulées</strong> : {q.data.simulees} de ces {q.data.total} demandes
+                viennent du simulateur, pas de vrais clients.
+              </p>
+            )}
             <h2>Demandes par créneau d'une heure</h2>
             <div className="graphique">
               <ResponsiveContainer width="100%" height={280}>
@@ -121,10 +127,10 @@ export function PageStatistiques() {
                     <td>{l.terminees}</td>
                     <td>{l.placesTransportees}</td>
                     <td>
-                      {l.expirees} ({l.tauxExpiration} %)
+                      {l.expirees} ({nombre(l.tauxExpiration, 1)} %)
                     </td>
                     <td>
-                      {l.refusees} ({l.tauxRefus} %)
+                      {l.refusees} ({nombre(l.tauxRefus, 1)} %)
                     </td>
                     <td>{l.annulees}</td>
                     <td>{l.nonPresentees}</td>

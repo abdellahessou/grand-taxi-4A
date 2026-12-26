@@ -35,7 +35,7 @@ export function PageEvaluations() {
         </select>
       </label>
       <ErreurAction erreur={masquer.error} />
-      <Etat chargement={q.isPending} erreur={q.error}>
+      <Etat requete={q}>
         <table>
           <thead>
             <tr>

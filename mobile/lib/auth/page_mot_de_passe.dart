@@ -65,8 +65,8 @@ class _PageMotDePasseState extends ConsumerState<PageMotDePasse> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.mdpChange)));
         context.pop();
       }
-    } on ErreurApi catch (e) {
-      setState(() => _erreur = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _erreur = ErreurApi.depuis(e).message);
     } finally {
       if (mounted) setState(() => _enCours = false);
     }

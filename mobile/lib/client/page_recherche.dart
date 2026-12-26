@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../carte/carte_lignes.dart';
 import '../carte/lignes_depot.dart';
-import '../config/themes.dart';
 import '../l10n/app_localizations.dart';
 import '../modeles/ligne.dart';
 import '../modeles/reservation.dart';
@@ -31,6 +30,10 @@ class PageRecherche extends ConsumerStatefulWidget {
 class _PageRechercheState extends ConsumerState<PageRecherche> {
   final _champDestination = TextEditingController();
 
+  /// Un seul pour toute la vie de l'écran : recréé à chaque affichage, il faisait perdre le
+  /// focus et fermait les suggestions quand la position GPS arrivait pendant la saisie.
+  final _focusDestination = FocusNode();
+
   @override
   void initState() {
     super.initState();
@@ -44,6 +47,7 @@ class _PageRechercheState extends ConsumerState<PageRecherche> {
   @override
   void dispose() {
     _champDestination.dispose();
+    _focusDestination.dispose();
     super.dispose();
   }
 
@@ -112,10 +116,7 @@ class _PageRechercheState extends ConsumerState<PageRecherche> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          t.rechercheSurTitre.toUpperCase(),
-          style: Theme.of(context).textTheme.labelLarge,
-        ),
+        title: Text(t.rechercheSurTitre, style: Theme.of(context).textTheme.labelLarge),
         actions: [
           const Padding(padding: EdgeInsets.only(right: 4), child: VoyantTempsReel()),
           IconButton(
@@ -177,7 +178,7 @@ class _PageRechercheState extends ConsumerState<PageRecherche> {
                   const SizedBox(height: 4),
                   Autocomplete<Arret>(
                     textEditingController: _champDestination,
-                    focusNode: FocusNode(),
+                    focusNode: _focusDestination,
                     displayStringForOption: (a) => a.nom,
                     optionsBuilder: (v) {
                       final q = v.text.trim().toLowerCase();
@@ -203,13 +204,7 @@ class _PageRechercheState extends ConsumerState<PageRecherche> {
               tuiles: widget.tuiles,
               surAppuiLong: _appuiLong,
               marqueurs: [
-                if (p.depart != null)
-                  marqueurPoint(
-                    p.depart!,
-                    Couleurs.bleu,
-                    taille: 22,
-                    key: const Key('marqueur-depart'),
-                  ),
+                if (p.depart != null) marqueurClient(p.depart!, key: const Key('marqueur-depart')),
                 if (p.destination != null) marqueurDestination(p.destination!.point),
               ],
             ),

@@ -177,10 +177,16 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
   static DateTime Function() maintenant = DateTime.now;
 
   EmetteurPosition? _emetteur;
+
+  /// Change à chaque ouverture ou fin de service (et de session). Une requête note sa valeur au
+  /// départ ; si elle a changé quand la réponse arrive, celle-ci parle d'un service passé et ne
+  /// doit pas remplacer l'état (défaut n° 15 : l'écran « En service » se rouvrait).
+  int _generation = 0;
   final _minuteries = <String, Timer>{};
 
   @override
   EtatChauffeur build() {
+    _generation++;
     final chauffeur = ref.watch(saveurProvider) == Saveur.chauffeur;
     final connecte = ref.watch(sessionProvider.select((s) => s.active));
     if (!chauffeur || !connecte) return const EtatChauffeur(charge: true);
@@ -318,6 +324,7 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
 
   /// Relit tout (démarrage, reconnexion). Hors réseau, garde l'état connu.
   Future<void> recharger() async {
+    final generation = _generation;
     try {
       final parametres = await _depot.parametresPublics();
       final lignes = await ref.read(lignesProvider.future);
@@ -328,18 +335,18 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
       if (!ref.mounted) return;
       _emetteur?.parametres = parametres;
       final maintenant_ = maintenant();
-      state = state.copier(
-        charge: true,
-        parametres: parametres,
-        lignes: lignes,
-        service: service,
-        sansService: service == null,
-        reservations: reservations,
-        receptions: {
-          for (final r in reservations)
-            if (r.etat == EtatReservation.demandee) r.id: state.receptions[r.id] ?? maintenant_,
-        },
-      );
+      state = state.copier(charge: true, parametres: parametres, lignes: lignes);
+      if (generation == _generation) {
+        state = state.copier(
+          service: service,
+          sansService: service == null,
+          reservations: reservations,
+          receptions: {
+            for (final r in reservations)
+              if (r.etat == EtatReservation.demandee) r.id: state.receptions[r.id] ?? maintenant_,
+          },
+        );
+      }
       _suivreService();
       final file = ref.read(fileActionsProvider);
       await file.rejouer();
@@ -351,9 +358,11 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
   }
 
   Future<void> _relireService() async {
+    final generation = _generation;
     try {
       final s = await _depot.serviceCourant();
-      if (ref.mounted) state = state.copier(service: s, sansService: s == null);
+      if (!ref.mounted || generation != _generation) return;
+      state = state.copier(service: s, sansService: s == null);
     } catch (e) {
       debugPrint('[chauffeur] service non relu : $e');
     }
@@ -392,13 +401,16 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
       ligneId: ligneId,
       placesLibres: placesLibres,
     );
+    _generation++;
     state = state.copier(service: s, reservations: const [], sansLigneInverse: true);
     _suivreService();
   }
 
   /// EF-17, EF-20, EF-22 et abandon : la réponse donne le nouvel état.
   Future<void> agir(String reservationId, ActionChauffeur action) async {
+    final generation = _generation;
     final r = await _depot.action(reservationId, action);
+    if (generation != _generation) return;
     _remplacer(r);
     await _relireService();
   }
@@ -424,13 +436,17 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
 
   /// EF-18 : MONTÉ (+1) et DESCENDU (−1).
   Future<void> corrigerPlaces(int delta) async {
+    final generation = _generation;
     final s = await _depot.corrigerPlaces(delta);
+    if (generation != _generation) return;
     state = state.copier(service: s);
   }
 
   /// D6 a, puis RM-13 : propose la ligne du sens inverse.
   Future<void> terminus() async {
+    final generation = _generation;
     final r = await _depot.terminus();
+    if (generation != _generation) return;
     final ligne = state.ligne;
     state = state.copier(
       service: r.service,
@@ -441,7 +457,9 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
 
   /// RM-13 / EF-23 : en un appui, sur la ligne proposée.
   Future<void> changerLigne(String ligneId) async {
+    final generation = _generation;
     final s = await _depot.changerLigne(ligneId);
+    if (generation != _generation) return;
     state = EtatChauffeur(
       charge: true,
       service: s,
@@ -458,6 +476,7 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
   /// EF-26.
   Future<void> terminer() async {
     await _depot.terminer();
+    _generation++;
     state = EtatChauffeur(
       charge: true,
       parametres: state.parametres,

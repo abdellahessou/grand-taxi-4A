@@ -96,6 +96,32 @@ void main() {
     expect(api.nombre('/auth/rafraichir'), 1);
   });
 
+  for (final (statut, corps) in [
+    (409, 'Réservation déjà terminée'),
+    (401, 'Mot de passe actuel incorrect'),
+  ]) {
+    test('n° 14 : jeton renouvelé puis requête refusée ($statut) : l’erreur est rendue', () async {
+      final normal = api.serveur;
+      api.serveur = (r) async {
+        final reponse = await normal(r);
+        return r.path == '/lignes' && reponse.statut == 200
+            ? ReponseSimulee(statut, {'message': corps})
+            : reponse;
+      };
+      const limite = Duration(seconds: 2);
+      for (var i = 0; i < 2; i++) {
+        await expectLater(
+          dio.get<Object?>('/lignes').timeout(limite),
+          throwsA(isA<DioException>().having((e) => e.response?.statusCode, 'statut', statut)),
+        );
+      }
+      // Une erreur ne bloque pas les requêtes suivantes.
+      final r = await dio.get<Object?>('/reservations').timeout(limite);
+      expect(r.statusCode, 200);
+      expect(stockage.session, isNotNull);
+    });
+  }
+
   test('refresh refusé : session perdue, jetons effacés, erreur d’origine rendue', () async {
     refreshValide = 'autre';
     final pertes = <SessionPerdue>[];

@@ -1,4 +1,4 @@
-# Grand Taxi Rabat
+# TaxiKbir
 
 Plateforme de réservation de places dans les grands taxis intra-ville de Rabat (PFA 5IIR, EMSI Rabat).
 
@@ -143,7 +143,7 @@ Si PowerShell refuse d'exécuter le script (politique d'exécution), lancer à l
 ### Résultats attendus
 
 - `docker compose ps` : `postgis`, `redis`, `osrm` et `backend` à l'état `healthy`.
-- `npm run migrer` : `Migrations appliquées : 1 extensions-enums, 2 referentiel, 3 exploitation, 4 annexes, 5 motif-annulation, 6 chauffeur-vehicule, 7 corridor, 8 temps-reel, 9 appareil-jeton-unique, 10 position-arret` (puis `Base déjà à jour.` si on relance).
+- `npm run migrer` : `Migrations appliquées : 1 extensions-enums, 2 referentiel, …`, une par fichier de `backend/migrations/` (puis `Base déjà à jour.` si on relance).
 - `npm run importer:geojson` : `Import terminé : 4 lignes, 20 arrêts.` La commande peut être relancée sans créer de doublon.
 - `npm run creer:admin -- ADMIN` : `Compte créé : +2126... (ADMIN)` avec `ADMIN_TELEPHONE` et `ADMIN_MOT_DE_PASSE` du `.env`.
 
@@ -320,7 +320,7 @@ Depuis `backend/`, avec `docker compose` lancé, l'API sur le port 3000 (`docker
 [`backend/simulateur/README.md`](backend/simulateur/README.md).
 
 ```powershell
-npm run migrer                                   # Migrations appliquées : 10 position-arret
+npm run migrer                                   # applique les migrations manquantes
 npm run simulateur -- --demo --acceleration 10   # scénario de soutenance, ~1 min 30
 npm run simulateur -- --demo --absent --acceleration 10   # client absent, ~2 min 20
 npm run simulateur -- --acceleration 10          # 8 taxis par ligne et 30 clients pendant 30 min réelles
@@ -482,7 +482,7 @@ les deux APK se construisent sans notifications. Les trois fichiers restent hors
 
 ```powershell
 .\scripts\demo\lancer-demo.ps1 -Installer
-.\scripts\demo\lancer-demo.ps1 -Scenario client
+.\scripts\demo\lancer-demo.ps1 -Scenario client      # taxi simulé à 400 m, ou -DistanceM 600
 .\scripts\demo\lancer-demo.ps1 -Scenario chauffeur
 .\scripts\demo\mesurer-enf07.ps1
 ```
@@ -665,7 +665,12 @@ npm run lint
 npm test                # tests unitaires, sans base
 npm run test:int        # tests d'intégration, sur la base de test grandtaxi_test
 npm run test:concurrence  # ENF-01 : 100 essais de 50 clients sur la dernière place
+npm run test:e2e        # vraies apps sur l'émulateur, voir mobile/README.md
 ```
+
+Résultats des tests sur l'émulateur :
+[`docs/rapport/resultats-e2e.md`](docs/rapport/resultats-e2e.md). Mesures d'ENF-03 et d'ENF-06 dans les
+apps : [`docs/rapport/resultats-6f.md`](docs/rapport/resultats-6f.md).
 
 **Base de test séparée.** `test:int` et `test:concurrence` ne touchent jamais la base de
 développement : ils utilisent `TEST_DATABASE_URL` (base `grandtaxi_test`, dans le même conteneur
@@ -721,10 +726,82 @@ expirent après `JWT_ACCES_DUREE_S` (15 min) : relancer `charge:preparer` avant 
 
 ## Repartir de zéro
 
+Ne pas utiliser `docker compose down -v` : la commande supprime aussi le volume
+`grand-taxi-osrmdata`, et il faudrait refaire la carte OSRM (`.\osrm\preparer.ps1`). Les commandes
+ci-dessous se lancent depuis la racine du dépôt, dans l'ordre. La restauration a
+été essayée dans une base à part. Les étapes 1 à 3 ont été faites en entier le 26/12/2026 : le volume
+`grand-taxi-osrmdata` est resté en place et OSRM a répondu sans refaire la carte.
+
+### 1. Sauvegarder la base
+
 ```powershell
-docker compose down -v            # supprime aussi les volumes pgdata et redisdata
-docker volume rm grand-taxi-osrmdata   # seulement pour refaire la carte OSRM
+New-Item -ItemType Directory -Force sauvegardes | Out-Null
+$fichier = "grandtaxi-$(Get-Date -Format 'yyyy-MM-dd-HHmm').dump"
+docker compose exec -T postgis sh -c 'pg_dump -U $POSTGRES_USER -Fc -f /tmp/base.dump $POSTGRES_DB'
+docker compose cp postgis:/tmp/base.dump "sauvegardes/$fichier"
 ```
+
+Le fichier est écrit dans le conteneur puis copié, parce que la redirection `>` de PowerShell 5.1
+abîme un fichier binaire. Avant de continuer, vérifier qu'il existe, qu'il n'est pas vide et qu'il
+est lisible :
+
+```powershell
+Get-Item "sauvegardes/$fichier" | Select-Object Name, Length
+docker compose cp "sauvegardes/$fichier" postgis:/tmp/controle.dump
+docker compose exec -T postgis pg_restore --list /tmp/controle.dump
+docker compose exec -T postgis rm /tmp/base.dump /tmp/controle.dump
+```
+
+`pg_restore --list` doit afficher les tables (`TABLE DATA public reservation`…). En cas d'erreur, ne
+rien supprimer. La sauvegarde contient des données personnelles et les empreintes des mots de
+passe : `sauvegardes/` et `*.dump` sont dans `.gitignore`, et le fichier ne doit être ni versionné
+ni partagé.
+
+### 2. Supprimer la base et l'état Redis, garder la carte
+
+```powershell
+docker compose down
+docker volume ls --filter name=grand-taxi
+docker volume rm grand-taxi_pgdata grand-taxi_redisdata
+```
+
+### 3. Recréer une base propre
+
+```powershell
+docker compose up -d --build
+cd backend
+npm run migrer
+npm run importer:geojson
+npm run creer:admin -- ADMIN
+npm run creer:comptes-demo
+npm run simulateur -- --historique --debut 2026-09-21 --jours 91 --graine 42
+npm run prevision
+cd ..
+```
+
+Faire ensuite une nouvelle sauvegarde (étape 1). Un commentaire de la migration 012 a été corrigé
+juste avant cette recréation, et `npm run migrer` compare l'empreinte de chaque fichier avec celle
+notée dans la base. Une sauvegarde faite avant cette correction garde l'ancienne empreinte : elle se
+restaure, mais `npm run migrer` la refuse ensuite. La base de test `grandtaxi_test` est dans le même
+volume : elle est supprimée aussi, et `npm run test:int` la recrée.
+
+### 4. Restaurer une sauvegarde
+
+La base actuelle est remplacée. L'API est arrêtée pendant l'opération, et Redis est vidé parce que
+les positions et les sessions qu'il contient ne correspondent plus à la base : il faut ensuite se
+reconnecter dans les apps et le back-office.
+
+```powershell
+$fichier = 'grandtaxi-AAAA-MM-JJ-HHMM.dump'    # nom du fichier dans sauvegardes/
+docker compose stop backend
+docker compose cp "sauvegardes/$fichier" postgis:/tmp/restauration.dump
+docker compose exec -T postgis sh -c 'pg_restore --list /tmp/restauration.dump > /dev/null && dropdb -U $POSTGRES_USER --force $POSTGRES_DB && createdb -U $POSTGRES_USER -T template0 $POSTGRES_DB && pg_restore -U $POSTGRES_USER -d $POSTGRES_DB --exit-on-error /tmp/restauration.dump'
+docker compose exec -T redis redis-cli FLUSHALL
+docker compose exec -T postgis rm /tmp/restauration.dump
+docker compose up -d
+```
+
+Le fichier est relu avant la suppression de la base : s'il est illisible, la base reste en place.
 
 ## Conventions
 

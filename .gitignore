@@ -25,3 +25,7 @@ Thumbs.db
 
 # Jetons du test de charge (npm run charge:preparer)
 backend/charge/donnees.json
+
+# Sauvegardes de la base (pg_dump) : données personnelles et empreintes de mots de passe
+sauvegardes/
+*.dump

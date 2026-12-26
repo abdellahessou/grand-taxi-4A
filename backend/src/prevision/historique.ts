@@ -1,6 +1,9 @@
 import type { Pool, PoolClient } from 'pg';
 import { completer, creneauxEntre, HEURE_MS, JOUR_MS, Observation } from './creneaux';
 
+/** Tous les comptes du simulateur : historique, flotte en direct et démo. */
+export const PREFIXE_SIMULATEUR = '+21269991';
+
 /**
  * Mode historique du simulateur (EF-48) : préfixe à part, pour qu'un lancement du mode direct
  * n'efface pas l'historique généré pour le module IA. Recréé à chaque génération.

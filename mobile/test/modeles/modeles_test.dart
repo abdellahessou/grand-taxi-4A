@@ -3,6 +3,8 @@ import 'package:grand_taxi/modeles/ligne.dart';
 import 'package:grand_taxi/modeles/reservation.dart';
 import 'package:grand_taxi/modeles/utilisateur.dart';
 
+import '../support/app_client.dart' show reservationApi;
+
 /// Réponse de GET /lignes/:id telle que la renvoie l'API (ST_AsGeoJSON : [lon, lat]).
 const detailApi = {
   'id': 'l-1',
@@ -87,6 +89,11 @@ void main() {
     expect(r.prenomClient, 'Salma');
     expect(r.trajetCroise, isTrue);
     expect(r.destinationClient, isNull);
+    // Le montant dû est réservé au client (RM-23).
+    expect(r.montantDuDh, isNull);
+    final client = Reservation.fromJson(reservationApi(etat: 'A_BORD', montantDuDh: 17.5));
+    expect(client.montantDuDh, 17.5);
+    expect(client.copierAvec(noteDonnee: 4).montantDuDh, 17.5);
   });
 
   test('Utilisateur : champ manquant ou mal typé refusé avec son nom', () {
