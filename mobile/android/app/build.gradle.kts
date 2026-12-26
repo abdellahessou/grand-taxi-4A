@@ -51,7 +51,7 @@ android {
         create("chauffeur") {
             dimension = "app"
             applicationIdSuffix = ".chauffeur$suffixeTest"
-            manifestPlaceholders["nomApp"] = "TaxiKbir Chauffeur"
+            manifestPlaceholders["nomApp"] = "TaxiKbir Pro"
         }
     }
 
