@@ -13,7 +13,7 @@ actor "Système\n(horloge, positions)" as SYS <<système>>
 SIM --|> CH
 SIM --|> C
 
-rectangle "Plateforme Grand Taxi" {
+rectangle "Plateforme TaxiKbir" {
   package "App client" {
     usecase "Rechercher un taxi\nsur son trajet (N)" as UC01
     usecase "Proposer les taxis\ndes lignes croisées (S)" as UC02
