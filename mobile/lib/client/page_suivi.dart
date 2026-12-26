@@ -1,5 +1,6 @@
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../carte/carte_lignes.dart';
@@ -53,17 +54,17 @@ class PageSuivi extends ConsumerWidget {
                     pattern: const StrokePattern.dotted(),
                   ),
               ],
+              // Du dessous vers le dessus : le client, les points de la course, puis le taxi.
               marqueurs: [
+                if (client != null)
+                  marqueurClient(
+                    client,
+                    key: const Key('marqueur-client'),
+                    surTige: const Distance()(client, r.priseEnCharge) < 150,
+                  ),
                 marqueurPoint(r.priseEnCharge, Couleurs.bleu, taille: 20),
                 if (destination != null) marqueurPoint(r.depose, Colors.black87, taille: 14),
                 marqueurDestination(destination ?? r.depose),
-                if (client != null)
-                  marqueurPoint(
-                    client,
-                    Colors.white,
-                    taille: 16,
-                    key: const Key('marqueur-client'),
-                  ),
                 if (taxi != null) marqueurTaxi(taxi.position, r.numeroTaxi),
               ],
             ),

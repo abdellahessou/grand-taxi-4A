@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../carte/carte_lignes.dart';
 import '../carte/lignes_depot.dart';
-import '../config/themes.dart';
 import '../l10n/app_localizations.dart';
 import '../modeles/ligne.dart';
 import '../modeles/reservation.dart';
@@ -205,13 +204,7 @@ class _PageRechercheState extends ConsumerState<PageRecherche> {
               tuiles: widget.tuiles,
               surAppuiLong: _appuiLong,
               marqueurs: [
-                if (p.depart != null)
-                  marqueurPoint(
-                    p.depart!,
-                    Couleurs.bleu,
-                    taille: 22,
-                    key: const Key('marqueur-depart'),
-                  ),
+                if (p.depart != null) marqueurClient(p.depart!, key: const Key('marqueur-depart')),
                 if (p.destination != null) marqueurDestination(p.destination!.point),
               ],
             ),

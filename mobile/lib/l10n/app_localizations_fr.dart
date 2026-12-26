@@ -153,6 +153,9 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get votrePosition => 'Votre position';
+
+  @override
   String taxiNumero(String numero) {
     return 'Taxi n° $numero';
   }

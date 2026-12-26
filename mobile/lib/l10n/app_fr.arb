@@ -88,6 +88,7 @@
       }
     }
   },
+  "votrePosition": "Votre position",
   "taxiNumero": "Taxi n° {numero}",
   "@taxiNumero": {
     "placeholders": {

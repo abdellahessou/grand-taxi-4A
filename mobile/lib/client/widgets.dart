@@ -293,9 +293,8 @@ class Etoiles extends StatelessWidget {
   }
 }
 
-/// Cercle coloré pour un point (départ, prise en charge, client).
-Marker marqueurPoint(LatLng p, Color couleur, {double taille = 18, Key? key}) => Marker(
-  key: key,
+/// Cercle coloré pour un point (prise en charge, descente).
+Marker marqueurPoint(LatLng p, Color couleur, {double taille = 18}) => Marker(
   point: p,
   width: taille,
   height: taille,
@@ -309,20 +308,89 @@ Marker marqueurPoint(LatLng p, Color couleur, {double taille = 18, Key? key}) =>
   ),
 );
 
-/// Étiquette noire du taxi avec son numéro (maquette 5).
+/// Position du client : rond bleu à bord blanc, avec une silhouette. [surTige] pose le rond
+/// au-dessus d'une petite tige dont la pointe est la vraie position : le point de prise en
+/// charge, presque au même endroit, reste visible en dessous.
+Marker marqueurClient(LatLng p, {required Key key, bool surTige = false}) {
+  const taille = 32.0;
+  const tige = 14.0;
+  const rond = SizedBox.square(
+    dimension: taille,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: Couleurs.bleu,
+        shape: BoxShape.circle,
+        border: Border.fromBorderSide(BorderSide(color: Colors.white, width: 3)),
+        boxShadow: [BoxShadow(blurRadius: 4, color: Colors.black26)],
+      ),
+      child: Icon(Icons.person, size: 20, color: Colors.white),
+    ),
+  );
+  return Marker(
+    key: key,
+    point: p,
+    width: taille,
+    height: surTige ? taille + tige : taille,
+    alignment: surTige ? Alignment.topCenter : Alignment.center,
+    child: Builder(
+      builder: (context) => Semantics(
+        container: true,
+        excludeSemantics: true,
+        label: AppLocalizations.of(context).votrePosition,
+        child: surTige
+            ? const Column(
+                children: [
+                  rond,
+                  SizedBox(
+                    width: 4,
+                    height: tige,
+                    child: ColoredBox(color: Couleurs.bleu),
+                  ),
+                ],
+              )
+            : rond,
+      ),
+    ),
+  );
+}
+
+/// Étiquette noire du taxi : icône jaune et numéro (maquette 5). Le numéro sert à reconnaître
+/// le taxi : s'il est très long, l'étiquette rétrécit au lieu de le couper.
 Marker marqueurTaxi(LatLng p, String numero) => Marker(
   key: const Key('marqueur-taxi'),
   point: p,
-  width: 64,
-  height: 30,
-  child: Center(
-    child: DecoratedBox(
-      decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(6)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Text(
-          numero,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+  width: 160,
+  height: 32,
+  child: Builder(
+    builder: (context) => Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: AppLocalizations.of(context).taxiNumero(numero),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.black87,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.local_taxi, size: 18, color: Color(0xFFFFC21A)),
+                  const SizedBox(width: 4),
+                  Text(
+                    numero,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     ),

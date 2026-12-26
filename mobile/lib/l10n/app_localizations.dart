@@ -344,6 +344,12 @@ abstract class AppLocalizations {
   /// **'Depuis {depart} · classés par temps d\'attente'**
   String taxisSousTitre(String depart);
 
+  /// No description provided for @votrePosition.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre position'**
+  String get votrePosition;
+
   /// No description provided for @taxiNumero.
   ///
   /// In fr, this message translates to:
