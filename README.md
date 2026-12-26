@@ -728,8 +728,9 @@ expirent après `JWT_ACCES_DUREE_S` (15 min) : relancer `charge:preparer` avant 
 
 Ne pas utiliser `docker compose down -v` : la commande supprime aussi le volume
 `grand-taxi-osrmdata`, et il faudrait refaire la carte OSRM (`.\osrm\preparer.ps1`). Les commandes
-ci-dessous se lancent depuis la racine du dépôt, dans l'ordre. La sauvegarde et la restauration ont
-été essayées dans une base à part ; la suppression des volumes ne l'a pas été.
+ci-dessous se lancent depuis la racine du dépôt, dans l'ordre. La restauration a
+été essayée dans une base à part. Les étapes 1 à 3 ont été faites en entier le 26/12/2026 : le volume
+`grand-taxi-osrmdata` est resté en place et OSRM a répondu sans refaire la carte.
 
 ### 1. Sauvegarder la base
 
