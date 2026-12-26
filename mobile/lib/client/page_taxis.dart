@@ -11,8 +11,9 @@ import '../reseau/erreurs.dart';
 import 'parcours_recherche.dart';
 import 'widgets.dart';
 
-/// Écran 2 (maquette Client_2_Taxis) : candidats classés par l'API (temps d'attente, puis
-/// note). Un taxi dont la position n'est plus à jour est grisé et ne peut pas être choisi.
+/// Écran 2 (maquette Client_2_Taxis) : candidats dans l'ordre donné par l'API (classement V2 :
+/// attente, temps à bord, marche et note). Un taxi dont la position n'est plus à jour est grisé
+/// et ne peut pas être choisi.
 class PageTaxis extends ConsumerWidget {
   const PageTaxis({super.key});
 

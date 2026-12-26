@@ -341,7 +341,7 @@ abstract class AppLocalizations {
   /// No description provided for @taxisSousTitre.
   ///
   /// In fr, this message translates to:
-  /// **'Depuis {depart} · classés par temps d\'attente'**
+  /// **'Depuis {depart} · les trajets les plus pratiques d\'abord'**
   String taxisSousTitre(String depart);
 
   /// No description provided for @votrePosition.

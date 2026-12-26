@@ -80,7 +80,7 @@
       }
     }
   },
-  "taxisSousTitre": "Depuis {depart} · classés par temps d'attente",
+  "taxisSousTitre": "Depuis {depart} · les trajets les plus pratiques d'abord",
   "@taxisSousTitre": {
     "placeholders": {
       "depart": {

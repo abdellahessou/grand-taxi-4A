@@ -149,7 +149,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String taxisSousTitre(String depart) {
-    return 'Depuis $depart · classés par temps d\'attente';
+    return 'Depuis $depart · les trajets les plus pratiques d\'abord';
   }
 
   @override
