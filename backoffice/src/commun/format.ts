@@ -9,6 +9,27 @@ export function dateHeure(iso: string | null): string {
   return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
 
+/** Jour seul, au format 27/12/2026 (date ou date et heure ISO). */
+export const jour = (iso: string | null) => dateHeure(iso).slice(0, 10);
+
+/** Partie d'une personne que l'API peut laisser vide : compte créé sans nom, ou anonymisé. */
+export interface Personne {
+  prenom?: string | null;
+  nom?: string | null;
+  telephone: string | null;
+}
+
+/** « Salma Bennani », ou une chaîne vide si le compte n'a ni prénom ni nom. */
+export const nomComplet = (p: Omit<Personne, 'telephone'>): string =>
+  [p.prenom, p.nom]
+    .map((x) => x?.trim())
+    .filter(Boolean)
+    .join(' ');
+
+/** « 1 compte », « 3 comptes », « 2 197 demandes ». */
+export const quantite = (n: number, un: string, plusieurs = `${un}s`) =>
+  `${nombre(n, 0)} ${n > 1 ? plusieurs : un}`;
+
 /** Nombre avec la virgule décimale française ; [decimales] fixe leur nombre. */
 export const nombre = (n: number, decimales: number) =>
   n.toLocaleString('fr-FR', { minimumFractionDigits: decimales, maximumFractionDigits: decimales });

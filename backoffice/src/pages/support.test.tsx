@@ -1,9 +1,10 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Compte, Evaluation, Signalement } from '../api/types';
-import { ApiSimulee, clientConnecte, SUPPORT } from '../test/api-simulee';
+import { ADMIN, ApiSimulee, clientConnecte, SUPPORT } from '../test/api-simulee';
 import { rendreApp } from '../test/rendu';
+import { criteres } from './Comptes';
 
 const SIGNALEMENT: Signalement = {
   id: 's-1',
@@ -59,32 +60,98 @@ const comptes: Compte[] = [
 ];
 
 describe('Comptes (EF-32)', () => {
-  it("cherche par téléphone ; pas de bouton sur un ADMIN ni sur son propre compte", async () => {
-    const sim = new ApiSimulee()
-      .sur('GET /admin/utilisateurs', comptes)
-      .sur('GET /admin/utilisateurs?telephone=0611', [comptes[0]])
-      .sur('PATCH /admin/utilisateurs/u-cl/suspension', { id: 'u-cl', suspendu: true });
+  const compteurs = { total: 3, actifs: 2, suspendus: 1 };
+  /** API simulée qui répond à toute recherche de comptes ; [lignes] choisit la réponse. */
+  const simComptes = (lignes: (chemin: string) => Compte[] = () => comptes) =>
+    new ApiSimulee()
+      .sur('GET /admin/utilisateurs', (a: { chemin: string }) => ({ corps: lignes(a.chemin) }))
+      .sur('GET /admin/utilisateurs/compteurs', compteurs);
+  const listes = (sim: ApiSimulee) =>
+    sim.appelsA('GET', '/admin/utilisateurs').filter((a) => !a.chemin.includes('compteurs'));
+
+  it('cherche par téléphone, puis suspend après confirmation ; aucun bouton sur un ADMIN ni sur soi', async () => {
+    const sim = simComptes((c) => (c.includes('telephone=0611') ? [comptes[0]!] : comptes)).sur(
+      'PATCH /admin/utilisateurs/u-cl/suspension',
+      { id: 'u-cl', suspendu: true },
+    );
     rendreApp(clientConnecte(sim, SUPPORT), '/comptes');
     expect(await screen.findByRole('button', { name: 'Suspendre 0611111111' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Suspendre 0600000001' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Suspendre 0600000002' })).toBeNull();
-    await userEvent.type(screen.getByLabelText('Téléphone'), '0611');
-    await userEvent.click(screen.getByRole('button', { name: 'Chercher' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Suspendre 0611111111' }));
-    expect(sim.appelsA('GET', '/admin/utilisateurs?telephone=0611').length).toBeGreaterThan(0);
+    expect(screen.getByText('Compte protégé')).toBeInTheDocument();
+    expect(screen.getByText('Votre compte')).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText('Nom ou téléphone'), '06 11');
+    await waitFor(() => expect(screen.queryByText('Votre compte')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: 'Suspendre 0611111111' }));
+    expect(sim.appelsA('PATCH', '/admin/utilisateurs')).toHaveLength(0);
+    const fenetre = screen.getByRole('dialog', { name: 'Suspendre ce compte ?' });
+    await userEvent.click(within(fenetre).getByRole('button', { name: 'Suspendre le compte' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(sim.appelsA('PATCH', '/admin/utilisateurs/u-cl/suspension')[0]!.corps).toEqual({ suspendu: true });
   });
 
-  it("affiche le refus de l'API (409, son propre compte)", async () => {
-    const sim = new ApiSimulee()
-      .sur('GET /admin/utilisateurs', [comptes[0]])
-      .sur('PATCH /admin/utilisateurs/u-cl/suspension', {
-        statut: 409,
-        corps: { message: 'Vous ne pouvez pas suspendre votre propre compte' },
-      });
+  it("affiche le refus de l'API (409, son propre compte) dans la fenêtre", async () => {
+    const sim = simComptes(() => [comptes[0]!]).sur('PATCH /admin/utilisateurs/u-cl/suspension', {
+      statut: 409,
+      corps: { message: 'Vous ne pouvez pas suspendre votre propre compte' },
+    });
     rendreApp(clientConnecte(sim, SUPPORT), '/comptes');
     await userEvent.click(await screen.findByRole('button', { name: 'Suspendre 0611111111' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('votre propre compte');
+    await userEvent.click(screen.getByRole('button', { name: 'Suspendre le compte' }));
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('votre propre compte');
+  });
+
+  it('nom, type et état vont à l’API ; les compteurs suivent la recherche, pas l’état', async () => {
+    const sim = simComptes();
+    rendreApp(clientConnecte(sim, ADMIN), '/comptes');
+    expect(await screen.findByRole('button', { name: 'Suspendus 1' })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Nom ou téléphone'), 'Hélène 100%');
+    await userEvent.selectOptions(screen.getByLabelText('Type de compte'), 'CLIENT');
+    await userEvent.click(screen.getByRole('button', { name: 'Suspendus 1' }));
+    const attendu = { nom: 'Hélène 100%', role: 'CLIENT' };
+    const filtres = (chemin: string) => Object.fromEntries(new URLSearchParams(chemin.split('?')[1]));
+    await waitFor(() =>
+      expect(filtres(listes(sim).at(-1)!.chemin)).toEqual({ ...attendu, suspendu: 'true' }),
+    );
+    await waitFor(() =>
+      expect(filtres(sim.appelsA('GET', '/admin/utilisateurs/compteurs').at(-1)!.chemin)).toEqual(attendu),
+    );
+    // La frappe ne part pas lettre par lettre.
+    expect(listes(sim).length).toBeLessThan(6);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Effacer les filtres' }));
+    expect(screen.getByLabelText('Nom ou téléphone')).toHaveValue('');
+    expect(screen.getByLabelText('Type de compte')).toHaveValue('');
+    expect(screen.queryByRole('button', { name: 'Effacer les filtres' })).toBeNull();
+  });
+
+  it('une réponse en retard ne remplace pas celle de la dernière recherche', async () => {
+    let finirAncienne = () => {};
+    const sim = simComptes().sur('GET /admin/utilisateurs', (a: { chemin: string }) => {
+      if (a.chemin.endsWith('nom=ancien'))
+        return new Promise((ok) => (finirAncienne = () => ok({ corps: [{ ...comptes[0], nom: 'Ancien' }] })));
+      if (a.chemin.endsWith('nom=nouveau')) return { corps: [{ ...comptes[0], nom: 'Nouveau' }] };
+      return { corps: comptes };
+    });
+    rendreApp(clientConnecte(sim, SUPPORT), '/comptes');
+    const champ = await screen.findByLabelText('Nom ou téléphone');
+    await userEvent.type(champ, 'ancien');
+    await waitFor(() => expect(listes(sim).at(-1)!.chemin).toContain('nom=ancien'));
+    await userEvent.clear(champ);
+    await userEvent.type(champ, 'nouveau');
+    expect(await screen.findByText('Nouveau')).toBeInTheDocument();
+    finirAncienne();
+    await new Promise((ok) => setTimeout(ok, 50));
+    expect(screen.getByText('Nouveau')).toBeInTheDocument();
+    expect(screen.queryByText('Ancien')).toBeNull();
+  });
+
+  it('un numéro se cherche par téléphone, le reste par nom', () => {
+    expect(criteres(' 06 12-34 ', '')).toEqual({ telephone: '061234' });
+    expect(criteres('+212 612', 'CLIENT')).toEqual({ telephone: '+212612', role: 'CLIENT' });
+    expect(criteres('Salma 2', '')).toEqual({ nom: 'Salma 2' });
+    expect(criteres('  ', '')).toEqual({});
   });
 });
 

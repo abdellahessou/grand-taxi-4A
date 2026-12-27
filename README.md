@@ -423,7 +423,8 @@ tests : [backoffice/README.md](backoffice/README.md). Routes ajoutées :
 
 | Route | Rôle | Réf. |
 |---|---|---|
-| `GET /admin/utilisateurs?telephone=&role=` (50 au plus) | ADMIN, SUPPORT | EF-32 |
+| `GET /admin/utilisateurs?telephone=&nom=&role=&suspendu=` (50 au plus) | ADMIN, SUPPORT | EF-32 |
+| `GET /admin/utilisateurs/compteurs?telephone=&nom=&role=` : `{ total, actifs, suspendus }` | ADMIN, SUPPORT | EF-32 |
 | `GET /admin/signalements?statut=`, `PATCH /admin/signalements/:id` `{ statut }` | ADMIN, SUPPORT | EF-31 |
 | `GET /admin/evaluations?masquee=`, `PATCH /admin/evaluations/:reservationId` `{ masquee }` | ADMIN, SUPPORT | EF-33 |
 | `GET /admin/annulations?jours=30&min=3` | ADMIN, SUPPORT | EF-34, RM-08 |
@@ -432,6 +433,9 @@ tests : [backoffice/README.md](backoffice/README.md). Routes ajoutées :
 | `GET /admin/previsions` (6-E) | ADMIN | EF-45 |
 | `GET /admin/villes` | ADMIN | EF-28 |
 
+- Comptes : la recherche par nom ignore les accents et les majuscules (`normalize` de PostgreSQL,
+  sans extension ni migration) ; `%` et `_` sont cherchés comme du texte. Les compteurs portent sur
+  tous les comptes de la recherche, pas seulement sur les 50 affichés.
 - Signalements (migration 014) : OUVERT, TRAITE ou CLASSE ; `traite_par` et `traite_le` gardent
   qui a traité et quand. L'historique de la course reste `GET /reservations/:id` (4C).
 - Évaluations : masquer ou réafficher recalcule la note du chauffeur dans la même transaction

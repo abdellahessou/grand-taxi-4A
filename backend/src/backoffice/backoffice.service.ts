@@ -1,11 +1,12 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Role } from '../auth/types';
 import { masquerCin } from '../commun/cin';
+import { motifLike, motifsTelephone, sansAccents } from '../commun/recherche';
 import { DatabaseService } from '../database/database.module';
 import { ParametresService } from '../parametres/parametres.service';
 import { PREFIXE_SIMULATEUR } from '../prevision/historique';
 import { recalculerNoteMoyenne } from '../reservations/apres-course.service';
-import { StatutSignalement } from './dto/backoffice.dto';
+import { RechercheUtilisateursDto, StatutSignalement } from './dto/backoffice.dto';
 
 /**
  * D8 a (5D) : seuils modifiables depuis le back-office (EF-29), avec leurs bornes. Les bornes
@@ -63,6 +64,21 @@ export interface ParametreModifiable {
   modifiePar: string | null;
 }
 
+/**
+ * EF-32 : conditions communes à la liste des comptes et à ses compteurs ($1 à $3), pour qu'un
+ * compteur corresponde toujours à la liste. Le nom se cherche dans les deux ordres.
+ */
+const FILTRE_COMPTES = `u.supprime_le IS NULL
+          AND ($1::text[] IS NULL OR u.telephone LIKE ANY ($1))
+          AND ($2::text IS NULL
+               OR ${sansAccents(`concat_ws(' ', u.prenom, u.nom, u.prenom)`)} LIKE ${sansAccents('$2')})
+          AND ($3::role IS NULL OR u.role = $3)`;
+
+const parametresComptes = (f: RechercheUtilisateursDto) => {
+  const nom = f.nom?.trim().replace(/\s+/g, ' ');
+  return [motifsTelephone(f.telephone), nom ? motifLike(nom) : null, f.role ?? null];
+};
+
 /** Bornes d'une période de statistiques, en jours UTC (D7 a). */
 function periode(du?: string, au?: string): { debut: string; fin: string } {
   const aujourdHui = new Date().toISOString().slice(0, 10);
@@ -85,25 +101,38 @@ export class BackofficeService {
   ) {}
 
   /**
-   * EF-32 : comptes, filtrés par une partie du téléphone et le rôle. 50 au plus. Les comptes
-   * supprimés (anonymisés, D7 a) n'apparaissent plus. 6-A : prénom, nom, et CIN des chauffeurs
-   * en entier pour l'ADMIN, masqué pour le SUPPORT (RM-21, EF-53). Le masquage se fait ici,
-   * côté serveur : le CIN complet n'est jamais envoyé au navigateur du support.
+   * EF-32 : comptes, filtrés par une partie du téléphone ou du nom (sans tenir compte des
+   * accents ni des majuscules), le rôle et la suspension. 50 au plus. Les comptes supprimés
+   * (anonymisés, D7 a) n'apparaissent plus. 6-A : prénom, nom, et CIN des chauffeurs en entier
+   * pour l'ADMIN, masqué pour le SUPPORT (RM-21, EF-53). Le masquage se fait ici, côté serveur :
+   * le CIN complet n'est jamais envoyé au navigateur du support.
    */
-  async utilisateurs(telephone: string | undefined, role: string | undefined, lecteur: Role) {
+  async utilisateurs(f: RechercheUtilisateursDto, suspendu: boolean | undefined, lecteur: Role) {
     const r = await this.db.query<{ cin: string | null }>(
       `SELECT u.id, u.telephone, u.role, u.prenom, u.nom, u.suspendu, u.cree_le AS "creeLe",
               u.mot_de_passe_temporaire AS "motDePasseTemporaire", c.cin
          FROM utilisateur u
          LEFT JOIN chauffeur c ON c.utilisateur_id = u.id
-        WHERE ($1::text IS NULL OR u.telephone LIKE '%' || $1 || '%')
-          AND ($2::role IS NULL OR u.role = $2)
-          AND u.supprime_le IS NULL
+        WHERE ${FILTRE_COMPTES}
+          AND ($4::boolean IS NULL OR u.suspendu = $4)
         ORDER BY u.cree_le DESC
         LIMIT 50`,
-      [telephone || null, role ?? null],
+      [...parametresComptes(f), suspendu ?? null],
     );
     return r.rows.map((u) => ({ ...u, cin: lecteur === 'ADMIN' ? u.cin : masquerCin(u.cin) }));
+  }
+
+  /** EF-32 : nombre de comptes de la même recherche, au total, actifs et suspendus. */
+  async compteursUtilisateurs(f: RechercheUtilisateursDto) {
+    const r = await this.db.query<{ total: number; actifs: number; suspendus: number }>(
+      `SELECT count(*)::int AS total,
+              count(*) FILTER (WHERE NOT u.suspendu)::int AS actifs,
+              count(*) FILTER (WHERE u.suspendu)::int AS suspendus
+         FROM utilisateur u
+        WHERE ${FILTRE_COMPTES}`,
+      parametresComptes(f),
+    );
+    return r.rows[0];
   }
 
   /** EF-31 : signalements, les plus récents d'abord, avec l'auteur et le chauffeur visé. */

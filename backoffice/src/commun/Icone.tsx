@@ -28,6 +28,7 @@ const TRACES = {
   attente: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
   interdit: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6 6l12 12',
   alerte: 'M12 4L2.5 20h19zM12 10v4M12 17h.01',
+  cle: 'M14 10a4 4 0 1 0-3.5 4L13 16h2v2h2v2h3v-3l-6-6',
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01',
 } as const;
 

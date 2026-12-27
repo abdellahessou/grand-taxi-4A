@@ -10,10 +10,14 @@ import {
   FiltreStatistiquesDto,
   FiltreUtilisateursDto,
   MasquageDto,
+  RechercheUtilisateursDto,
   StatutSignalementDto,
   ValeurParametreDto,
 } from './dto/backoffice.dto';
 import { PrevisionService } from './prevision.service';
+
+/** Filtre facultatif « true » ou « false » d'une adresse. */
+const booleen = (v: 'true' | 'false' | undefined) => (v === undefined ? undefined : v === 'true');
 
 /**
  * Partie 5D. HR-9 / P5 : le support partage le back-office avec des droits réduits ;
@@ -30,7 +34,14 @@ export class BackofficeController {
   @Roles('ADMIN', 'SUPPORT')
   @Get('utilisateurs')
   utilisateurs(@Query() f: FiltreUtilisateursDto, @UtilisateurCourant() u: UtilisateurConnecte) {
-    return this.bo.utilisateurs(f.telephone, f.role, u.role);
+    return this.bo.utilisateurs(f, booleen(f.suspendu), u.role);
+  }
+
+  /** Nombres de « Tous / Actifs / Suspendus » pour la même recherche, sans la limite de 50. */
+  @Roles('ADMIN', 'SUPPORT')
+  @Get('utilisateurs/compteurs')
+  compteursUtilisateurs(@Query() f: RechercheUtilisateursDto) {
+    return this.bo.compteursUtilisateurs(f);
   }
 
   @Roles('ADMIN', 'SUPPORT')

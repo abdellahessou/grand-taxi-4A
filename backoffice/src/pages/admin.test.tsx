@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ChauffeurDossier, Parametre, Statistiques } from '../api/types';
 import { ADMIN, ApiSimulee, clientConnecte } from '../test/api-simulee';
 import { rendreApp } from '../test/rendu';
-import { creneaux } from './Statistiques';
+import { enCours, pointes } from './graphiques';
+import { creneaux, periode } from './Statistiques';
 
 // Leaflet a besoin d'un vrai navigateur : la carte est remplacée par un témoin.
 vi.mock('./CarteLigne', () => ({
@@ -186,10 +187,40 @@ describe('Statistiques (EF-30, D7 a)', () => {
     rendreApp(clientConnecte(sim, ADMIN), '/statistiques');
     const mention = await screen.findByRole('note');
     expect(mention).toHaveTextContent(
-      'Données simulées : 1020 de ces 1023 demandes viennent du simulateur, pas de vrais clients.',
+      'Données simulées : 1 020 de ces 1 023 demandes viennent du simulateur, pas de vrais clients.',
     );
     expect(screen.getByText('10,5 %')).toBeInTheDocument();
     expect(screen.getByText('24 (9,9 %)')).toBeInTheDocument();
+  });
+
+  it('aucune demande : pas de taux inventé ni de graphique vide', async () => {
+    const sim = new ApiSimulee()
+      .sur('GET /lignes', [])
+      .sur('GET /admin/statistiques', { ...STATS, total: 0, tauxRefus: 0, parLigne: [], parCreneau: [] });
+    rendreApp(clientConnecte(sim, ADMIN), '/statistiques');
+    expect(await screen.findByText('Aucune demande sur la période.')).toBeInTheDocument();
+    expect(screen.getAllByText('—')).toHaveLength(3);
+    expect(screen.queryByRole('heading', { name: 'Demandes par heure' })).toBeNull();
+  });
+
+  it('période écrite en toutes lettres, sans répéter le mois ni l’année', () => {
+    expect(periode('2026-12-14', '2026-12-20')).toBe('Du lundi 14 au dimanche 20 décembre 2026, heure de Rabat');
+    expect(periode('2026-12-28', '2027-01-03')).toBe(
+      'Du lundi 28 décembre 2026 au dimanche 3 janvier 2027, heure de Rabat',
+    );
+    expect(periode('2026-12-20', '2026-12-20')).toBe('Le dimanche 20 décembre 2026, heure de Rabat');
+    expect(periode('', '2026-12-20')).toMatch(/Choisissez/);
+  });
+
+  it('heures les plus chargées : calculées, rien si trop d’égalités', () => {
+    const c = creneaux(STATS);
+    expect(pointes(c)).toEqual(['08h', '09h']);
+    expect(pointes(c.map((x) => ({ ...x, reservations: 0 })))).toEqual([]);
+    expect(pointes(c.map((x) => ({ ...x, reservations: 2 })))).toEqual([]);
+  });
+
+  it('une demande encore ouverte complète la barre de sa ligne', () => {
+    expect(enCours(STATS.parLigne[0]!)).toBe(1);
   });
 
   it('EF-62 : chargement en échec, « Réessayer » affiche le chargement puis le contenu', async () => {

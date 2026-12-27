@@ -171,6 +171,13 @@ export interface Compte {
   creeLe: string;
 }
 
+/** EF-32 : nombres de comptes de la même recherche, sans la limite de 50 de la liste. */
+export interface CompteursComptes {
+  total: number;
+  actifs: number;
+  suspendus: number;
+}
+
 /** RM-20 : réponse de la création d'un chauffeur et de la réinitialisation par le support. */
 export interface MotDePasseTemporaire {
   motDePasseTemporaire: string;

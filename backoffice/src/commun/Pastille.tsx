@@ -37,3 +37,7 @@ export function PastilleStatut({ statut }: { statut: string }) {
     <Pastille {...(STATUTS[statut] ?? { ton: 'neutre' })}>{LIBELLES_STATUT[statut] ?? statut}</Pastille>
   );
 }
+
+/** État d'un compte : actif ou suspendu. */
+export const PastilleSuspension = ({ suspendu }: { suspendu: boolean }) =>
+  suspendu ? <Pastille ton="refus">Suspendu</Pastille> : <Pastille ton="succes">Actif</Pastille>;
