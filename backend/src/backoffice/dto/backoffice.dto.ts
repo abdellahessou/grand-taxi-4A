@@ -54,7 +54,24 @@ export class StatutSignalementDto {
   statut!: StatutSignalement;
 }
 
-export class FiltreEvaluationsDto {
+/** EF-33 : une note, et une partie du téléphone du client ou du chauffeur. */
+export class RechercheEvaluationsDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  note?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  @Matches(/^\+?\d*$/, { message: 'telephone : chiffres seulement' })
+  telephone?: string;
+}
+
+/** Même recherche, limitée aux évaluations masquées ou visibles. */
+export class FiltreEvaluationsDto extends RechercheEvaluationsDto {
   @IsOptional()
   @IsIn(['true', 'false'])
   masquee?: 'true' | 'false';

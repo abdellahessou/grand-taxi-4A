@@ -44,6 +44,7 @@
 
   /* Graphiques : une couleur par résultat d'une demande */
   --bleu-moyen: #a9bdf2;
+  --etoile: #e39b1f;
   --g-terminee: var(--bleu);
   --g-refusee: #e39b1f;
   --g-expiree: #f7d795;
@@ -253,7 +254,6 @@ p > .pastille { margin-left: 8px; }
 .tableau tbody tr:last-child > * { border-bottom: 0; }
 .tableau tbody tr:hover > * { background: var(--survol); }
 .tableau tbody tr.choisie > * { background: var(--bleu-pale); }
-.tableau tr.masquee td { color: var(--discret); text-decoration: line-through; }
 /* La colonne des boutons reste visible quand le tableau est plus large que son cadre. */
 .tableau td.actions {
   display: table-cell; white-space: nowrap; position: sticky; right: 0; background: var(--surface);
@@ -271,6 +271,7 @@ p > .pastille { margin-left: 8px; }
 .identite .nom { display: block; font-weight: 600; }
 .identite .detail { display: block; margin: 0; font-size: 13px; color: var(--discret); }
 .tableau .identite .nom, .tableau .identite .detail { white-space: nowrap; }
+.tableau .identite .nom.numero { white-space: nowrap; }
 
 /* ---------- Chargement, liste vide, erreur ---------- */
 .chargement, .vide, .echec { margin: 12px 0; padding: 26px 16px; border-radius: 10px; }
@@ -297,20 +298,107 @@ p > .pastille { margin-left: 8px; }
 .confirmation > .erreur p, .confirmation > .erreur ul { margin: 0 0 4px; }
 .confirmation > .actions { display: flex; justify-content: flex-end; margin-top: 18px; }
 
-/* ---------- Connexion ---------- */
-.connexion { min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
-.connexion form:not(.formulaire) {
-  display: flex; flex-direction: column; gap: 16px; width: min(400px, 100%); padding: 32px;
-  background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon-carte);
+/* ---------- Connexion et mot de passe imposé ---------- */
+.connexion { min-height: 100dvh; display: grid; grid-template-columns: 1fr 1fr; background: var(--surface); }
+.presentation {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding: 48px;
+  background: var(--noir); color: #fff;
 }
-.connexion form p { margin: 0; }
-.connexion .logo { width: 210px; height: auto; }
-.connexion h1 { font-size: 24px; }
+.presentation img { width: 210px; height: auto; }
+.presentation svg { width: 100%; max-width: 620px; }
+.presentation polyline { fill: none; stroke: var(--jaune); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+.presentation circle { fill: var(--noir); stroke: #fff; stroke-width: 8; }
+.presentation p { margin: 0; max-width: 460px; font-size: 26px; line-height: 1.3; font-weight: 600; }
+.saisie { display: flex; align-items: center; justify-content: center; padding: 48px 32px; }
+.saisie > div { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 380px; }
+.saisie button { min-height: 48px; }
+
+/* Formulaire simple : un champ par ligne. */
+.empile { display: flex; flex-direction: column; gap: 18px; }
+.empile label { display: flex; font-size: 13px; font-weight: 600; color: var(--neutre); }
+.empile input { font-size: 15px; font-weight: 500; }
+.empile .erreur { margin: 6px 0 0; font-size: 14px; }
+.empile h1, .empile h2 { margin: 0; }
+.aide { margin: 6px 0 0; color: var(--discret); }
+.reussite { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-radius: 10px; background: var(--vert-pale); color: var(--vert); }
 
 /* ---------- Pages ---------- */
-.parametre { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; }
-.parametre .saisie { display: inline-flex; gap: 8px; align-items: center; }
-.parametre > p { flex-basis: 100%; margin: 0; }
+/* Longueur à côté d'un nombre déjà écrit. */
+.barre { display: block; width: 100%; height: 10px; border-radius: 5px; background: var(--bord-ligne); overflow: hidden; }
+.barre > span { display: block; height: 100%; border-radius: 5px; background: var(--bleu); }
+.barre.jaune > span { background: var(--etoile); }
+.barre.ambre > span { background: var(--ambre); }
+.barre.rouge > span { background: var(--rouge); }
+.etoiles { display: inline-flex; gap: 2px; }
+.etoiles path { fill: var(--attente-vide); }
+.etoiles .pleine path { fill: var(--etoile); }
+
+/* Échéances */
+.urgences { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; margin-bottom: 20px; }
+.urgences > div {
+  display: flex; align-items: center; gap: 14px; padding: 18px 20px;
+  background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon-carte);
+}
+.urgences p { margin: 0; }
+.urgences strong, .urgences b, .urgences small { display: block; }
+.urgences strong { font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.urgences b { font-weight: 600; }
+.urgences small { font-size: 13px; color: var(--discret); }
+.symbole { width: 46px; height: 46px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+.symbole.refus { background: var(--rouge-pale); color: var(--rouge-texte); }
+.symbole.attente { background: var(--ambre-pale); color: var(--ambre-texte); }
+.symbole.info { background: var(--bleu-pale); color: var(--bleu); }
+.tableau .ecoule .barre { width: 150px; height: 8px; }
+
+/* Évaluations */
+.moyenne { display: flex; flex-wrap: wrap; gap: 20px 48px; align-items: center; }
+.moyenne strong { display: block; font-size: 42px; line-height: 1.1; letter-spacing: -0.03em; }
+.moyenne .aide { display: block; margin: 0; font-size: 14px; }
+.moyenne ul { flex: 1 1 280px; max-width: 460px; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.moyenne li { display: grid; grid-template-columns: 24px minmax(0, 1fr) max-content; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; }
+.moyenne li > :last-child { min-width: 24px; text-align: right; }
+.tableau .date { white-space: nowrap; }
+.evaluations .identite .nom { white-space: normal; }
+.evaluations td { padding: 13px 12px; }
+.evaluations td:nth-child(4) { min-width: 130px; }
+
+/* Annulations répétées */
+.seuil { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+.seuil label { font-size: 13px; font-weight: 600; color: var(--neutre); }
+.seuil input { width: 150px; font-size: 15px; font-weight: 500; }
+.seuil .aide { min-height: var(--hauteur); display: flex; align-items: center; margin: 0; }
+.mesure { display: flex; align-items: center; gap: 14px; }
+.mesure strong { min-width: 14px; }
+.mesure .barre { width: 190px; }
+
+/* Paramètres */
+.reglages { background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon-carte); }
+.reglage { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; padding: 20px 24px; }
+.reglage + .reglage { border-top: 1px solid var(--bord-ligne); }
+.reglage .quoi { flex: 2 1 260px; }
+.reglage h2 { margin: 0; font-size: 16px; }
+.reglage .aide { margin: 2px 0 0; font-size: 14px; }
+.curseur { flex: 2 1 240px; display: flex; flex-wrap: wrap; justify-content: space-between; font-size: 13px; color: var(--discret); }
+.curseur input { width: 100%; min-height: 28px; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--bleu); }
+.reglage label { flex-direction: row; align-items: center; gap: 8px; font-weight: 600; }
+.reglage label input { width: 92px; font-weight: 600; }
+.reglage label span { min-width: 14px; }
+.reglage > .erreur { flex-basis: 100%; margin: 0; }
+
+/* Mon profil */
+.profil { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.profil > .carte { margin: 0; padding: 24px; }
+.profil > .carte:first-child { flex: 1 1 320px; }
+.profil > .carte:last-child { flex: 2 1 420px; min-width: 0; }
+.profil .empile label { max-width: 360px; }
+.profil .empile button { align-self: flex-start; }
+.qui { display: flex; gap: 14px; align-items: center; }
+.qui h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.qui .avatar { width: 60px; height: 60px; font-size: 24px; }
+.profil dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 14px 20px; margin: 20px 0; }
+.profil dt { font-size: 13px; color: var(--discret); }
+.profil dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+
 /* Statistiques : chiffres clés, blocs de graphiques */
 .indicateurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 16px; }
 .indicateurs > div {
@@ -351,10 +439,6 @@ section > .formulaire:not(.carte) fieldset { background: var(--surface); }
 
 .mdp-temporaire { border-color: var(--bleu); }
 .mdp-temporaire .mdp code { font-size: 21px; letter-spacing: 0.1em; user-select: all; overflow-wrap: anywhere; }
-
-.profil { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 16px; }
-.profil dt { color: var(--discret); }
-.profil dd { margin: 0; overflow-wrap: anywhere; }
 
 .prevision { margin-top: 32px; }
 .prevision > h2 { font-size: 20px; margin: 0 0 12px; }
@@ -512,6 +596,12 @@ section > .formulaire:not(.carte) fieldset { background: var(--surface); }
     height: 60px; padding: 0 8px 0 16px; background: var(--noir);
   }
   .barre-haut img { width: 126px; height: auto; }
+  /* Connexion : le logo en haut, puis le formulaire, visible sans défiler. */
+  .connexion { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .presentation { padding: 20px 16px; }
+  .presentation img { width: 152px; }
+  .presentation svg, .presentation p { display: none; }
+  .saisie { align-items: flex-start; padding: 32px 16px; }
   .menu {
     position: fixed; inset: 0 auto 0 0; z-index: 30; width: min(306px, calc(100vw - 64px));
     visibility: hidden; transform: translateX(-100%); transition: transform 0.2s ease-in, visibility 0s 0.2s;
@@ -551,6 +641,8 @@ section > .formulaire:not(.carte) fieldset { background: var(--surface); }
   .tableau td[data-libelle] > * { grid-column: 2; justify-self: start; }
   .tableau td[data-libelle]:empty { display: none; }
   .tableau td.actions { display: block; position: static; }
+  .tableau .ecoule .barre { width: 100%; }
+  .mesure .barre { width: 90px; }
   .tableau .boutons { flex-wrap: wrap; }
   .tableau .boutons > button { flex: 1 1 0; border-color: var(--bord-champ); }
   .tableau .boutons > button.danger { border-color: var(--rouge-bord); }
@@ -572,7 +664,7 @@ section > .formulaire:not(.carte) fieldset { background: var(--surface); }
   .carte .tableau tbody tr { padding: 8px 0; border-width: 1px 0 0; border-radius: 0; margin: 0; }
 }
 /* Comptes, entre les deux : deux informations par colonne, pour garder l'état et les boutons à l'écran. */
-@container tableau (min-width: 600px) and (max-width: 899.98px) {
+@container tableau (min-width: 600px) and (max-width: 1039.98px) {
   .comptes thead { display: none; }
   .comptes table, .comptes tbody { display: block; }
   .comptes tbody tr {
@@ -594,6 +686,32 @@ section > .formulaire:not(.carte) fieldset { background: var(--surface); }
   .comptes td.actions .boutons { width: 246px; }
   .comptes button.discret { padding: 0 6px; }
 }
+/* Annulations, entre les deux : barre plus courte, pour garder l'état et les boutons à l'écran. */
+@container tableau (min-width: 600px) and (max-width: 849.98px) {
+  .annulations .mesure .barre { width: 64px; }
+  .annulations th, .annulations td { padding: 13px 12px; }
+  .annulations .identite .nom { white-space: normal; }
+}
+@container tableau (min-width: 600px) and (max-width: 679.98px) {
+  .annulations .mesure .barre { display: none; }
+  .annulations .date { white-space: normal; }
+  .annulations th, .annulations td { padding: 13px 8px; }
+}
+/* Évaluations, entre les deux : la date sous la note, la ligne sous les deux personnes. */
+@container tableau (min-width: 600px) and (max-width: 949.98px) {
+  .evaluations thead { display: none; }
+  .evaluations table, .evaluations tbody { display: block; }
+  .evaluations tbody tr {
+    display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1.2fr) 100px max-content; gap: 6px 14px;
+    align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--bord-ligne);
+  }
+  .evaluations tbody tr:last-child { border-bottom: 0; }
+  .tableau.evaluations td { padding: 0; border: 0; min-width: 0; }
+  .evaluations td:nth-child(4) { grid-area: 2 / 2 / 3 / 4; font-size: 13px; color: var(--discret); }
+  .evaluations td.date { grid-area: 2 / 1; font-size: 13px; color: var(--discret); }
+  .evaluations td:nth-child(6) { grid-area: 1 / 4 / 3 / 5; }
+  .evaluations td.actions { grid-area: 1 / 5 / 3 / 6; }
+}
 
 /* ---------- Moins de 640 px ---------- */
 @media (max-width: 639.98px) {
@@ -605,6 +723,11 @@ section > .formulaire:not(.carte) fieldset { background: var(--surface); }
   .entete-page > .actions > select { flex: 1 1 0; min-width: 0; }
   .entete-page > .actions > select + button { flex: none; }
   .entete-page .filtres > label:has(input) { width: calc(50% - 6px); }
+  .seuil label { flex: 1 1 120px; }
+  .seuil input { width: 100%; }
+  .profil > .carte { padding: 16px; }
+  .reglage { padding: 16px; }
+  .reglage > button { flex: 1; }
   .filtres > button, .formulaire fieldset > button:not(.lien) { width: 100%; }
   .indicateurs { grid-template-columns: 1fr 1fr; gap: 12px; }
   .indicateurs > div { padding: 14px 16px; }

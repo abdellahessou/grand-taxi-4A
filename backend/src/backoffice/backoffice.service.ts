@@ -6,7 +6,11 @@ import { DatabaseService } from '../database/database.module';
 import { ParametresService } from '../parametres/parametres.service';
 import { PREFIXE_SIMULATEUR } from '../prevision/historique';
 import { recalculerNoteMoyenne } from '../reservations/apres-course.service';
-import { RechercheUtilisateursDto, StatutSignalement } from './dto/backoffice.dto';
+import {
+  RechercheEvaluationsDto,
+  RechercheUtilisateursDto,
+  StatutSignalement,
+} from './dto/backoffice.dto';
 
 /**
  * D8 a (5D) : seuils modifiables depuis le back-office (EF-29), avec leurs bornes. Les bornes
@@ -78,6 +82,14 @@ const parametresComptes = (f: RechercheUtilisateursDto) => {
   const nom = f.nom?.trim().replace(/\s+/g, ' ');
   return [motifsTelephone(f.telephone), nom ? motifLike(nom) : null, f.role ?? null];
 };
+
+/** EF-33 : jointures communes à la liste des évaluations et à son résumé. */
+const TABLES_EVALUATIONS = `evaluation e
+         JOIN reservation r ON r.id = e.reservation_id
+         JOIN utilisateur cl ON cl.id = r.client_id
+         JOIN service_taxi s ON s.id = r.service_id
+         JOIN chauffeur c ON c.id = s.chauffeur_id
+         JOIN utilisateur cu ON cu.id = c.utilisateur_id`;
 
 /** Bornes d'une période de statistiques, en jours UTC (D7 a). */
 function periode(du?: string, au?: string): { debut: string; fin: string } {
@@ -185,26 +197,57 @@ export class BackofficeService {
     return r.rows[0];
   }
 
-  /** EF-33 : évaluations, les plus récentes d'abord. */
-  async evaluations(masquee?: boolean) {
+  /** EF-33 : évaluations, les plus récentes d'abord. 200 au plus. */
+  async evaluations(f: RechercheEvaluationsDto, masquee?: boolean) {
     const r = await this.db.query(
       `SELECT e.reservation_id AS "reservationId", e.note, e.masquee, e.cree_le AS "creeLe",
-              cl.telephone AS "clientTelephone", l.nom AS "ligneNom",
-              json_build_object('id', c.id, 'telephone', cu.telephone,
-                                'noteMoyenne', c.note_moyenne::float) AS chauffeur
-         FROM evaluation e
-         JOIN reservation r ON r.id = e.reservation_id
-         JOIN utilisateur cl ON cl.id = r.client_id
-         JOIN service_taxi s ON s.id = r.service_id
+              cl.telephone AS "clientTelephone", cl.prenom AS "clientPrenom",
+              cl.nom AS "clientNom", l.nom AS "ligneNom",
+              json_build_object('id', c.id, 'telephone', cu.telephone, 'prenom', cu.prenom,
+                                'nom', cu.nom, 'noteMoyenne', c.note_moyenne::float) AS chauffeur
+         FROM ${TABLES_EVALUATIONS}
          JOIN ligne l ON l.id = s.ligne_id
-         JOIN chauffeur c ON c.id = s.chauffeur_id
-         JOIN utilisateur cu ON cu.id = c.utilisateur_id
-        WHERE $1::boolean IS NULL OR e.masquee = $1
+        WHERE ($1::text[] IS NULL OR cl.telephone LIKE ANY ($1) OR cu.telephone LIKE ANY ($1))
+          AND ($2::int IS NULL OR e.note = $2)
+          AND ($3::boolean IS NULL OR e.masquee = $3)
         ORDER BY e.cree_le DESC
         LIMIT 200`,
-      [masquee ?? null],
+      [motifsTelephone(f.telephone), f.note ?? null, masquee ?? null],
     );
     return r.rows;
+  }
+
+  /**
+   * EF-33 : compteurs de la recherche, et moyenne et répartition des notes visibles. Celles-ci
+   * suivent le téléphone cherché, pas la note choisie : la moyenne des seules notes 5 vaut 5.
+   */
+  async resumeEvaluations(f: RechercheEvaluationsDto) {
+    const r = await this.db.query<{
+      total: number;
+      visibles: number;
+      masquees: number;
+      moyenne: number | null;
+      repartition: Record<string, number>;
+    }>(
+      `WITH n AS (
+         SELECT e.note, e.masquee, ($2::int IS NULL OR e.note = $2) AS choisie
+           FROM ${TABLES_EVALUATIONS}
+          WHERE $1::text[] IS NULL OR cl.telephone LIKE ANY ($1) OR cu.telephone LIKE ANY ($1)
+       )
+       SELECT count(*) FILTER (WHERE choisie)::int AS total,
+              count(*) FILTER (WHERE choisie AND NOT masquee)::int AS visibles,
+              count(*) FILTER (WHERE choisie AND masquee)::int AS masquees,
+              (avg(note) FILTER (WHERE NOT masquee))::float AS moyenne,
+              json_build_object(
+                '1', count(*) FILTER (WHERE NOT masquee AND note = 1),
+                '2', count(*) FILTER (WHERE NOT masquee AND note = 2),
+                '3', count(*) FILTER (WHERE NOT masquee AND note = 3),
+                '4', count(*) FILTER (WHERE NOT masquee AND note = 4),
+                '5', count(*) FILTER (WHERE NOT masquee AND note = 5)) AS repartition
+         FROM n`,
+      [motifsTelephone(f.telephone), f.note ?? null],
+    );
+    return r.rows[0];
   }
 
   /**
@@ -237,7 +280,7 @@ export class BackofficeService {
    */
   async annulations(jours: number, min: number) {
     const r = await this.db.query(
-      `SELECT u.id AS "utilisateurId", u.telephone, u.suspendu,
+      `SELECT u.id AS "utilisateurId", u.telephone, u.prenom, u.nom, u.suspendu,
               count(*)::int AS annulations,
               max((SELECT t.horodatage FROM transition_etat t
                     WHERE t.reservation_id = r.id AND t.vers = 'ANNULEE')) AS "derniere"

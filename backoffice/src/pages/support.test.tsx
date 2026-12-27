@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { Compte, Evaluation, Signalement } from '../api/types';
+import type { Compte, Evaluation, ResumeEvaluations, Signalement } from '../api/types';
 import { ADMIN, ApiSimulee, clientConnecte, SUPPORT } from '../test/api-simulee';
 import { rendreApp } from '../test/rendu';
 import { criteres } from './Comptes';
@@ -175,37 +175,102 @@ describe('Comptes (EF-32)', () => {
 });
 
 describe('Évaluations (EF-33)', () => {
+  const EVALUATION: Evaluation = {
+    reservationId: 'r-2',
+    note: 1,
+    masquee: false,
+    creeLe: '2026-12-15T10:00:00Z',
+    clientTelephone: '0611111111',
+    clientPrenom: null,
+    clientNom: null,
+    ligneNom: 'Agdal → Hay Riad',
+    chauffeur: { id: 'ch-1', telephone: '0622222222', prenom: 'Karim', nom: 'Idrissi', noteMoyenne: 3 },
+  };
+  const RESUME: ResumeEvaluations = {
+    total: 5,
+    visibles: 4,
+    masquees: 1,
+    moyenne: 4.25,
+    repartition: { '1': 0, '2': 0, '3': 1, '4': 1, '5': 2 },
+  };
+
   it('masque une évaluation', async () => {
-    const e: Evaluation = {
-      reservationId: 'r-2',
-      note: 1,
-      masquee: false,
-      creeLe: '2026-12-15T10:00:00Z',
-      clientTelephone: '0611111111',
-      ligneNom: 'Agdal → Hay Riad',
-      chauffeur: { id: 'ch-1', telephone: '0622222222', noteMoyenne: 3 },
-    };
     const sim = new ApiSimulee()
-      .sur('GET /admin/evaluations', [e])
+      .sur('GET /admin/evaluations', [EVALUATION])
+      .sur('GET /admin/evaluations/resume', RESUME)
       .sur('PATCH /admin/evaluations/r-2', { reservationId: 'r-2', masquee: true, noteChauffeur: 5 });
     rendreApp(clientConnecte(sim, SUPPORT), '/evaluations');
     await userEvent.click(await screen.findByRole('button', { name: 'Masquer' }));
     expect(sim.appelsA('PATCH', '/admin/evaluations/r-2')[0]!.corps).toEqual({ masquee: true });
   });
+
+  it('affiche la moyenne, la répartition et les noms, ou le téléphone sans nom', async () => {
+    const sim = new ApiSimulee()
+      .sur('GET /admin/evaluations', [EVALUATION])
+      .sur('GET /admin/evaluations/resume', RESUME);
+    rendreApp(clientConnecte(sim, SUPPORT), '/evaluations');
+    const ligne = within(await screen.findByRole('row', { name: /Karim Idrissi/ }));
+    expect(ligne.getByText('moyenne 3,0')).toBeInTheDocument();
+    expect(ligne.getByText('0611111111')).toBeInTheDocument();
+    expect(ligne.getByRole('img', { name: '1 sur 5' })).toBeInTheDocument();
+    expect(screen.getByText('moyenne des 4 notes visibles').parentElement).toHaveTextContent(/^4,3/);
+    const notes = within(screen.getByRole('list', { name: 'Répartition des notes visibles' }));
+    expect(notes.getAllByRole('listitem')[0]).toHaveTextContent('5 sur 5 : 2');
+  });
+
+  it("envoie les filtres à l'API ; les compteurs ne suivent pas « Masquées »", async () => {
+    const sim = new ApiSimulee()
+      .sur('GET /admin/evaluations', [])
+      .sur('GET /admin/evaluations/resume', { ...RESUME, moyenne: null });
+    rendreApp(clientConnecte(sim, SUPPORT), '/evaluations');
+    await userEvent.click(await screen.findByRole('button', { name: 'Masquées 1' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Note' }), '1');
+    await userEvent.type(screen.getByRole('searchbox'), '06 11-abc');
+    await waitFor(() =>
+      expect(sim.appelsA('GET', '/admin/evaluations').at(-1)!.chemin).toMatch(/telephone=0611/),
+    );
+    const chemins = sim.appelsA('GET', '/admin/evaluations').map((a) => a.chemin);
+    expect(chemins).toContain('/admin/evaluations?note=1&telephone=0611&masquee=true');
+    expect(chemins).toContain('/admin/evaluations/resume?note=1&telephone=0611');
+    expect(screen.getByText('Aucune note visible : pas de moyenne.')).toBeInTheDocument();
+  });
 });
 
 describe('Annulations répétées (EF-34, D10 a)', () => {
+  const CLIENT = {
+    utilisateurId: 'u-cl',
+    telephone: '0611111111',
+    prenom: null,
+    nom: null,
+    suspendu: false,
+    annulations: 3,
+    derniere: null,
+  };
+
   it('seuil par défaut 3 en 30 jours, modifiable', async () => {
     const sim = new ApiSimulee()
-      .sur('GET /admin/annulations?jours=30&min=3', [
-        { utilisateurId: 'u-cl', telephone: '0611111111', suspendu: false, annulations: 3, derniere: null },
-      ])
+      .sur('GET /admin/annulations?jours=30&min=3', [CLIENT])
       .sur('GET /admin/annulations?jours=30&min=4', []);
     rendreApp(clientConnecte(sim, SUPPORT), '/annulations');
     expect(await screen.findByRole('cell', { name: '0611111111' })).toBeInTheDocument();
-    const min = screen.getByLabelText(/Au moins/);
+    expect(screen.getByText('1 client a annulé au moins 3 fois en 30 jours.')).toBeInTheDocument();
+    const min = screen.getByLabelText('Annulations au moins');
     await userEvent.clear(min);
     await userEvent.type(min, '4');
     expect(await screen.findByText('Aucun client au-dessus du seuil.')).toBeInTheDocument();
+    expect(screen.getByText("Aucun client n'a annulé au moins 4 fois en 30 jours.")).toBeInTheDocument();
+  });
+
+  it('suspendre demande une confirmation', async () => {
+    const sim = new ApiSimulee()
+      .sur('GET /admin/annulations?jours=30&min=3', [{ ...CLIENT, prenom: 'Omar', nom: 'Fassi' }])
+      .sur('PATCH /admin/utilisateurs/u-cl/suspension', { id: 'u-cl', suspendu: true });
+    rendreApp(clientConnecte(sim, SUPPORT), '/annulations');
+    await userEvent.click(await screen.findByRole('button', { name: 'Suspendre' }));
+    expect(sim.appelsA('PATCH', '/admin/utilisateurs')).toHaveLength(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Suspendre le compte' }));
+    await waitFor(() =>
+      expect(sim.appelsA('PATCH', '/admin/utilisateurs/u-cl/suspension')[0]!.corps).toEqual({ suspendu: true }),
+    );
   });
 });

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChauffeurCree, Compte, Echeance } from '../api/types';
 import { ADMIN, ApiSimulee, clientConnecte, SUPPORT } from '../test/api-simulee';
 import { rendreApp } from '../test/rendu';
-import { delai } from './Echeances';
+import { correspond, delai, urgence } from './Echeances';
 
 /* Partie 6-A : création des chauffeurs par l'ADMIN, mot de passe temporaire, CIN, échéances. */
 
@@ -139,10 +139,47 @@ describe('échéances (EF-54, RM-22)', () => {
     ];
     rendreApp(clientConnecte(new ApiSimulee().sur('GET /admin/echeances', e), ADMIN), '/echeances');
     const lignes = (await screen.findAllByRole('row')).slice(1);
+    // Le rond décoratif (initiales) est caché des lecteurs d'écran, pas de textContent.
     expect(lignes.map((l) => l.textContent)).toEqual([
-      'Agrément AG-1Ahmed · taxi n° 72026-12-16expiré depuis 3 j',
-      'Permis de confianceHassan Alami · +2126222222222026-12-29dans 10 j',
+      'AAhmedtaxi n° 7Agrément AG-116/12/2026expiré depuis 3 j',
+      'HAHassan Alami+212 622 22 22 22Permis de confiance29/12/2026dans 10 j',
     ]);
+
+    // Compteurs, filtre par type et recherche.
+    expect(screen.getByText('à traiter aujourd\'hui').closest('p')).toHaveTextContent('1 Expirée');
+    expect(screen.getByText('à prévenir cette semaine').closest('p')).toHaveTextContent('1 Dans 15 jours');
+    expect(screen.getByText('à surveiller').closest('p')).toHaveTextContent('0 Dans 30 jours');
+    await userEvent.click(screen.getByRole('button', { name: 'Permis 1' }));
+    expect(screen.getAllByRole('row')).toHaveLength(2);
+    await userEvent.type(screen.getByRole('searchbox'), 'ahmed');
+    expect(screen.getByText('Aucune échéance trouvée.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Agréments 1' }));
+    expect(screen.getByText('Agrément AG-1')).toBeInTheDocument();
+  });
+
+  it('cherche par nom, téléphone ou numéro de taxi', () => {
+    const permis: Echeance = {
+      type: 'PERMIS',
+      dateFin: '2026-12-29',
+      joursRestants: 10,
+      chauffeur: { id: 'ch-1', utilisateurId: 'u-1', prenom: 'Hélène', nom: 'Alami', telephone: '+212622222222' },
+      agrement: null,
+    };
+    expect(correspond(permis, 'alami helene')).toBe(true);
+    expect(correspond(permis, '06 22 22 22 22')).toBe(true);
+    expect(correspond(permis, '%')).toBe(false);
+    const agrement: Echeance = {
+      ...permis,
+      type: 'AGREMENT',
+      chauffeur: null,
+      agrement: { id: 'ag-1', numero: 'AG-1', titulaire: 'Ahmed', immatriculation: null, numeroTaxi: '104' },
+    };
+    expect(correspond(agrement, '104')).toBe(true);
+    expect(correspond(agrement, '0622222222')).toBe(false);
+  });
+
+  it('range les délais : expiré, 15 jours, 30 jours', () => {
+    expect([-1, 0, 15, 16].map(urgence)).toEqual(['expiree', 'proche', 'proche', 'aSurveiller']);
   });
 
   it('formule le délai', () => {

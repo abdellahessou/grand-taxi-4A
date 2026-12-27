@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { adresse } from '../api/adresse';
 import type { Compte, CompteursComptes, MotDePasseTemporaire as Mdp } from '../api/types';
 import { useApi, useSession } from '../auth/session';
 import { ChampRecherche } from '../commun/ChampRecherche';
@@ -40,11 +41,6 @@ export function criteres(saisie: string, role: Role | ''): Record<string, string
     ...(role && { role }),
   };
 }
-
-const adresse = (chemin: string, q: Record<string, string>) => {
-  const p = new URLSearchParams(q).toString();
-  return p ? `${chemin}?${p}` : chemin;
-};
 
 /**
  * EF-32 : recherche par nom ou téléphone, filtres, suspension et réactivation. Recherche, filtres

@@ -10,6 +10,7 @@ import {
   FiltreStatistiquesDto,
   FiltreUtilisateursDto,
   MasquageDto,
+  RechercheEvaluationsDto,
   RechercheUtilisateursDto,
   StatutSignalementDto,
   ValeurParametreDto,
@@ -69,7 +70,14 @@ export class BackofficeController {
   @Roles('ADMIN', 'SUPPORT')
   @Get('evaluations')
   evaluations(@Query() f: FiltreEvaluationsDto) {
-    return this.bo.evaluations(f.masquee === undefined ? undefined : f.masquee === 'true');
+    return this.bo.evaluations(f, booleen(f.masquee));
+  }
+
+  /** Compteurs, moyenne et répartition des notes, sans la limite de 200. */
+  @Roles('ADMIN', 'SUPPORT')
+  @Get('evaluations/resume')
+  resumeEvaluations(@Query() f: RechercheEvaluationsDto) {
+    return this.bo.resumeEvaluations(f);
   }
 
   @Roles('ADMIN', 'SUPPORT')

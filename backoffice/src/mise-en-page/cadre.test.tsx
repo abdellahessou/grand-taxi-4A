@@ -44,7 +44,7 @@ describe('menu groupé et compteurs', () => {
       expect(sim.appelsA('GET', '/admin/signalements/compteurs')).toHaveLength(1);
       expect(sim.appelsA('GET', '/admin/echeances')).toHaveLength(1);
     });
-    expect(await screen.findByText('01/12/2026 10:00')).toBeInTheDocument();
+    expect(await screen.findByText('01/12/2026')).toBeInTheDocument();
     expect(menu().getAllByRole('link')).toHaveLength(11);
     expect(menu().queryByText(/à traiter/)).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();

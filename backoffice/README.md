@@ -32,13 +32,14 @@ refresh token est révoqué aussitôt.
 | Chauffeurs : recherche, filtre par statut, dossier à droite de la liste ; validation du chauffeur, du véhicule et de l'agrément, refus avec confirmation | oui | | EF-27 |
 | Carte en direct (6-D) : taxis en service, état, places libres, ancienneté de la position ; filtre par ligne, compteur par état, taxis à surveiller d'abord, pause, fiche du taxi | oui | | EF-70, RM-25 |
 | Lignes et villes : carte OpenStreetMap, import GeoJSON, désactivation avec confirmation ; fiche d'une ligne (6-B) : tarifs et historique, renommage de la ligne et des arrêts, suppression, export GeoJSON, lien vers les statistiques | oui | | EF-28, EF-72, EF-80 à EF-83 |
-| Paramètres : 3 seuils bornés, dernière modification (qui, quand) | oui | | EF-29 |
+| Échéances (6-A) : permis et agréments expirés ou à moins de 30 jours de leur fin, compteurs, filtre par type, recherche | oui | | EF-54, RM-22 |
+| Paramètres : seuils bornés, curseur et champ liés, dernière modification (qui, quand) | oui | | EF-29 |
 | Statistiques : chiffres clés, demandes par heure, résultat des demandes par ligne (graphique et tableau) | oui | | EF-30 |
 | Prévision de la demande (6-E), dans la page Statistiques : courbe de la semaine de test (demande simulée et prévision) ou des 7 jours suivants, choix du jour, tableau par heure, MAE du modèle et des deux références | oui | | EF-45 |
 | Signalements : filtre par statut avec compteurs, client et chauffeur, historique de la course, suspension avec confirmation, traité ou classé | oui | oui | EF-31 |
 | Comptes : recherche par nom ou téléphone, filtres par type et par état avec compteurs, suspension avec confirmation, mot de passe temporaire | oui | oui | EF-32 |
-| Évaluations : masquer ou réafficher | oui | oui | EF-33 |
-| Annulations répétées (seuil en hypothèse) | oui | oui | EF-34 |
+| Évaluations : moyenne et répartition des notes visibles, filtres par état, par note et par téléphone, masquer ou réafficher | oui | oui | EF-33 |
+| Annulations répétées (seuil réglable, en hypothèse), suspension avec confirmation | oui | oui | EF-34 |
 | Mon profil (6-B) : téléphone, rôle, date de création, mot de passe, déconnexion | oui | oui | EF-78 |
 
 Le menu suit le rôle, mais la sécurité reste dans l'API : une route hors du rôle répond 403.
@@ -75,7 +76,7 @@ l'image nginx.
 ```
 src/
   api/          client HTTP (jetons, rafraîchissement unique), types des réponses
-  auth/         session et écran de connexion
+  auth/         session, écran de connexion et mot de passe imposé
   mise-en-page/ barre latérale et menu par rôle
   pages/        un fichier par écran ; CarteLigne (Leaflet) et Statistiques (recharts)
                 sont chargés à la demande

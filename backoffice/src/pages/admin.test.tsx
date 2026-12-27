@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChauffeurDossier, Parametre, Statistiques } from '../api/types';
@@ -104,12 +104,21 @@ describe('Paramètres (EF-29, D8 a)', () => {
     expect(await screen.findByText(/Dernière modification : 15\/12\/2026 08:30 par 0600000001/)).toBeInTheDocument();
     expect(screen.queryByText(/detour_max_s/)).toBeNull();
     const champ = screen.getByRole('spinbutton');
+    const curseur = screen.getByRole('slider');
     const bouton = screen.getByRole('button', { name: 'Enregistrer' });
-    await userEvent.clear(champ);
-    await userEvent.type(champ, '121');
+    // Valeur inchangée : rien à enregistrer.
     expect(bouton).toBeDisabled();
     await userEvent.clear(champ);
+    expect(bouton).toBeDisabled();
+    await userEvent.type(champ, '121');
+    expect(bouton).toBeDisabled();
+    expect(screen.getByText('Un nombre entier de 15 à 120 s.')).toBeInTheDocument();
+    // Le curseur et le champ sont liés, dans les deux sens.
+    fireEvent.change(curseur, { target: { value: '60' } });
+    expect(champ).toHaveValue(60);
+    await userEvent.clear(champ);
     await userEvent.type(champ, '45');
+    expect(curseur).toHaveValue('45');
     await userEvent.click(bouton);
     expect(sim.appelsA('PATCH', '/admin/parametres/')[0]!.corps).toEqual({ valeur: 45 });
   });

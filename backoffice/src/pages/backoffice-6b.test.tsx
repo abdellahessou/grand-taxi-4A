@@ -24,7 +24,8 @@ describe('profil (6-B)', () => {
     expect(await screen.findByRole('heading', { name: 'Mon profil' })).toBeInTheDocument();
     expect(await screen.findByText('0600000002', { selector: 'dd' })).toBeInTheDocument();
     expect(screen.getByText('Support', { selector: 'dd' })).toBeInTheDocument();
-    expect(screen.getByText('03/11/2026 09:15')).toBeInTheDocument();
+    expect(screen.getByText('03/11/2026')).toBeInTheDocument();
+    expect(screen.getByText('Accès aux pages de modération')).toBeInTheDocument();
     expect(screen.queryByText(/courses/i)).toBeNull();
   });
 

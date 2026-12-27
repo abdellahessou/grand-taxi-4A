@@ -230,3 +230,157 @@ describe('signalements : noms et compteurs (EF-31)', () => {
     }
   });
 });
+
+describe('évaluations et annulations : noms, filtres et moyenne (EF-33, EF-34)', () => {
+  type Ligne = { reservationId: string; note: number; masquee: boolean };
+  let client: Compte;
+  let autre: Compte;
+  let taxi: Awaited<ReturnType<Fixtures['taxi']>>;
+  let telephone: string;
+
+  /** Course déjà finie, écrite directement en base : son déroulement est testé ailleurs. */
+  async function course(c: Compte, etat: 'TERMINEE' | 'ANNULEE'): Promise<string> {
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO reservation (client_id, service_id, nb_places, etat, motif_annulation,
+                                point_prise_en_charge, point_depose, abscisse_pec_m,
+                                abscisse_depose_m, cle_idempotence, expire_le, tarif_place_dh,
+                                tarif_nuit)
+       VALUES ($1, $2, 1, $3::etat_reservation,
+               CASE WHEN $3 = 'ANNULEE' THEN 'CLIENT'::motif_annulation END,
+               ST_SetSRID(ST_MakePoint(-6.85, 33.99), 4326),
+               ST_SetSRID(ST_MakePoint(-6.87, 33.97), 4326), 0, 1000, gen_random_uuid(), now(),
+               5, false)
+       RETURNING id`,
+      [c.id, taxi.serviceId, etat],
+    );
+    return rows[0].id;
+  }
+
+  async function noter(c: Compte, note: number, masquee = false): Promise<string> {
+    const id = await course(c, 'TERMINEE');
+    await pool.query('INSERT INTO evaluation (reservation_id, note, masquee) VALUES ($1, $2, $3)', [
+      id,
+      note,
+      masquee,
+    ]);
+    return id;
+  }
+
+  const lister = async (q: Record<string, unknown> = {}) =>
+    (await lire(support, '/admin/evaluations', { telephone, ...q })).body as Ligne[];
+  const resumer = async (q: Record<string, unknown> = {}) =>
+    (await lire(support, '/admin/evaluations/resume', { telephone, ...q })).body;
+
+  beforeAll(async () => {
+    [client, autre] = await fx.clients(2);
+    taxi = await fx.taxi(LIGNE);
+    await nommer(client, 'Salma', 'Bennani');
+    await nommer(autre, null, null);
+    await nommer(taxi.chauffeur, 'Karim', 'Idrissi');
+    await pool.query('UPDATE chauffeur SET cin = $2 WHERE id = $1', [
+      taxi.chauffeurId,
+      `ZE${String(randomInt(1_000_000)).padStart(6, '0')}`,
+    ]);
+    // Le téléphone du chauffeur, unique, isole les évaluations de ce passage.
+    const r = await pool.query<{ telephone: string }>(
+      'SELECT telephone FROM utilisateur WHERE id = $1',
+      [taxi.chauffeur.id],
+    );
+    telephone = r.rows[0].telephone;
+    await noter(client, 5);
+    await noter(client, 4);
+    await noter(autre, 4);
+    await noter(autre, 1, true);
+  });
+
+  it('donne les noms, vides pour un compte sans nom, et jamais le CIN', async () => {
+    for (const compte of [support, admin]) {
+      const r = await lire(compte, '/admin/evaluations', { telephone });
+      expect(r.status).toBe(200);
+      expect(r.body.find((e: Ligne) => e.note === 5)).toMatchObject({
+        clientPrenom: 'Salma',
+        clientNom: 'Bennani',
+        chauffeur: { prenom: 'Karim', nom: 'Idrissi' },
+      });
+      expect(r.body.find((e: Ligne) => e.note === 1)).toMatchObject({
+        clientPrenom: null,
+        clientNom: null,
+      });
+      expect(JSON.stringify(r.body)).not.toMatch(/cin|ZE\d{6}/);
+    }
+  });
+
+  it('filtre par note, par état et par téléphone du client ou du chauffeur', async () => {
+    const notes = (l: Ligne[]) => l.map((e) => e.note).sort();
+    expect(notes(await lister())).toEqual([1, 4, 4, 5]);
+    expect(notes(await lister({ note: 4 }))).toEqual([4, 4]);
+    expect(notes(await lister({ masquee: 'true' }))).toEqual([1]);
+    expect(notes(await lister({ masquee: 'false', note: 1 }))).toEqual([]);
+    expect(notes(await lister({ telephone: telephone.replace('+212', '0') }))).toEqual([
+      1, 4, 4, 5,
+    ]);
+    const { rows } = await pool.query<{ telephone: string }>(
+      'SELECT telephone FROM utilisateur WHERE id = $1',
+      [client.id],
+    );
+    expect(notes(await lister({ telephone: rows[0].telephone }))).toEqual([4, 5]);
+  });
+
+  it('la moyenne et la répartition ne comptent que les notes visibles', async () => {
+    const repartition = { '1': 0, '2': 0, '3': 0, '4': 2, '5': 1 };
+    const tout = await resumer();
+    expect(tout).toMatchObject({ total: 4, visibles: 3, masquees: 1, repartition });
+    expect(tout.moyenne).toBeCloseTo(13 / 3, 5);
+    // La note choisie change les compteurs, pas la moyenne.
+    const notees5 = await resumer({ note: 5 });
+    expect(notees5).toMatchObject({ total: 1, visibles: 1, masquees: 0, repartition });
+    expect(notees5.moyenne).toBeCloseTo(13 / 3, 5);
+    expect(await resumer({ telephone: '999999999999999' })).toEqual({
+      total: 0,
+      visibles: 0,
+      masquees: 0,
+      moyenne: null,
+      repartition: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
+    });
+  });
+
+  it('refuse une note hors de 1 à 5 et un téléphone qui n’est pas un numéro', async () => {
+    for (const route of ['/admin/evaluations', '/admin/evaluations/resume']) {
+      for (const q of [
+        { note: 6 },
+        { note: 'x' },
+        { telephone: '%' },
+        { telephone: "0' OR 1=1" },
+      ]) {
+        expect((await lire(support, route, q)).status).toBe(400);
+      }
+    }
+  });
+
+  it('annulations répétées : prénom et nom du client, sans CIN', async () => {
+    for (let i = 0; i < 2; i++) {
+      const id = await course(client, 'ANNULEE');
+      await pool.query(
+        `INSERT INTO transition_etat (reservation_id, de, vers, acteur)
+         VALUES ($1, 'DEMANDEE', 'ACCEPTEE', 'CHAUFFEUR'), ($1, 'ACCEPTEE', 'ANNULEE', 'CLIENT')`,
+        [id],
+      );
+    }
+    const r = await lire(support, '/admin/annulations', { jours: 1, min: 2 });
+    const c = r.body.find((x: { utilisateurId: string }) => x.utilisateurId === client.id);
+    expect(c).toMatchObject({ prenom: 'Salma', nom: 'Bennani', annulations: 2, suspendu: false });
+    expect(Object.keys(c)).not.toContain('cin');
+  });
+
+  it('droits : refus pour CLIENT, CHAUFFEUR et sans jeton', async () => {
+    for (const route of [
+      '/admin/evaluations',
+      '/admin/evaluations/resume',
+      '/admin/annulations?jours=30&min=3',
+    ]) {
+      expect((await lire(client, route)).status).toBe(403);
+      expect((await lire(taxi.chauffeur, route)).status).toBe(403);
+      expect((await request(app.getHttpServer()).get(route)).status).toBe(401);
+    }
+  });
+});

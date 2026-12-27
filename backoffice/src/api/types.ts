@@ -248,13 +248,32 @@ export interface Evaluation {
   masquee: boolean;
   creeLe: string;
   clientTelephone: string;
+  clientPrenom: string | null;
+  clientNom: string | null;
   ligneNom: string;
-  chauffeur: { id: string; telephone: string; noteMoyenne: number | null };
+  chauffeur: {
+    id: string;
+    telephone: string;
+    prenom: string | null;
+    nom: string | null;
+    noteMoyenne: number | null;
+  };
+}
+
+/** GET /admin/evaluations/resume : la moyenne et la répartition ne comptent que les notes visibles. */
+export interface ResumeEvaluations {
+  total: number;
+  visibles: number;
+  masquees: number;
+  moyenne: number | null;
+  repartition: Record<'1' | '2' | '3' | '4' | '5', number>;
 }
 
 export interface ClientAnnulations {
   utilisateurId: string;
   telephone: string;
+  prenom: string | null;
+  nom: string | null;
   suspendu: boolean;
   annulations: number;
   derniere: string | null;
