@@ -609,6 +609,7 @@ section > .formulaire:not(.carte) fieldset { background: var(--surface); }
   .menu a { min-height: var(--hauteur); }
   .menu-ouvert .menu { visibility: visible; transform: none; transition: transform 0.25s ease-out; }
   .menu-ouvert .voile { position: fixed; inset: 0; z-index: 20; display: block; background: rgb(17 19 23 / 68%); }
+  .menu-ouvert .barre-haut button { visibility: hidden; }
   .fermer-menu { position: fixed; top: 14px; left: calc(min(306px, 100vw - 64px) + 10px); z-index: 30; }
   /* La page ne défile pas derrière le menu ouvert. */
   html:has(.menu-ouvert) { overflow: hidden; }
