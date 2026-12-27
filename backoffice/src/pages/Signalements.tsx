@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { ReservationDetail, Signalement, StatutSignalement } from '../api/types';
 import { useApi } from '../auth/session';
-import { Etat, ErreurAction } from '../commun/Etat';
+import { EnTetePage } from '../commun/EnTetePage';
+import { Etat, ErreurAction, Vide } from '../commun/Etat';
 import { dateHeure, LIBELLES_ACTEUR, LIBELLES_MOTIF, LIBELLES_STATUT } from '../commun/format';
+import { Pastille, PastilleStatut } from '../commun/Pastille';
 
 /**
  * EF-31 (D9 a) : le support lit le signalement et l'historique de la course, puis le traite
@@ -33,7 +35,7 @@ export function PageSignalements() {
 
   return (
     <section>
-      <h1>Signalements</h1>
+      <EnTetePage titre="Signalements" />
       <label className="filtre">
         Statut
         <select value={statut} onChange={(e) => setStatut(e.target.value as StatutSignalement | '')}>
@@ -45,17 +47,17 @@ export function PageSignalements() {
       </label>
       <ErreurAction erreur={traiter.error ?? suspendre.error} />
       <Etat requete={q}>
-        {q.data?.length === 0 && <p className="discret">Aucun signalement.</p>}
+        {q.data?.length === 0 && <Vide titre="Aucun signalement." />}
         {q.data?.map((s) => (
           <article key={s.id} className="carte">
             <header>
               <h2>{LIBELLES_MOTIF[s.motif] ?? s.motif}</h2>
-              <span className={`pastille ${s.statut}`}>{LIBELLES_STATUT[s.statut]}</span>
+              <PastilleStatut statut={s.statut} />
               <span className="discret">{dateHeure(s.creeLe)}</span>
             </header>
             <p>
               Client {s.auteur.telephone} → chauffeur {s.chauffeur.telephone}
-              {s.chauffeur.suspendu && <span className="pastille REFUSE">Chauffeur suspendu</span>}
+              {s.chauffeur.suspendu && <Pastille ton="refus">Chauffeur suspendu</Pastille>}
             </p>
             {s.traiteLe && (
               <p className="discret">

@@ -2,9 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import type { Compte, MotDePasseTemporaire as Mdp } from '../api/types';
 import { useApi, useSession } from '../auth/session';
-import { Etat, ErreurAction } from '../commun/Etat';
+import { EnTetePage } from '../commun/EnTetePage';
+import { Etat, ErreurAction, Vide } from '../commun/Etat';
 import { dateHeure } from '../commun/format';
 import { MotDePasseTemporaire } from '../commun/MotDePasseTemporaire';
+import { Tableau } from '../commun/Tableau';
 
 const ROLES: Record<Compte['role'], string> = {
   CLIENT: 'Client',
@@ -52,7 +54,7 @@ export function PageComptes() {
 
   return (
     <section>
-      <h1>Comptes</h1>
+      <EnTetePage titre="Comptes" />
       <form className="filtres" onSubmit={chercher} role="search">
         <label>
           Téléphone
@@ -70,7 +72,7 @@ export function PageComptes() {
         />
       )}
       <Etat requete={q}>
-        <table>
+        <Tableau>
           <thead>
             <tr>
               <th>Téléphone</th>
@@ -90,12 +92,12 @@ export function PageComptes() {
               const telephone = c.telephone ?? '—';
               return (
                 <tr key={c.id}>
-                  <td>{telephone}</td>
-                  <td>{[c.prenom, c.nom].filter(Boolean).join(' ') || '—'}</td>
-                  <td>{ROLES[c.role]}</td>
-                  <td>{c.cin ?? ''}</td>
-                  <td>{dateHeure(c.creeLe)}</td>
-                  <td>
+                  <td data-libelle="Téléphone">{telephone}</td>
+                  <td data-libelle="Nom">{[c.prenom, c.nom].filter(Boolean).join(' ') || '—'}</td>
+                  <td data-libelle="Rôle">{ROLES[c.role]}</td>
+                  <td data-libelle="CIN">{c.cin ?? ''}</td>
+                  <td data-libelle="Créé le">{dateHeure(c.creeLe)}</td>
+                  <td data-libelle="État">
                     {c.suspendu ? 'Suspendu' : 'Actif'}
                     {c.motDePasseTemporaire && (
                       <div className="discret">Mot de passe temporaire</div>
@@ -127,8 +129,8 @@ export function PageComptes() {
               );
             })}
           </tbody>
-        </table>
-        {q.data?.length === 0 && <p className="discret">Aucun compte.</p>}
+        </Tableau>
+        {q.data?.length === 0 && <Vide titre="Aucun compte." />}
       </Etat>
     </section>
   );

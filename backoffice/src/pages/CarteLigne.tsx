@@ -20,13 +20,13 @@ export function CarteLigne({ ligne }: { ligne: LigneDetail }) {
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <Polyline positions={points} pathOptions={{ color: '#1f5fa8', weight: 4 }} />
+      <Polyline positions={points} pathOptions={{ color: 'var(--bleu)', weight: 4 }} />
       {ligne.arrets.map((a) => (
         <CircleMarker
           key={a.id}
           center={[a.position.coordinates[1], a.position.coordinates[0]]}
           radius={6}
-          pathOptions={{ color: '#b3261e' }}
+          pathOptions={{ color: 'var(--rouge)' }}
         >
           <Tooltip>
             {a.ordre}. {a.nom}

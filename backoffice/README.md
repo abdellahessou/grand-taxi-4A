@@ -1,7 +1,11 @@
 # Back-office (partie 5D)
 
-Application React (Vite, TypeScript) pour l'administrateur et le support. Pas de maquette :
-mise en page sobre avec une barre latérale, en français (D11 a).
+Application React (Vite, TypeScript) pour l'administrateur et le support, en français. Le menu est
+groupé par thème ; sous 820 px de large, il s'ouvre avec un bouton, et sous 640 px chaque ligne de
+tableau devient une carte. Les couleurs sont celles des applications mobiles, en variables dans
+`src/styles.css`. La police Inter est servie avec le site, sans appel à Google (licence :
+`src/assets/inter/OFL.txt`). Pas de bibliothèque de composants : ceux du projet sont dans
+`src/commun/`.
 
 ## Lancer
 

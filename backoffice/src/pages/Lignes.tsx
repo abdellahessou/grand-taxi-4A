@@ -3,7 +3,9 @@ import { useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router';
 import type { LigneResume, Ville } from '../api/types';
 import { useApi } from '../auth/session';
+import { EnTetePage } from '../commun/EnTetePage';
 import { Etat } from '../commun/Etat';
+import { Tableau } from '../commun/Tableau';
 import { DetailLigne } from './DetailLigne';
 import { ServicesOuverts } from './ServicesOuverts';
 
@@ -58,7 +60,7 @@ export function PageLignes() {
 
   return (
     <section>
-      <h1>Lignes et villes</h1>
+      <EnTetePage titre="Lignes et villes" />
       <Etat requete={villes}>
         <ul className="villes">
           {villes.data?.map((v) => (
@@ -75,7 +77,7 @@ export function PageLignes() {
       {message && <p role="status">{message}</p>}
       <ServicesOuverts erreur={importer.error ?? activer.error} />
       <Etat requete={lignes}>
-        <table>
+        <Tableau>
           <thead>
             <tr>
               <th>Ligne</th>
@@ -90,18 +92,18 @@ export function PageLignes() {
           <tbody>
             {lignes.data?.map((l) => (
               <tr key={l.id} className={l.id === choisie ? 'choisie' : undefined}>
-                <td>
+                <td data-libelle="Ligne">
                   <button type="button" className="lien" onClick={() => setChoisie(l.id)}>
                     {l.nom}
                   </button>
                 </td>
-                <td>{l.sens === 'ALLER' ? 'Aller' : 'Retour'}</td>
-                <td>{l.ville}</td>
-                <td>{(l.longueurM / 1000).toFixed(1)} km</td>
-                <td>
+                <td data-libelle="Sens">{l.sens === 'ALLER' ? 'Aller' : 'Retour'}</td>
+                <td data-libelle="Ville">{l.ville}</td>
+                <td data-libelle="Longueur">{(l.longueurM / 1000).toFixed(1)} km</td>
+                <td data-libelle="Tarif">
                   {l.tarifDh} DH{l.tarifNuitDh !== null ? ` · nuit ${l.tarifNuitDh} DH` : ''}
                 </td>
-                <td>{l.active ? 'Active' : 'Inactive'}</td>
+                <td data-libelle="État">{l.active ? 'Active' : 'Inactive'}</td>
                 <td className="actions">
                   <button
                     type="button"
@@ -117,7 +119,7 @@ export function PageLignes() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Tableau>
       </Etat>
       {choisie && <DetailLigne key={choisie} id={choisie} onSupprimee={() => setChoisie(null)} />}
     </section>

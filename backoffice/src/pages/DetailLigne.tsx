@@ -4,8 +4,10 @@ import { Link } from 'react-router';
 import { ErreurApi } from '../api/client';
 import type { ChangementTarif, LigneDetail } from '../api/types';
 import { useApi } from '../auth/session';
-import { Etat, ErreurAction } from '../commun/Etat';
+import { Chargement, Etat, ErreurAction } from '../commun/Etat';
 import { dateHeure } from '../commun/format';
+import { Pastille } from '../commun/Pastille';
+import { Tableau } from '../commun/Tableau';
 import { ServicesOuverts } from './ServicesOuverts';
 
 // Leaflet n'est chargé qu'à l'ouverture d'une ligne.
@@ -42,7 +44,9 @@ export function DetailLigne({ id, onSupprimee }: { id: string; onSupprimee: () =
             <h2>
               {detail.data.nom} · {detail.data.sens === 'ALLER' ? 'Aller' : 'Retour'} · {detail.data.ville}
             </h2>
-            <span className="pastille">{detail.data.active ? 'Active' : 'Inactive'}</span>
+            <Pastille ton={detail.data.active ? 'succes' : 'neutre'}>
+              {detail.data.active ? 'Active' : 'Inactive'}
+            </Pastille>
           </header>
           {detail.data.modification?.le && (
             <p className="discret">
@@ -61,7 +65,7 @@ export function DetailLigne({ id, onSupprimee }: { id: string; onSupprimee: () =
           </Etat>
           <Arrets ligne={detail.data} onFait={rafraichir} />
           <ActivationSuppression ligne={detail.data} onFait={rafraichir} onSupprimee={onSupprimee} />
-          <Suspense fallback={<p className="discret">Chargement de la carte…</p>}>
+          <Suspense fallback={<Chargement texte="Chargement de la carte…" />}>
             <CarteLigne ligne={detail.data} />
           </Suspense>
         </div>
@@ -174,7 +178,7 @@ function Tarifs({ ligne, onFait }: { ligne: LigneDetail; onFait: () => void }) {
 function HistoriqueTarifs({ changements }: { changements: ChangementTarif[] }) {
   if (changements.length === 0) return <p className="discret">Aucun changement de tarif enregistré.</p>;
   return (
-    <table aria-label="Historique des tarifs">
+    <Tableau aria-label="Historique des tarifs">
       <thead>
         <tr>
           <th>Date</th>
@@ -186,18 +190,18 @@ function HistoriqueTarifs({ changements }: { changements: ChangementTarif[] }) {
       <tbody>
         {changements.map((c) => (
           <tr key={c.id}>
-            <td>{dateHeure(c.modifieLe)}</td>
-            <td>{c.modifiePar ?? 'script ou compte supprimé'}</td>
-            <td>
+            <td data-libelle="Date">{dateHeure(c.modifieLe)}</td>
+            <td data-libelle="Par">{c.modifiePar ?? 'script ou compte supprimé'}</td>
+            <td data-libelle="Jour">
               {dh(c.ancienJourDh)} → {dh(c.nouveauJourDh)}
             </td>
-            <td>
+            <td data-libelle="Nuit">
               {dh(c.ancienNuitDh)} → {dh(c.nouveauNuitDh)}
             </td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </Tableau>
   );
 }
 
@@ -214,7 +218,7 @@ function Arrets({ ligne, onFait }: { ligne: LigneDetail; onFait: () => void }) {
   return (
     <>
       <h3>Arrêts</h3>
-      <table aria-label="Arrêts">
+      <Tableau aria-label="Arrêts">
         <thead>
           <tr>
             <th>Ordre</th>
@@ -229,8 +233,8 @@ function Arrets({ ligne, onFait }: { ligne: LigneDetail; onFait: () => void }) {
             const valide = saisi.trim().length >= 2 && saisi.trim() !== a.nom;
             return (
               <tr key={a.id}>
-                <td>{a.ordre}</td>
-                <td>
+                <td data-libelle="Ordre">{a.ordre}</td>
+                <td data-libelle="Nom">
                   <input
                     aria-label={`Nom de l'arrêt ${a.ordre}`}
                     value={saisi}
@@ -238,7 +242,7 @@ function Arrets({ ligne, onFait }: { ligne: LigneDetail; onFait: () => void }) {
                     onChange={(e) => setNoms((s) => ({ ...s, [a.id]: e.target.value }))}
                   />
                 </td>
-                <td>{a.abscisseM !== undefined ? `${a.abscisseM} m` : '—'}</td>
+                <td data-libelle="Abscisse">{a.abscisseM !== undefined ? `${a.abscisseM} m` : '—'}</td>
                 <td>
                   <button
                     type="button"
@@ -253,7 +257,7 @@ function Arrets({ ligne, onFait }: { ligne: LigneDetail; onFait: () => void }) {
             );
           })}
         </tbody>
-      </table>
+      </Tableau>
       <ErreurAction erreur={m.error} />
     </>
   );

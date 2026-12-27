@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import type { Parametre } from '../api/types';
 import { useApi } from '../auth/session';
+import { EnTetePage } from '../commun/EnTetePage';
 import { Etat, ErreurAction } from '../commun/Etat';
 import { dateHeure } from '../commun/format';
 
@@ -18,11 +19,10 @@ export function PageParametres() {
   });
   return (
     <section>
-      <h1>Paramètres</h1>
-      <p className="discret">
+      <EnTetePage titre="Paramètres">
         Les bornes sont des hypothèses de travail (HR-13). Le détour du taxi n'est pas réglable :
         aucun détour (RM-09).
-      </p>
+      </EnTetePage>
       <Etat requete={q}>
         {q.data?.map((p) => <LigneParametre key={p.cle} p={p} />)}
       </Etat>

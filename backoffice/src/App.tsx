@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, Suspense, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
-import type { ClientApi, Role } from './api/client';
+import type { ClientApi } from './api/client';
 import { PageMotDePasseImpose } from './auth/MotDePasseImpose';
 import { PageConnexion } from './auth/PageConnexion';
 import { FournisseurSession, useSession } from './auth/session';
+import { Chargement } from './commun/Etat';
 import { Cadre } from './mise-en-page/Cadre';
-import { MENU, menuPour } from './mise-en-page/menu';
+import { accueil, menuPour } from './mise-en-page/menu';
 import { PageAnnulations } from './pages/Annulations';
 import { PageChauffeurs } from './pages/Chauffeurs';
 import { PageComptes } from './pages/Comptes';
@@ -39,25 +40,21 @@ const PAGES: Record<string, React.ComponentType> = {
   '/profil': PageProfil,
 };
 
-/** Première page du rôle : la validation des chauffeurs pour l'admin, les signalements pour le support. */
-const accueil = (role: Role) => menuPour(role)[0]?.chemin ?? '/';
-
 function Routage() {
   const { utilisateur } = useSession();
   if (!utilisateur) return <PageConnexion />;
   if (utilisateur.doitChangerMotDePasse) return <PageMotDePasseImpose />;
-  const permises = new Set(menuPour(utilisateur.role).map((e) => e.chemin));
   return (
     <Routes>
       <Route element={<Cadre />}>
-        {MENU.filter((e) => permises.has(e.chemin)).map((e) => {
+        {menuPour(utilisateur.role).map((e) => {
           const Page = PAGES[e.chemin]!;
           return (
             <Route
               key={e.chemin}
               path={e.chemin}
               element={
-                <Suspense fallback={<p className="discret">Chargement…</p>}>
+                <Suspense fallback={<Chargement />}>
                   <Page />
                 </Suspense>
               }

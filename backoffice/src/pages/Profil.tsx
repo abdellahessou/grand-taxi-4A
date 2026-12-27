@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Profil } from '../api/types';
 import { useApi, useSession } from '../auth/session';
+import { EnTetePage } from '../commun/EnTetePage';
 import { Etat } from '../commun/Etat';
 import { dateHeure } from '../commun/format';
 import { FormulaireMotDePasse } from '../commun/FormulaireMotDePasse';
@@ -21,7 +22,7 @@ export function PageProfil() {
 
   return (
     <section>
-      <h1>Mon profil</h1>
+      <EnTetePage titre="Mon profil" />
       <Etat requete={profil}>
         {profil.data && (
           <dl className="profil">

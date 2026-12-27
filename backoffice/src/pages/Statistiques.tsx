@@ -12,8 +12,10 @@ import {
 } from 'recharts';
 import type { LigneResume, Statistiques } from '../api/types';
 import { useApi } from '../auth/session';
-import { Etat } from '../commun/Etat';
+import { EnTetePage } from '../commun/EnTetePage';
+import { Etat, Vide } from '../commun/Etat';
 import { jourUtc, nombre } from '../commun/format';
+import { Tableau } from '../commun/Tableau';
 import { SectionPrevision } from './PrevisionDemande';
 
 /** 24 créneaux d'une heure (heure de Rabat = UTC, décision de 4D). */
@@ -50,7 +52,7 @@ export function PageStatistiques() {
 
   return (
     <section>
-      <h1>Statistiques</h1>
+      <EnTetePage titre="Statistiques">Heures de Rabat (UTC depuis le 20/09/2026).</EnTetePage>
       <div className="filtres">
         <label>
           Du
@@ -72,7 +74,6 @@ export function PageStatistiques() {
           </select>
         </label>
       </div>
-      <p className="discret">Heures de Rabat (UTC depuis le 20/09/2026).</p>
       <Etat requete={q}>
         {q.data && (
           <>
@@ -101,12 +102,12 @@ export function PageStatistiques() {
                   <XAxis dataKey="heure" interval={1} />
                   <YAxis allowDecimals={false} />
                   <Tooltip />
-                  <Bar dataKey="reservations" name="Demandes" fill="#1f5fa8" />
+                  <Bar dataKey="reservations" name="Demandes" fill="var(--bleu)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
             <h2>Par ligne</h2>
-            <table>
+            <Tableau>
               <thead>
                 <tr>
                   <th>Ligne</th>
@@ -122,23 +123,23 @@ export function PageStatistiques() {
               <tbody>
                 {q.data.parLigne.map((l) => (
                   <tr key={l.ligneId}>
-                    <td>{l.nom}</td>
-                    <td>{l.total}</td>
-                    <td>{l.terminees}</td>
-                    <td>{l.placesTransportees}</td>
-                    <td>
+                    <td data-libelle="Ligne">{l.nom}</td>
+                    <td data-libelle="Demandes">{l.total}</td>
+                    <td data-libelle="Terminées">{l.terminees}</td>
+                    <td data-libelle="Places transportées">{l.placesTransportees}</td>
+                    <td data-libelle="Expirées">
                       {l.expirees} ({nombre(l.tauxExpiration, 1)} %)
                     </td>
-                    <td>
+                    <td data-libelle="Refusées">
                       {l.refusees} ({nombre(l.tauxRefus, 1)} %)
                     </td>
-                    <td>{l.annulees}</td>
-                    <td>{l.nonPresentees}</td>
+                    <td data-libelle="Annulées">{l.annulees}</td>
+                    <td data-libelle="Client absent">{l.nonPresentees}</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-            {q.data.parLigne.length === 0 && <p className="discret">Aucune demande sur la période.</p>}
+            </Tableau>
+            {q.data.parLigne.length === 0 && <Vide titre="Aucune demande sur la période." />}
           </>
         )}
       </Etat>

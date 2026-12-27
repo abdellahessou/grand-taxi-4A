@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { ClientAnnulations } from '../api/types';
 import { useApi } from '../auth/session';
-import { Etat, ErreurAction } from '../commun/Etat';
+import { EnTetePage } from '../commun/EnTetePage';
+import { Etat, ErreurAction, Vide } from '../commun/Etat';
 import { dateHeure } from '../commun/format';
+import { Tableau } from '../commun/Tableau';
 
 /**
  * EF-34 / RM-08 (D10 a) : clients qui annulent après l'acceptation du chauffeur. Le seuil
@@ -34,11 +36,10 @@ export function PageAnnulations() {
 
   return (
     <section>
-      <h1>Annulations répétées</h1>
-      <p className="discret">
+      <EnTetePage titre="Annulations répétées">
         Annulations par le client après l'acceptation du chauffeur. Seuil par défaut : hypothèse à
         valider (RM-08).
-      </p>
+      </EnTetePage>
       <div className="filtres">
         <label>
           Au moins
@@ -53,7 +54,7 @@ export function PageAnnulations() {
       </div>
       <ErreurAction erreur={suspendre.error} />
       <Etat requete={q}>
-        <table>
+        <Tableau>
           <thead>
             <tr>
               <th>Client</th>
@@ -66,10 +67,10 @@ export function PageAnnulations() {
           <tbody>
             {q.data?.map((c) => (
               <tr key={c.utilisateurId}>
-                <td>{c.telephone}</td>
-                <td>{c.annulations}</td>
-                <td>{dateHeure(c.derniere)}</td>
-                <td>{c.suspendu ? 'Suspendu' : 'Actif'}</td>
+                <td data-libelle="Client">{c.telephone}</td>
+                <td data-libelle="Annulations">{c.annulations}</td>
+                <td data-libelle="Dernière">{dateHeure(c.derniere)}</td>
+                <td data-libelle="État">{c.suspendu ? 'Suspendu' : 'Actif'}</td>
                 <td>
                   <button
                     type="button"
@@ -82,8 +83,8 @@ export function PageAnnulations() {
               </tr>
             ))}
           </tbody>
-        </table>
-        {q.data?.length === 0 && <p className="discret">Aucun client au-dessus du seuil.</p>}
+        </Tableau>
+        {q.data?.length === 0 && <Vide titre="Aucun client au-dessus du seuil." />}
       </Etat>
     </section>
   );

@@ -1,7 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Echeance } from '../api/types';
 import { useApi } from '../auth/session';
-import { Etat } from '../commun/Etat';
+import { EnTetePage } from '../commun/EnTetePage';
+import { Etat, Vide } from '../commun/Etat';
+import { Pastille } from '../commun/Pastille';
+import { Tableau } from '../commun/Tableau';
 
 /** « dans 12 j », « aujourd'hui », « expiré depuis 3 j ». */
 export function delai(jours: number): string {
@@ -22,15 +25,14 @@ export function PageEcheances() {
   });
   return (
     <section>
-      <h1>Échéances</h1>
-      <p className="discret">
+      <EnTetePage titre="Échéances">
         Pièces à renouveler dans les 30 jours ou déjà expirées. Contacter le chauffeur ou le
         titulaire de l'agrément.
-      </p>
+      </EnTetePage>
       <Etat requete={q}>
-        {q.data?.length === 0 && <p className="discret">Aucune échéance proche.</p>}
+        {q.data?.length === 0 && <Vide titre="Aucune échéance proche." />}
         {!!q.data?.length && (
-          <table>
+          <Tableau>
             <thead>
               <tr>
                 <th>Pièce</th>
@@ -42,22 +44,26 @@ export function PageEcheances() {
             <tbody>
               {q.data.map((e) => (
                 <tr key={`${e.type}-${e.chauffeur?.id ?? e.agrement?.id}`}>
-                  <td>{e.type === 'PERMIS' ? 'Permis de confiance' : `Agrément ${e.agrement?.numero}`}</td>
-                  <td>
+                  <td data-libelle="Pièce">{e.type === 'PERMIS' ? 'Permis de confiance' : `Agrément ${e.agrement?.numero}`}</td>
+                  <td data-libelle="Concerne">
                     {e.chauffeur
                       ? `${[e.chauffeur.prenom, e.chauffeur.nom].filter(Boolean).join(' ')} · ${e.chauffeur.telephone}`
                       : `${e.agrement?.titulaire}${e.agrement?.numeroTaxi ? ` · taxi n° ${e.agrement.numeroTaxi}` : ''}`}
                   </td>
-                  <td>{e.dateFin}</td>
-                  <td>
-                    <span className={`pastille ${e.joursRestants < 0 ? 'ECHU' : 'EN_ATTENTE'}`}>
-                      {delai(e.joursRestants)}
-                    </span>
+                  <td data-libelle="Fin">{e.dateFin}</td>
+                  <td data-libelle="Délai">
+                    {e.joursRestants < 0 ? (
+                      <Pastille ton="refus" icone="alerte">
+                        {delai(e.joursRestants)}
+                      </Pastille>
+                    ) : (
+                      <Pastille ton="attente">{delai(e.joursRestants)}</Pastille>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Tableau>
         )}
       </Etat>
     </section>

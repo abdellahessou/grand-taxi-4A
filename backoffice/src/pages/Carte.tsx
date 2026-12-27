@@ -3,6 +3,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import type { CarteEnDirect, LigneDetail, LigneResume, TaxiCarte } from '../api/types';
 import { useApi } from '../auth/session';
+import { EnTetePage } from '../commun/EnTetePage';
+import { Chargement, Echec } from '../commun/Etat';
 import { duree, heure } from '../commun/format';
 import { CarteTaxis } from './CarteTaxis';
 import { APPARENCES, compter, ORDRE_LEGENDE, precision } from './etats-taxi';
@@ -70,7 +72,7 @@ export function PageCarte() {
 
   return (
     <section>
-      <h1>Carte en direct</h1>
+      <EnTetePage titre="Carte en direct" />
       <div className="filtres">
         <label>
           Ligne
@@ -103,17 +105,12 @@ export function PageCarte() {
         (lignes.isFetching || traces.enCours ? (
           <p className="discret">Chargement des lignes…</p>
         ) : (
-          <div role="alert" className="erreur">
-            <p>Le tracé d'au moins une ligne n'a pas pu être chargé.</p>
-            <button
-              type="button"
-              onClick={() => (lignes.isError ? void lignes.refetch() : traces.relancer())}
-            >
-              Réessayer
-            </button>
-          </div>
+          <Echec
+            message="Le tracé d'au moins une ligne n'a pas pu être chargé."
+            reessayer={() => (lignes.isError ? void lignes.refetch() : traces.relancer())}
+          />
         ))}
-      {!data && !perdue && <p className="discret">Chargement…</p>}
+      {!data && !perdue && <Chargement />}
       {data && taxis.length === 0 && (
         <p role="status">
           {ligneId ? 'Aucun taxi en service sur cette ligne.' : 'Aucun taxi en service.'}

@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { ChauffeurDossier, StatutValidation } from '../api/types';
 import { useApi } from '../auth/session';
-import { Etat, ErreurAction } from '../commun/Etat';
-import { LIBELLES_STATUT } from '../commun/format';
+import { EnTetePage } from '../commun/EnTetePage';
+import { Etat, ErreurAction, Vide } from '../commun/Etat';
+import { Pastille, PastilleStatut } from '../commun/Pastille';
+import { Tableau } from '../commun/Tableau';
 import { NouveauChauffeur } from './NouveauChauffeur';
 
 type Objet = 'chauffeurs' | 'vehicules' | 'agrements';
@@ -32,7 +34,7 @@ export function PageChauffeurs() {
 
   const boutons = (objet: Objet, id: string, actuel: StatutValidation, nom: string) => (
     <span className="actions">
-      <span className={`pastille ${actuel}`}>{LIBELLES_STATUT[actuel]}</span>
+      <PastilleStatut statut={actuel} />
       {actuel !== 'VALIDE' && (
         <button
           type="button"
@@ -57,16 +59,17 @@ export function PageChauffeurs() {
 
   return (
     <section>
-      <h1>Chauffeurs</h1>
-      {creation ? (
-        <NouveauChauffeur onFermer={() => setCreation(false)} />
-      ) : (
-        <p>
-          <button type="button" onClick={() => setCreation(true)}>
-            Nouveau chauffeur
-          </button>
-        </p>
-      )}
+      <EnTetePage
+        titre="Chauffeurs"
+        actions={
+          !creation && (
+            <button type="button" onClick={() => setCreation(true)}>
+              Nouveau chauffeur
+            </button>
+          )
+        }
+      />
+      {creation && <NouveauChauffeur onFermer={() => setCreation(false)} />}
       <label className="filtre">
         Statut du chauffeur
         <select value={filtre} onChange={(e) => setFiltre(e.target.value as StatutValidation | '')}>
@@ -78,7 +81,7 @@ export function PageChauffeurs() {
       </label>
       <ErreurAction erreur={statut.error} />
       <Etat requete={q}>
-        {q.data?.length === 0 && <p className="discret">Aucun dossier.</p>}
+        {q.data?.length === 0 && <Vide titre="Aucun dossier." />}
         {q.data?.map((c) => (
           <article key={c.id} className="carte">
             <header>
@@ -89,10 +92,10 @@ export function PageChauffeurs() {
                 Permis de confiance {c.numeroPermis}
                 {c.permisFin && ` · fin ${c.permisFin}`}
               </span>
-              {c.suspendu && <span className="pastille REFUSE">Suspendu</span>}
+              {c.suspendu && <Pastille ton="refus">Suspendu</Pastille>}
               {boutons('chauffeurs', c.id, c.statut, `le chauffeur ${c.telephone}`)}
             </header>
-            <table>
+            <Tableau>
               <thead>
                 <tr>
                   <th>Taxi</th>
@@ -105,11 +108,11 @@ export function PageChauffeurs() {
               <tbody>
                 {c.vehicules.map((v) => (
                   <tr key={v.id}>
-                    <td>n° {v.numeroTaxi}</td>
-                    <td>{v.immatriculation}</td>
-                    <td>{v.capacite}</td>
-                    <td>{boutons('vehicules', v.id, v.statut, `le véhicule ${v.immatriculation}`)}</td>
-                    <td>
+                    <td data-libelle="Taxi">n° {v.numeroTaxi}</td>
+                    <td data-libelle="Immatriculation">{v.immatriculation}</td>
+                    <td data-libelle="Places">{v.capacite}</td>
+                    <td data-libelle="Véhicule">{boutons('vehicules', v.id, v.statut, `le véhicule ${v.immatriculation}`)}</td>
+                    <td data-libelle="Agrément">
                       <div className="discret">
                         {v.agrement.numero} · {v.agrement.titulaire} · fin {v.agrement.dateFin}
                       </div>
@@ -123,7 +126,7 @@ export function PageChauffeurs() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Tableau>
           </article>
         ))}
       </Etat>

@@ -2,8 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Evaluation } from '../api/types';
 import { useApi } from '../auth/session';
-import { Etat, ErreurAction } from '../commun/Etat';
+import { EnTetePage } from '../commun/EnTetePage';
+import { Etat, ErreurAction, Vide } from '../commun/Etat';
 import { dateHeure } from '../commun/format';
+import { Tableau } from '../commun/Tableau';
 
 /**
  * EF-33 : masquer une évaluation abusive. La note moyenne du chauffeur est recalculée par
@@ -25,7 +27,7 @@ export function PageEvaluations() {
 
   return (
     <section>
-      <h1>Évaluations</h1>
+      <EnTetePage titre="Évaluations" />
       <label className="filtre">
         Afficher
         <select value={filtre} onChange={(e) => setFiltre(e.target.value as '' | 'true' | 'false')}>
@@ -36,7 +38,7 @@ export function PageEvaluations() {
       </label>
       <ErreurAction erreur={masquer.error} />
       <Etat requete={q}>
-        <table>
+        <Tableau>
           <thead>
             <tr>
               <th>Date</th>
@@ -51,12 +53,12 @@ export function PageEvaluations() {
           <tbody>
             {q.data?.map((e) => (
               <tr key={e.reservationId} className={e.masquee ? 'masquee' : undefined}>
-                <td>{dateHeure(e.creeLe)}</td>
-                <td>{e.note} / 5</td>
-                <td>{e.clientTelephone}</td>
-                <td>{e.chauffeur.telephone}</td>
-                <td>{e.chauffeur.noteMoyenne ?? '—'}</td>
-                <td>{e.ligneNom}</td>
+                <td data-libelle="Date">{dateHeure(e.creeLe)}</td>
+                <td data-libelle="Note">{e.note} / 5</td>
+                <td data-libelle="Client">{e.clientTelephone}</td>
+                <td data-libelle="Chauffeur">{e.chauffeur.telephone}</td>
+                <td data-libelle="Moyenne du chauffeur">{e.chauffeur.noteMoyenne ?? '—'}</td>
+                <td data-libelle="Ligne">{e.ligneNom}</td>
                 <td>
                   <button
                     type="button"
@@ -69,8 +71,8 @@ export function PageEvaluations() {
               </tr>
             ))}
           </tbody>
-        </table>
-        {q.data?.length === 0 && <p className="discret">Aucune évaluation.</p>}
+        </Tableau>
+        {q.data?.length === 0 && <Vide titre="Aucune évaluation." />}
       </Etat>
     </section>
   );

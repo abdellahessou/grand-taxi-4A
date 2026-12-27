@@ -28,7 +28,7 @@ export const APPARENCES: Record<EtatCarte, Apparence> = {
   A_LA_STATION: {
     libelle: 'À la station',
     lettre: 'S',
-    couleur: '#1f5fa8',
+    couleur: '#1f4fd8',
     forme: 'M3 3h18v18H3z',
   },
   PLEIN: {

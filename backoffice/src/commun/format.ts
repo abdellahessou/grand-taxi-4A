@@ -24,6 +24,12 @@ export function duree(s: number): string {
   return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
 }
 
+/** « +212600000008 » devient « +212 600 00 00 08 » ; un autre format reste tel quel. */
+export function telephoneLisible(telephone: string | null): string {
+  if (!telephone) return '—';
+  return telephone.replace(/^(\+212)(\d{3})(\d{2})(\d{2})(\d{2})$/, '$1 $2 $3 $4 $5');
+}
+
 export const LIBELLES_STATUT: Record<string, string> = {
   EN_ATTENTE: 'En attente',
   VALIDE: 'Validé',

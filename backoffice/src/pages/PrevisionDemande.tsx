@@ -14,10 +14,12 @@ import type { CreneauPrevu, Erreurs, PrevisionDemande, SemainePrevue } from '../
 import { useApi } from '../auth/session';
 import { Etat } from '../commun/Etat';
 import { nombre } from '../commun/format';
+import { Pastille } from '../commun/Pastille';
+import { Tableau } from '../commun/Tableau';
 
 /** Paire validée sur fond blanc (daltonisme et contraste) : une couleur par série, partout. */
-const COULEUR_REEL = '#1f5fa8';
-const COULEUR_PREVU = '#eb6834';
+const COULEUR_REEL = 'var(--bleu)';
+const COULEUR_PREVU = 'var(--ambre)';
 
 const COMMANDES = `npm run migrer
 npm run simulateur -- --historique --debut 2026-09-21 --jours 91 --graine 42
@@ -78,7 +80,7 @@ function Semaine({ titre, semaine, lignes }: { titre: string; semaine: SemainePr
     <section aria-label={titre}>
       <h3>
         {titre}
-        {!reel && <span className="pastille">prévision</span>}
+        {!reel && <Pastille ton="neutre">prévision</Pastille>}
       </h3>
       <label className="filtre">
         Jour
@@ -99,11 +101,11 @@ function Semaine({ titre, semaine, lignes }: { titre: string; semaine: SemainePr
       <div className="graphique">
         <ResponsiveContainer width="100%" height={280}>
           <BarChart data={total} barGap={2}>
-            <CartesianGrid vertical={false} stroke="#e7edf3" />
+            <CartesianGrid vertical={false} stroke="var(--bord)" />
             <XAxis dataKey="heure" />
             <YAxis allowDecimals={false} />
             <Tooltip
-              cursor={{ fill: '#eef4fb' }}
+              cursor={{ fill: 'var(--survol)' }}
               formatter={(v, nom) => nombre(Number(v), nom === 'Prévision' ? 1 : 0)}
             />
             {reel && <Legend formatter={(nom) => <span className="nom-serie">{nom}</span>} />}
@@ -114,7 +116,7 @@ function Semaine({ titre, semaine, lignes }: { titre: string; semaine: SemainePr
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <table className="chiffres">
+      <Tableau className="chiffres">
         <thead>
           <tr>
             <th rowSpan={reel ? 2 : 1}>Heure</th>
@@ -137,14 +139,14 @@ function Semaine({ titre, semaine, lignes }: { titre: string; semaine: SemainePr
               {colonnes.flatMap((l) => {
                 const h = l.heures.get(heure);
                 return [
-                  ...(reel ? [<td key={`${l.id} r`}>{h?.reelles ?? '—'}</td>] : []),
-                  <td key={`${l.id} p`}>{h ? nombre(h.prevues, 1) : '—'}</td>,
+                  ...(reel ? [<td key={`${l.id} r`} data-libelle={`${l.nom} · réel`}>{h?.reelles ?? '—'}</td>] : []),
+                  <td key={`${l.id} p`} data-libelle={`${l.nom} · prévu`}>{h ? nombre(h.prevues, 1) : '—'}</td>,
                 ];
               })}
             </tr>
           ))}
         </tbody>
-      </table>
+      </Tableau>
     </section>
   );
 }
@@ -153,11 +155,11 @@ function LigneMae({ nom, e, choisie }: { nom: string; e: Erreurs; choisie: boole
   return (
     <tr className={choisie ? 'choisie' : undefined}>
       <th scope="row">{nom}</th>
-      <td>{nombre(e.modele, 3)}</td>
-      <td>{nombre(e.referenceJour, 3)}</td>
-      <td>{ecart(e.modele, e.referenceJour)}</td>
-      <td>{nombre(e.referenceType, 3)}</td>
-      <td>{ecart(e.modele, e.referenceType)}</td>
+      <td data-libelle="Modèle">{nombre(e.modele, 3)}</td>
+      <td data-libelle="Moyenne par jour de semaine">{nombre(e.referenceJour, 3)}</td>
+      <td data-libelle="Écart du modèle">{ecart(e.modele, e.referenceJour)}</td>
+      <td data-libelle="Moyenne par type de jour">{nombre(e.referenceType, 3)}</td>
+      <td data-libelle="Écart du modèle">{ecart(e.modele, e.referenceType)}</td>
     </tr>
   );
 }
@@ -173,7 +175,7 @@ function Resultats({ p, ligneId }: { p: PrevisionDemande & { etat: 'PRETE' }; li
         négatif veut dire que l’erreur du modèle est plus petite que celle de la référence. Chiffres calculés sur
         l’historique présent en base (graine 42 avec la commande du README).
       </p>
-      <table className="chiffres">
+      <Tableau className="chiffres">
         <thead>
           <tr>
             <th>Ligne</th>
@@ -195,7 +197,7 @@ function Resultats({ p, ligneId }: { p: PrevisionDemande & { etat: 'PRETE' }; li
             />
           ))}
         </tbody>
-      </table>
+      </Tableau>
       {lignes.length === 0 ? (
         <p>Aucune prévision pour cette ligne : elle n’est pas dans l’historique simulé.</p>
       ) : (
