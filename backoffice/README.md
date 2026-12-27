@@ -1,7 +1,13 @@
 # Back-office (partie 5D)
 
-Application React (Vite, TypeScript) pour l'administrateur et le support. Pas de maquette :
-mise en page sobre avec une barre latérale, en français (D11 a).
+Application React (Vite, TypeScript) pour l'administrateur et le support, en français. Le menu est
+groupé par thème ; sous 820 px de large, il s'ouvre avec un bouton. Un tableau de moins de 600 px
+de large montre une carte par ligne. Les couleurs sont celles des applications mobiles, en variables dans
+`src/styles.css`. La police Inter est servie avec le site, sans appel à Google (licence :
+`src/assets/inter/OFL.txt`). Pas de bibliothèque de composants : ceux du projet sont dans
+`src/commun/`. Chauffeurs, Signalements et Lignes ont la même mise en page (`ListeDetail.tsx`) : liste à
+gauche, détail à droite ; sans la place pour deux colonnes, le détail s'ouvre après un appui, avec un
+retour à la liste.
 
 ## Lancer
 
@@ -23,16 +29,17 @@ refresh token est révoqué aussitôt.
 
 | Écran | ADMIN | SUPPORT | Réf. |
 |---|---|---|---|
-| Chauffeurs : validation du chauffeur, du véhicule et de l'agrément | oui | | EF-27 |
-| Carte en direct (6-D) : taxis en service, état, places libres, ancienneté de la position ; filtre par ligne, compteur par état, fiche du taxi | oui | | EF-70, RM-25 |
-| Lignes et villes : carte OpenStreetMap, import GeoJSON, activation ; fiche d'une ligne (6-B) : tarifs et historique, renommage de la ligne et des arrêts, suppression, export GeoJSON, lien vers les statistiques | oui | | EF-28, EF-72, EF-80 à EF-83 |
-| Paramètres : 3 seuils bornés, dernière modification (qui, quand) | oui | | EF-29 |
-| Statistiques : demandes par ligne et par heure, taux d'expiration et de refus | oui | | EF-30 |
-| Prévision de la demande (6-E), dans la page Statistiques : semaine de test (réel et prévu), MAE du modèle et des deux références, 7 jours suivants | oui | | EF-45 |
-| Signalements : historique de la course, suspension, traité ou classé | oui | oui | EF-31 |
-| Comptes : recherche par téléphone, suspension | oui | oui | EF-32 |
-| Évaluations : masquer ou réafficher | oui | oui | EF-33 |
-| Annulations répétées (seuil en hypothèse) | oui | oui | EF-34 |
+| Chauffeurs : recherche, filtre par statut, dossier à droite de la liste ; validation du chauffeur, du véhicule et de l'agrément, refus avec confirmation | oui | | EF-27 |
+| Carte en direct (6-D) : taxis en service, état, places libres, ancienneté de la position ; filtre par ligne, compteur par état, taxis à surveiller d'abord, pause, fiche du taxi | oui | | EF-70, RM-25 |
+| Lignes et villes : carte OpenStreetMap, import GeoJSON, désactivation avec confirmation ; fiche d'une ligne (6-B) : tarifs et historique, renommage de la ligne et des arrêts, suppression, export GeoJSON, lien vers les statistiques | oui | | EF-28, EF-72, EF-80 à EF-83 |
+| Échéances (6-A) : permis et agréments expirés ou à moins de 30 jours de leur fin, compteurs, filtre par type, recherche | oui | | EF-54, RM-22 |
+| Paramètres : seuils bornés, curseur et champ liés, dernière modification (qui, quand) | oui | | EF-29 |
+| Statistiques : chiffres clés, demandes par heure, résultat des demandes par ligne (graphique et tableau) | oui | | EF-30 |
+| Prévision de la demande (6-E), dans la page Statistiques : courbe de la semaine de test (demande simulée et prévision) ou des 7 jours suivants, choix du jour, tableau par heure, MAE du modèle et des deux références | oui | | EF-45 |
+| Signalements : filtre par statut avec compteurs, client et chauffeur, historique de la course, suspension avec confirmation, traité ou classé | oui | oui | EF-31 |
+| Comptes : recherche par nom ou téléphone, filtres par type et par état avec compteurs, suspension avec confirmation, mot de passe temporaire | oui | oui | EF-32 |
+| Évaluations : moyenne et répartition des notes visibles, filtres par état, par note et par téléphone, masquer ou réafficher | oui | oui | EF-33 |
+| Annulations répétées (seuil réglable, en hypothèse), suspension avec confirmation | oui | oui | EF-34 |
 | Mon profil (6-B) : téléphone, rôle, date de création, mot de passe, déconnexion | oui | oui | EF-78 |
 
 Le menu suit le rôle, mais la sécurité reste dans l'API : une route hors du rôle répond 403.
@@ -58,7 +65,8 @@ npm run build    # typage puis build Vite dans dist/
 Les tests injectent un `fetch` simulé (`src/test/api-simulee.ts`, D6 a) : un seul
 rafraîchissement pour trois 401 simultanés, compte CLIENT refusé, session perdue, message
 d'erreur de l'API, menu selon le rôle, validation d'un dossier chauffeur, bornes et dernière
-modification d'un paramètre, créneau 08h, carte d'une ligne, signalement traité avec
+modification d'un paramètre, créneau 08h, recherche de comptes (filtres envoyés à l'API, réponse en
+retard ignorée), carte d'une ligne, signalement traité avec
 l'historique de la course, suspension (pas d'ADMIN, pas soi-même), masquage d'une évaluation
 et seuil des annulations. La CI (job `backoffice`) lance les mêmes commandes, puis construit
 l'image nginx.
@@ -68,7 +76,7 @@ l'image nginx.
 ```
 src/
   api/          client HTTP (jetons, rafraîchissement unique), types des réponses
-  auth/         session et écran de connexion
+  auth/         session, écran de connexion et mot de passe imposé
   mise-en-page/ barre latérale et menu par rôle
   pages/        un fichier par écran ; CarteLigne (Leaflet) et Statistiques (recharts)
                 sont chargés à la demande

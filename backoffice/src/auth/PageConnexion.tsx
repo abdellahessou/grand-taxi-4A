@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ErreurApi } from '../api/client';
-import logo from '../assets/taxikbir-logo.svg';
+import { CadreConnexion } from './CadreConnexion';
 import { useSession } from './session';
 
 /** Connexion au back-office (téléphone et mot de passe, comme dans les apps). */
@@ -25,19 +25,20 @@ export function PageConnexion() {
   }
 
   return (
-    <main className="connexion">
-      <form onSubmit={soumettre} aria-labelledby="titre-connexion">
-        {/* Le titre dit déjà le nom : image décorative pour un lecteur d'écran. */}
-        <img className="logo" src={logo} alt="" />
-        <h1 id="titre-connexion">TaxiKbir · Back-office</h1>
-        <p className="discret">Réservé à l'administration et au support.</p>
+    <CadreConnexion>
+      <form className="empile" onSubmit={soumettre} aria-labelledby="titre-connexion">
+        <div>
+          <h1 id="titre-connexion">Connexion</h1>
+          <p className="aide">Espace réservé à l'administration et au support.</p>
+        </div>
         <label>
           Téléphone
           <input
+            type="tel"
             value={telephone}
             onChange={(e) => setTelephone(e.target.value)}
             autoComplete="username"
-            inputMode="tel"
+            placeholder="+212 6…"
             required
           />
         </label>
@@ -60,6 +61,6 @@ export function PageConnexion() {
           {envoi ? 'Connexion…' : 'Se connecter'}
         </button>
       </form>
-    </main>
+    </CadreConnexion>
   );
 }

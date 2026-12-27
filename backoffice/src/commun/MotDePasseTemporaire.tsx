@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { dateHeure } from './format';
 
 /**
@@ -15,8 +16,11 @@ export function MotDePasseTemporaire({
   expireLe: string;
   onFermer: () => void;
 }) {
+  // Demandé depuis le bas d'une longue liste, il doit se voir sans chercher.
+  const cadre = useRef<HTMLDivElement>(null);
+  useEffect(() => cadre.current?.scrollIntoView?.({ block: 'center' }), []);
   return (
-    <div className="carte mdp-temporaire" role="status" aria-label="Mot de passe temporaire">
+    <div ref={cadre} className="carte mdp-temporaire" role="status" aria-label="Mot de passe temporaire">
       <p>
         Mot de passe temporaire de <strong>{pour}</strong> :
       </p>
@@ -25,7 +29,8 @@ export function MotDePasseTemporaire({
       </p>
       <p className="discret">
         Valable jusqu'au {dateHeure(expireLe)}. Il a aussi été envoyé par SMS. Il ne sera plus
-        affiché après fermeture ; le chauffeur devra le changer à sa première connexion.
+        affiché après fermeture ; la personne devra le changer à sa
+        première connexion.
       </p>
       <button type="button" onClick={onFermer}>
         J'ai transmis le mot de passe

@@ -28,7 +28,7 @@ export const APPARENCES: Record<EtatCarte, Apparence> = {
   A_LA_STATION: {
     libelle: 'À la station',
     lettre: 'S',
-    couleur: '#1f5fa8',
+    couleur: '#1f4fd8',
     forme: 'M3 3h18v18H3z',
   },
   PLEIN: {
@@ -53,6 +53,12 @@ export const ORDRE_LEGENDE: EtatCarte[] = [
   'EN_DEVIATION',
   'NON_A_JOUR',
 ];
+
+/** « À surveiller d'abord » : ce qui demande une vérification, puis les taxis pleins. */
+const PRIORITES: EtatCarte[] = ['EN_DEVIATION', 'NON_A_JOUR', 'PLEIN', 'EN_ROUTE', 'A_LA_STATION'];
+
+export const parPriorite = (taxis: TaxiCarte[]): TaxiCarte[] =>
+  [...taxis].sort((a, b) => PRIORITES.indexOf(a.etat) - PRIORITES.indexOf(b.etat));
 
 /** Précision de la légende, avec les seuils envoyés par l'API (table parametre). */
 export function precision(etat: EtatCarte, seuils: CarteEnDirect['seuils']): string | null {

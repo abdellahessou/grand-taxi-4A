@@ -1,11 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ErreurApi } from '../api/client';
 import type { ChangementTarif, LigneDetail } from '../api/types';
 import { useApi } from '../auth/session';
-import { Etat, ErreurAction } from '../commun/Etat';
-import { dateHeure } from '../commun/format';
+import { Confirmation } from '../commun/Confirmation';
+import { Chargement, Etat, ErreurAction } from '../commun/Etat';
+import { dateHeure, nombre, telephoneLisible } from '../commun/format';
+import { Icone } from '../commun/Icone';
+import { Tableau } from '../commun/Tableau';
 import { ServicesOuverts } from './ServicesOuverts';
 
 // Leaflet n'est chargé qu'à l'ouverture d'une ligne.
@@ -17,90 +20,131 @@ const dh = (v: number | null) => (v === null ? '—' : `${v} DH`);
  * 6-B : fiche d'une ligne dans le back-office (ADMIN). Renommage de la ligne et de ses arrêts,
  * tarifs de jour et de nuit avec leur historique (EF-72), export GeoJSON (P2), lien vers les
  * statistiques filtrées, désactivation (409 s'il reste des services ouverts) et suppression
- * d'une ligne jamais utilisée (sinon l'écran propose de la désactiver).
+ * d'une ligne jamais utilisée (sinon l'écran propose de la désactiver). Désactiver et supprimer
+ * demandent une confirmation.
  */
-export function DetailLigne({ id, onSupprimee }: { id: string; onSupprimee: () => void }) {
+export function DetailLigne({ id }: { id: string }) {
   const api = useApi();
   const qc = useQueryClient();
+  const [renommage, setRenommage] = useState(false);
+  const boutonRenommer = useRef<HTMLButtonElement>(null);
   const detail = useQuery({ queryKey: ['ligne', id], queryFn: () => api.get<LigneDetail>(`/lignes/${id}`) });
   const historique = useQuery({
     queryKey: ['tarifs', id],
     queryFn: () => api.get<ChangementTarif[]>(`/admin/lignes/${id}/tarifs`),
   });
   const rafraichir = () => {
-    void qc.invalidateQueries({ queryKey: ['lignes'] });
-    void qc.invalidateQueries({ queryKey: ['villes'] });
-    void qc.invalidateQueries({ queryKey: ['ligne', id] });
-    void qc.invalidateQueries({ queryKey: ['tarifs', id] });
+    for (const cle of [['lignes'], ['villes'], ['ligne', id], ['tarifs', id]]) {
+      void qc.invalidateQueries({ queryKey: cle });
+    }
   };
+  const l = detail.data;
 
   return (
     <Etat requete={detail}>
-      {detail.data && (
-        <div className="carte fiche-ligne">
-          <header>
-            <h2>
-              {detail.data.nom} · {detail.data.sens === 'ALLER' ? 'Aller' : 'Retour'} · {detail.data.ville}
-            </h2>
-            <span className="pastille">{detail.data.active ? 'Active' : 'Inactive'}</span>
+      {l && (
+        <div className="fiche-ligne">
+          <header className="titre-detail">
+            <div>
+              <h2>{l.nom}</h2>
+              <p className="discret">
+                {l.sens === 'ALLER' ? 'Aller' : 'Retour'} · {l.ville} · {l.active ? 'Active' : 'Inactive'}
+              </p>
+              <p className="liens">
+                <Link to={`/statistiques?ligneId=${id}`}>Voir les statistiques de cette ligne</Link>
+                <BoutonGeojson id={id} nom={l.nom} />
+              </p>
+            </div>
+            <div className="actions">
+              <button
+                ref={boutonRenommer}
+                type="button"
+                className="secondaire"
+                aria-expanded={renommage}
+                onClick={() => setRenommage(!renommage)}
+              >
+                Renommer
+              </button>
+              <Activation ligne={l} onFait={rafraichir} />
+            </div>
           </header>
-          {detail.data.modification?.le && (
-            <p className="discret">
-              Dernière modification le {dateHeure(detail.data.modification.le)} par{' '}
-              {detail.data.modification.par ?? 'un compte supprimé'}
-            </p>
+          {renommage && (
+            <Renommage
+              ligne={l}
+              onFait={rafraichir}
+              fermer={() => {
+                setRenommage(false);
+                boutonRenommer.current?.focus();
+              }}
+            />
           )}
-          <p className="actions">
-            <Link to={`/statistiques?ligneId=${id}`}>Statistiques de cette ligne</Link>
-            <BoutonGeojson id={id} nom={detail.data.nom} />
-          </p>
-          <Renommage ligne={detail.data} onFait={rafraichir} />
-          <Tarifs ligne={detail.data} onFait={rafraichir} />
+          <Suspense fallback={<Chargement texte="Chargement de la carte…" />}>
+            <CarteLigne ligne={l} />
+          </Suspense>
+          <div className="deux-colonnes">
+            <Tarifs ligne={l} onFait={rafraichir} />
+            <Arrets ligne={l} onFait={rafraichir} />
+          </div>
           <Etat requete={historique}>
             <HistoriqueTarifs changements={historique.data ?? []} />
           </Etat>
-          <Arrets ligne={detail.data} onFait={rafraichir} />
-          <ActivationSuppression ligne={detail.data} onFait={rafraichir} onSupprimee={onSupprimee} />
-          <Suspense fallback={<p className="discret">Chargement de la carte…</p>}>
-            <CarteLigne ligne={detail.data} />
-          </Suspense>
+          <Suppression ligne={l} onDesactivee={rafraichir} />
+          {l.modification?.le && (
+            <p className="discret">
+              Dernière modification le {dateHeure(l.modification.le)} par{' '}
+              {l.modification.par ? telephoneLisible(l.modification.par) : 'un compte supprimé'}
+            </p>
+          )}
         </div>
       )}
     </Etat>
   );
 }
 
-function Renommage({ ligne, onFait }: { ligne: LigneDetail; onFait: () => void }) {
+function Renommage({
+  ligne,
+  onFait,
+  fermer,
+}: {
+  ligne: LigneDetail;
+  onFait: () => void;
+  fermer: () => void;
+}) {
   const api = useApi();
   const [nom, setNom] = useState(ligne.nom);
   const m = useMutation({
     mutationFn: () => api.patch(`/admin/lignes/${ligne.id}`, { nom: nom.trim() }),
-    onSuccess: onFait,
+    onSuccess: () => {
+      onFait();
+      fermer();
+    },
   });
   const valide = nom.trim().length >= 3 && nom.trim() !== ligne.nom;
   return (
     <form
-      className="formulaire"
+      className="renommage"
       aria-label="Renommer la ligne"
       onSubmit={(e) => {
         e.preventDefault();
         if (valide) m.mutate();
       }}
     >
-      <fieldset>
-        <legend>Nom de la ligne</legend>
-        <label>
-          Nom
-          <input value={nom} maxLength={120} onChange={(e) => setNom(e.target.value)} />
-        </label>
+      <label>
+        Nom
+        <input autoFocus value={nom} maxLength={120} onChange={(e) => setNom(e.target.value)} />
+      </label>
+      <div className="actions">
         <button type="submit" disabled={!valide || m.isPending}>
           Renommer
         </button>
-        <p className="discret">
-          L'import GeoJSON reconnaît une ligne par son nom : réimporter l'ancien fichier après un
-          renommage créerait une seconde ligne.
-        </p>
-      </fieldset>
+        <button type="button" className="secondaire" onClick={fermer}>
+          Annuler
+        </button>
+      </div>
+      <p className="discret">
+        L'import GeoJSON reconnaît une ligne par son nom : réimporter l'ancien fichier après un
+        renommage créerait une seconde ligne.
+      </p>
       <ErreurAction erreur={m.error} />
     </form>
   );
@@ -132,16 +176,13 @@ function Tarifs({ ligne, onFait }: { ligne: LigneDetail; onFait: () => void }) {
   }
 
   return (
-    <form className="formulaire" aria-label="Tarifs" onSubmit={envoyer}>
-      <fieldset>
-        <legend>Tarifs par place (EF-72)</legend>
+    <form className="tarifs" aria-label="Tarifs" onSubmit={envoyer}>
+      <h3>Tarifs par place</h3>
+      <p className="discret">Un changement ne touche pas les courses déjà demandées.</p>
+      <div className="champs">
         <label>
           Jour (DH)
           <input inputMode="decimal" value={jour} aria-invalid={!(j > 0)} onChange={(e) => setJour(e.target.value)} />
-        </label>
-        <label className="case">
-          <input type="checkbox" checked={avecNuit} onChange={(e) => setAvecNuit(e.target.checked)} />
-          Tarif de nuit
         </label>
         {avecNuit && (
           <label>
@@ -154,17 +195,20 @@ function Tarifs({ ligne, onFait }: { ligne: LigneDetail; onFait: () => void }) {
             />
           </label>
         )}
-        <button type="submit" disabled={!valide || m.isPending}>
-          Enregistrer les tarifs
-        </button>
-        <p className="discret">
-          Le tarif de nuit s'applique de 20 h à 6 h (heure UTC, hypothèse HR-18 à faire valider). Une
-          réservation garde le tarif en vigueur à sa création.
-        </p>
-        {n !== null && n > 0 && j > 0 && n < j && (
-          <p className="erreur">Attention : le tarif de nuit est plus bas que celui de jour.</p>
-        )}
-      </fieldset>
+      </div>
+      <label className="case">
+        <input type="checkbox" checked={avecNuit} onChange={(e) => setAvecNuit(e.target.checked)} />
+        Tarif de nuit
+      </label>
+      <p className="discret">
+        De 20 h à 6 h, heure UTC (hypothèse HR-18, à faire valider).
+      </p>
+      {n !== null && n > 0 && j > 0 && n < j && (
+        <p className="erreur">Attention : le tarif de nuit est plus bas que celui de jour.</p>
+      )}
+      <button type="submit" disabled={!valide || m.isPending}>
+        Enregistrer les tarifs
+      </button>
       {message && <p role="status">{message}</p>}
       <ErreurAction erreur={m.error} />
     </form>
@@ -172,180 +216,244 @@ function Tarifs({ ligne, onFait }: { ligne: LigneDetail; onFait: () => void }) {
 }
 
 function HistoriqueTarifs({ changements }: { changements: ChangementTarif[] }) {
-  if (changements.length === 0) return <p className="discret">Aucun changement de tarif enregistré.</p>;
-  return (
-    <table aria-label="Historique des tarifs">
+  return changements.length === 0 ? (
+    <p className="discret">Aucun changement de tarif enregistré.</p>
+  ) : (
+    <Tableau titre="Historique des tarifs" aria-label="Historique des tarifs">
       <thead>
         <tr>
-          <th>Date</th>
-          <th>Par</th>
-          <th>Jour</th>
-          <th>Nuit</th>
+          <th scope="col">Date</th>
+          <th scope="col">Jour</th>
+          <th scope="col">Nuit</th>
+          <th scope="col">Par</th>
         </tr>
       </thead>
       <tbody>
         {changements.map((c) => (
           <tr key={c.id}>
-            <td>{dateHeure(c.modifieLe)}</td>
-            <td>{c.modifiePar ?? 'script ou compte supprimé'}</td>
-            <td>
+            <th scope="row">{dateHeure(c.modifieLe)}</th>
+            <td data-libelle="Jour">
               {dh(c.ancienJourDh)} → {dh(c.nouveauJourDh)}
             </td>
-            <td>
+            <td data-libelle="Nuit">
               {dh(c.ancienNuitDh)} → {dh(c.nouveauNuitDh)}
+            </td>
+            <td data-libelle="Par">
+              {c.modifiePar ? telephoneLisible(c.modifiePar) : 'script ou compte supprimé'}
             </td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </Tableau>
   );
 }
 
 function Arrets({ ligne, onFait }: { ligne: LigneDetail; onFait: () => void }) {
+  const [ouvert, setOuvert] = useState<string | null>(null);
+  return (
+    <div>
+      <h3>Arrêts</h3>
+      <ol className="arrets" aria-label="Arrêts">
+        {ligne.arrets.map((a) => (
+          <li key={a.id}>
+            <span className="numero" aria-hidden="true">
+              {a.ordre}
+            </span>
+            {ouvert === a.id ? (
+              <RenommageArret arret={a} onFait={onFait} fermer={() => setOuvert(null)} />
+            ) : (
+              <>
+                <span className="nom">{a.nom}</span>
+                {a.abscisseM !== undefined && <span className="discret">{nombre(a.abscisseM, 0)} m</span>}
+                <button
+                  type="button"
+                  className="discret icone-seule"
+                  aria-label={`Renommer l'arrêt ${a.ordre}, ${a.nom}`}
+                  onClick={() => setOuvert(a.id)}
+                >
+                  <Icone nom="crayon" />
+                </button>
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function RenommageArret({
+  arret,
+  onFait,
+  fermer,
+}: {
+  arret: LigneDetail['arrets'][number];
+  onFait: () => void;
+  fermer: () => void;
+}) {
   const api = useApi();
-  const [noms, setNoms] = useState<Record<string, string>>({});
+  const [nom, setNom] = useState(arret.nom);
   const m = useMutation({
-    mutationFn: (v: { id: string; nom: string }) => api.patch(`/admin/arrets/${v.id}`, { nom: v.nom }),
-    onSuccess: (_, v) => {
-      setNoms((s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== v.id)));
+    mutationFn: () => api.patch(`/admin/arrets/${arret.id}`, { nom: nom.trim() }),
+    onSuccess: () => {
+      onFait();
+      fermer();
+    },
+  });
+  const valide = nom.trim().length >= 2 && nom.trim() !== arret.nom;
+  return (
+    <form
+      aria-label={`Renommer l'arrêt ${arret.ordre}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valide) m.mutate();
+      }}
+    >
+      <input
+        autoFocus
+        aria-label={`Nom de l'arrêt ${arret.ordre}`}
+        value={nom}
+        maxLength={120}
+        onChange={(e) => setNom(e.target.value)}
+      />
+      <button type="submit" disabled={!valide || m.isPending}>
+        Renommer
+      </button>
+      <button type="button" className="secondaire" onClick={fermer}>
+        Annuler
+      </button>
+      <ErreurAction erreur={m.error} />
+    </form>
+  );
+}
+
+function Activation({ ligne, onFait }: { ligne: LigneDetail; onFait: () => void }) {
+  const api = useApi();
+  const [confirmation, setConfirmation] = useState(false);
+  const activer = useMutation({
+    mutationFn: (active: boolean) => api.patch(`/admin/lignes/${ligne.id}`, { active }),
+    onSuccess: () => {
+      setConfirmation(false);
       onFait();
     },
   });
+  if (!ligne.active) {
+    return (
+      <>
+        <button
+          type="button"
+          className="secondaire"
+          disabled={activer.isPending}
+          onClick={() => activer.mutate(true)}
+        >
+          Réactiver
+        </button>
+        <ErreurAction erreur={activer.error} />
+      </>
+    );
+  }
   return (
     <>
-      <h3>Arrêts</h3>
-      <table aria-label="Arrêts">
-        <thead>
-          <tr>
-            <th>Ordre</th>
-            <th>Nom</th>
-            <th>Abscisse</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {ligne.arrets.map((a) => {
-            const saisi = noms[a.id] ?? a.nom;
-            const valide = saisi.trim().length >= 2 && saisi.trim() !== a.nom;
-            return (
-              <tr key={a.id}>
-                <td>{a.ordre}</td>
-                <td>
-                  <input
-                    aria-label={`Nom de l'arrêt ${a.ordre}`}
-                    value={saisi}
-                    maxLength={120}
-                    onChange={(e) => setNoms((s) => ({ ...s, [a.id]: e.target.value }))}
-                  />
-                </td>
-                <td>{a.abscisseM !== undefined ? `${a.abscisseM} m` : '—'}</td>
-                <td>
-                  <button
-                    type="button"
-                    className="secondaire"
-                    disabled={!valide || m.isPending}
-                    onClick={() => m.mutate({ id: a.id, nom: saisi.trim() })}
-                  >
-                    Renommer
-                  </button>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <ErreurAction erreur={m.error} />
+      <button
+        type="button"
+        className="danger"
+        onClick={() => {
+          activer.reset();
+          setConfirmation(true);
+        }}
+      >
+        Désactiver
+      </button>
+      {confirmation && (
+        <Confirmation
+          titre="Désactiver cette ligne ?"
+          texte={`« ${ligne.nom} » ne sera plus proposée aux clients ni aux chauffeurs. Son historique est gardé. Une ligne qui a des services ouverts ne peut pas être désactivée.`}
+          action="Désactiver la ligne"
+          enCours={activer.isPending}
+          surConfirmer={() => activer.mutate(false)}
+          surFermer={() => setConfirmation(false)}
+        >
+          <ServicesOuverts erreur={activer.error} />
+        </Confirmation>
+      )}
     </>
   );
 }
 
-function ActivationSuppression({
-  ligne,
-  onFait,
-  onSupprimee,
-}: {
-  ligne: LigneDetail;
-  onFait: () => void;
-  onSupprimee: () => void;
-}) {
+function Suppression({ ligne, onDesactivee }: { ligne: LigneDetail; onDesactivee: () => void }) {
   const api = useApi();
-  const [confirmation, setConfirmation] = useState<string | null>(null);
-  const activer = useMutation({
-    mutationFn: (active: boolean) => api.patch(`/admin/lignes/${ligne.id}`, { active }),
-    onSuccess: onFait,
-  });
+  const qc = useQueryClient();
+  const [saisie, setSaisie] = useState<string | null>(null);
   const supprimer = useMutation({
     mutationFn: () => api.supprimer(`/admin/lignes/${ligne.id}`),
+    // La liste d'abord : la fiche disparaît avec la ligne, sans redemander une ligne supprimée.
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['lignes'] }),
+        qc.invalidateQueries({ queryKey: ['villes'] }),
+      ]),
+  });
+  const desactiver = useMutation({
+    mutationFn: () => api.patch(`/admin/lignes/${ligne.id}`, { active: false }),
     onSuccess: () => {
-      onFait();
-      onSupprimee();
+      setSaisie(null);
+      onDesactivee();
     },
   });
-  const erreurSuppression = supprimer.error instanceof ErreurApi ? supprimer.error : null;
-  const utilisee = erreurSuppression?.code === 'LIGNE_UTILISEE';
+  const refus = supprimer.error instanceof ErreurApi ? supprimer.error : null;
+  const utilisee = refus?.code === 'LIGNE_UTILISEE';
 
   return (
-    <div className="formulaire">
-      <fieldset>
-        <legend>Activation et suppression</legend>
-        <button type="button" className="secondaire" disabled={activer.isPending} onClick={() => activer.mutate(!ligne.active)}>
-          {ligne.active ? 'Désactiver la ligne' : 'Réactiver la ligne'}
-        </button>
-        {confirmation === null ? (
-          <button type="button" className="secondaire" onClick={() => setConfirmation('')}>
-            Supprimer la ligne
-          </button>
-        ) : (
-          <>
-            <label>
-              Retapez « {ligne.nom} » pour confirmer la suppression définitive
-              <input value={confirmation} onChange={(e) => setConfirmation(e.target.value)} />
-            </label>
-            <button
-              type="button"
-              disabled={confirmation !== ligne.nom || supprimer.isPending}
-              onClick={() => supprimer.mutate()}
-            >
-              Supprimer définitivement
-            </button>
-            <button
-              type="button"
-              className="lien"
-              onClick={() => {
-                setConfirmation(null);
-                supprimer.reset();
-              }}
-            >
-              Annuler
-            </button>
-          </>
-        )}
-        <p className="discret">
-          Une ligne qui a déjà servi ne peut pas être supprimée, seulement désactivée. Une ligne qui a
-          des services ouverts ne peut pas être désactivée.
-        </p>
-      </fieldset>
-      <ServicesOuverts erreur={activer.error} />
-      {utilisee ? (
-        <p role="alert" className="erreur">
-          Cette ligne a déjà été utilisée ({String(erreurSuppression?.corps?.services ?? '?')} service(s)) : elle
-          ne peut pas être supprimée.{' '}
-          {ligne.active && (
-            <button
-              type="button"
-              className="lien"
-              onClick={() => {
-                supprimer.reset();
-                setConfirmation(null);
-                activer.mutate(false);
-              }}
-            >
-              La désactiver à la place
-            </button>
+    <div className="suppression">
+      <p className="discret">
+        Une ligne qui a déjà servi ne peut pas être supprimée, seulement désactivée.
+      </p>
+      <button
+        type="button"
+        className="danger"
+        onClick={() => {
+          supprimer.reset();
+          desactiver.reset();
+          setSaisie('');
+        }}
+      >
+        Supprimer la ligne
+      </button>
+      {saisie !== null && (
+        <Confirmation
+          titre="Supprimer cette ligne ?"
+          texte={`« ${ligne.nom} », ses arrêts et ses tarifs seront effacés. Cette action est définitive.`}
+          action="Supprimer définitivement"
+          bloquee={saisie !== ligne.nom || utilisee}
+          enCours={supprimer.isPending || desactiver.isPending}
+          erreur={utilisee ? null : supprimer.error}
+          surConfirmer={() => supprimer.mutate()}
+          surFermer={() => setSaisie(null)}
+        >
+          <label className="retaper">
+            Retapez « {ligne.nom} » pour confirmer
+            <input value={saisie} onChange={(e) => setSaisie(e.target.value)} />
+          </label>
+          {utilisee && (
+            <>
+              <p role="alert" className="erreur">
+                Cette ligne a déjà été utilisée ({String(refus?.corps?.services ?? '?')} service(s)) :
+                elle ne peut pas être supprimée.
+              </p>
+              {ligne.active && (
+                <button
+                  type="button"
+                  className="secondaire"
+                  disabled={desactiver.isPending}
+                  onClick={() => desactiver.mutate()}
+                >
+                  La désactiver à la place
+                </button>
+              )}
+            </>
           )}
-        </p>
-      ) : (
-        <ErreurAction erreur={supprimer.error} />
+          <ServicesOuverts erreur={desactiver.error} />
+        </Confirmation>
       )}
     </div>
   );

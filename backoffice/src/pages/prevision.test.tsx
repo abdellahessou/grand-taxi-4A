@@ -94,9 +94,11 @@ describe('affichage', () => {
 
   it('7 jours suivants : marqués « prévision », sans colonne de demande réelle', async () => {
     const s = await ouvrir(PREVISION);
+    await userEvent.click(await within(s).findByRole('button', { name: '7 jours suivants' }));
+    expect(within(s).queryByRole('region', { name: 'Semaine de test' })).toBeNull();
     const suite = await within(s).findByRole('region', { name: '7 jours suivants' });
     expect(within(suite).getByText('prévision')).toBeInTheDocument();
-    expect(within(suite).queryByText('Réel')).toBeNull();
+    expect(within(suite).queryByText('Simulé')).toBeNull();
     expect(cellules(within(suite).getByRole('row', { name: /^08 h/ }))).toEqual(['4,5', '1,0']);
   });
 

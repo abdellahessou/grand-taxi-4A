@@ -1,4 +1,5 @@
 import type { Role } from '../api/client';
+import type { NomIcone } from '../commun/Icone';
 
 /**
  * Entrées du menu selon le rôle (HR-9 / P5) : le support voit la modération, l'administrateur
@@ -8,22 +9,63 @@ import type { Role } from '../api/client';
 export interface EntreeMenu {
   chemin: string;
   libelle: string;
+  icone: NomIcone;
   roles: Role[];
 }
 
-export const MENU: EntreeMenu[] = [
-  { chemin: '/chauffeurs', libelle: 'Chauffeurs', roles: ['ADMIN'] },
-  { chemin: '/carte', libelle: 'Carte en direct', roles: ['ADMIN'] },
-  { chemin: '/echeances', libelle: 'Échéances', roles: ['ADMIN'] },
-  { chemin: '/lignes', libelle: 'Lignes et villes', roles: ['ADMIN'] },
-  { chemin: '/parametres', libelle: 'Paramètres', roles: ['ADMIN'] },
-  { chemin: '/statistiques', libelle: 'Statistiques', roles: ['ADMIN'] },
-  { chemin: '/signalements', libelle: 'Signalements', roles: ['ADMIN', 'SUPPORT'] },
-  { chemin: '/comptes', libelle: 'Comptes', roles: ['ADMIN', 'SUPPORT'] },
-  { chemin: '/evaluations', libelle: 'Évaluations', roles: ['ADMIN', 'SUPPORT'] },
-  { chemin: '/annulations', libelle: 'Annulations répétées', roles: ['ADMIN', 'SUPPORT'] },
-  // 6-B : en dernier, pour que la première entrée reste la page d'accueil du rôle.
-  { chemin: '/profil', libelle: 'Mon profil', roles: ['ADMIN', 'SUPPORT'] },
+export interface GroupeMenu {
+  titre: string;
+  entrees: EntreeMenu[];
+}
+
+const ADMIN: Role[] = ['ADMIN'];
+const TOUS: Role[] = ['ADMIN', 'SUPPORT'];
+
+const GROUPES: GroupeMenu[] = [
+  {
+    titre: 'Exploitation',
+    entrees: [
+      { chemin: '/carte', libelle: 'Carte en direct', icone: 'carte', roles: ADMIN },
+      { chemin: '/statistiques', libelle: 'Statistiques', icone: 'statistiques', roles: ADMIN },
+    ],
+  },
+  {
+    titre: 'Flotte',
+    entrees: [
+      { chemin: '/chauffeurs', libelle: 'Chauffeurs', icone: 'chauffeurs', roles: ADMIN },
+      { chemin: '/echeances', libelle: 'Échéances', icone: 'echeances', roles: ADMIN },
+      { chemin: '/lignes', libelle: 'Lignes et villes', icone: 'lignes', roles: ADMIN },
+    ],
+  },
+  {
+    titre: 'Modération',
+    entrees: [
+      { chemin: '/signalements', libelle: 'Signalements', icone: 'signalements', roles: TOUS },
+      { chemin: '/comptes', libelle: 'Comptes', icone: 'comptes', roles: TOUS },
+      { chemin: '/evaluations', libelle: 'Évaluations', icone: 'evaluations', roles: TOUS },
+      { chemin: '/annulations', libelle: 'Annulations répétées', icone: 'annulations', roles: TOUS },
+    ],
+  },
+  {
+    titre: 'Réglages',
+    entrees: [
+      { chemin: '/parametres', libelle: 'Paramètres', icone: 'parametres', roles: ADMIN },
+      { chemin: '/profil', libelle: 'Mon profil', icone: 'profil', roles: TOUS },
+    ],
+  },
 ];
 
-export const menuPour = (role: Role) => MENU.filter((e) => e.roles.includes(role));
+/** Groupes du menu pour ce rôle ; un groupe sans page pour lui n'apparaît pas. */
+export const groupesPour = (role: Role): GroupeMenu[] =>
+  GROUPES.map((g) => ({ ...g, entrees: g.entrees.filter((e) => e.roles.includes(role)) })).filter(
+    (g) => g.entrees.length > 0,
+  );
+
+/** Pages ouvertes à ce rôle, à plat. */
+export const menuPour = (role: Role): EntreeMenu[] => groupesPour(role).flatMap((g) => g.entrees);
+
+/**
+ * Première page après la connexion : la validation des chauffeurs pour l'administrateur, les
+ * signalements pour le support. Écrite ici, elle ne dépend plus de l'ordre du menu.
+ */
+export const accueil = (role: Role) => (role === 'ADMIN' ? '/chauffeurs' : '/signalements');

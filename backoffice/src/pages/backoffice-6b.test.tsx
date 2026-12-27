@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { ClientApi } from '../api/client';
@@ -24,7 +24,8 @@ describe('profil (6-B)', () => {
     expect(await screen.findByRole('heading', { name: 'Mon profil' })).toBeInTheDocument();
     expect(await screen.findByText('0600000002', { selector: 'dd' })).toBeInTheDocument();
     expect(screen.getByText('Support', { selector: 'dd' })).toBeInTheDocument();
-    expect(screen.getByText('03/11/2026 09:15')).toBeInTheDocument();
+    expect(screen.getByText('03/11/2026')).toBeInTheDocument();
+    expect(screen.getByText('Accès aux pages de modération')).toBeInTheDocument();
     expect(screen.queryByText(/courses/i)).toBeNull();
   });
 
@@ -169,8 +170,8 @@ function simLignes() {
 
 async function ouvrirFiche(sim: ApiSimulee) {
   rendreApp(clientConnecte(sim, ADMIN), '/lignes');
-  await userEvent.click(await screen.findByRole('button', { name: 'Agdal → Hay Riad' }));
-  return screen.findByRole('heading', { name: /Agdal → Hay Riad · Aller · Rabat/ });
+  await userEvent.click(await screen.findByRole('button', { name: /^Agdal → Hay Riad/ }));
+  return screen.findByRole('heading', { name: 'Agdal → Hay Riad' });
 }
 
 describe('fiche d’une ligne (6-B)', () => {
@@ -206,17 +207,19 @@ describe('fiche d’une ligne (6-B)', () => {
       .sur('PATCH /admin/lignes/l-1', { id: 'l-1', nom: 'Agdal → Riad', active: true })
       .sur('PATCH /admin/arrets/a-2', { id: 'a-2', ligneId: 'l-1', nom: 'Hay Riad (Mahaj)' });
     await ouvrirFiche(sim);
+    await userEvent.click(screen.getByRole('button', { name: 'Renommer' }));
     const f = within(screen.getByRole('form', { name: 'Renommer la ligne' }));
     await userEvent.clear(f.getByLabelText('Nom'));
     await userEvent.type(f.getByLabelText('Nom'), 'Agdal → Riad');
     await userEvent.click(f.getByRole('button', { name: 'Renommer' }));
     expect(sim.appelsA('PATCH', '/admin/lignes/l-1')[0]!.corps).toEqual({ nom: 'Agdal → Riad' });
 
-    const arrets = within(screen.getByRole('table', { name: 'Arrêts' }));
+    const arrets = within(screen.getByRole('list', { name: 'Arrêts' }));
+    await userEvent.click(arrets.getByRole('button', { name: "Renommer l'arrêt 2, Hay Riad" }));
     const champ = arrets.getByLabelText("Nom de l'arrêt 2");
     await userEvent.clear(champ);
     await userEvent.type(champ, 'Hay Riad (Mahaj)');
-    await userEvent.click(arrets.getAllByRole('button', { name: 'Renommer' })[1]!);
+    await userEvent.click(arrets.getByRole('button', { name: 'Renommer' }));
     expect(sim.appelsA('PATCH', '/admin/arrets/a-2')[0]!.corps).toEqual({ nom: 'Hay Riad (Mahaj)' });
   });
 
@@ -230,6 +233,7 @@ describe('fiche d’une ligne (6-B)', () => {
       },
     });
     await ouvrirFiche(sim);
+    await userEvent.click(screen.getByRole('button', { name: 'Désactiver' }));
     await userEvent.click(screen.getByRole('button', { name: 'Désactiver la ligne' }));
     const alerte = await screen.findByRole('alert');
     expect(alerte).toHaveTextContent('1 taxi(s) sont encore en service');
@@ -259,14 +263,18 @@ describe('fiche d’une ligne (6-B)', () => {
   });
 
   it('suppression réussie : la fiche se ferme', async () => {
-    const sim = simLignes().sur('DELETE /admin/lignes/l-1', { statut: 204 });
+    const sim = simLignes();
+    sim.sur('DELETE /admin/lignes/l-1', () => {
+      sim.sur('GET /lignes', []);
+      return { statut: 204 };
+    });
     await ouvrirFiche(sim);
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer la ligne' }));
     await userEvent.type(screen.getByLabelText(/Retapez/), 'Agdal → Hay Riad');
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer définitivement' }));
-    await screen.findByRole('heading', { name: 'Lignes et villes' });
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Tarifs' })).toBeNull());
     expect(sim.appelsA('DELETE', '/admin/lignes/l-1')).toHaveLength(1);
-    expect(screen.queryByRole('form', { name: 'Tarifs' })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('lien vers les statistiques filtrées sur la ligne', async () => {
@@ -281,7 +289,7 @@ describe('fiche d’une ligne (6-B)', () => {
       parCreneau: [],
     });
     rendreApp(clientConnecte(sim, ADMIN), '/lignes');
-    await userEvent.click(await screen.findByRole('link', { name: 'Statistiques de Agdal → Hay Riad' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Voir les statistiques de cette ligne' }));
     await screen.findByRole('heading', { name: 'Statistiques' });
     expect(sim.appelsA('GET', '/admin/statistiques').at(-1)!.chemin).toContain('ligneId=l-1');
     expect(await screen.findByRole('combobox', { name: 'Ligne' })).toHaveValue('l-1');

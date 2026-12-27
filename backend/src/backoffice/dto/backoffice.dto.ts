@@ -15,8 +15,8 @@ import {
 
 const ROLES = ['CLIENT', 'CHAUFFEUR', 'ADMIN', 'SUPPORT'] as const;
 
-/** EF-32 : recherche d'un compte par une partie du téléphone. */
-export class FiltreUtilisateursDto {
+/** EF-32 : recherche d'un compte par une partie du téléphone ou du nom, et par rôle. */
+export class RechercheUtilisateursDto {
   @IsOptional()
   @IsString()
   @MaxLength(20)
@@ -24,8 +24,20 @@ export class FiltreUtilisateursDto {
   telephone?: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  nom?: string;
+
+  @IsOptional()
   @IsIn(ROLES)
   role?: (typeof ROLES)[number];
+}
+
+/** Même recherche, limitée aux comptes suspendus ou actifs. */
+export class FiltreUtilisateursDto extends RechercheUtilisateursDto {
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  suspendu?: 'true' | 'false';
 }
 
 export const STATUTS_SIGNALEMENT = ['OUVERT', 'TRAITE', 'CLASSE'] as const;
@@ -42,7 +54,24 @@ export class StatutSignalementDto {
   statut!: StatutSignalement;
 }
 
-export class FiltreEvaluationsDto {
+/** EF-33 : une note, et une partie du téléphone du client ou du chauffeur. */
+export class RechercheEvaluationsDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  note?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  @Matches(/^\+?\d*$/, { message: 'telephone : chiffres seulement' })
+  telephone?: string;
+}
+
+/** Même recherche, limitée aux évaluations masquées ou visibles. */
+export class FiltreEvaluationsDto extends RechercheEvaluationsDto {
   @IsOptional()
   @IsIn(['true', 'false'])
   masquee?: 'true' | 'false';

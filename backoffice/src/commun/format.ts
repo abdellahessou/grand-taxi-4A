@@ -9,6 +9,40 @@ export function dateHeure(iso: string | null): string {
   return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
 
+/** Jour seul, au format 27/12/2026 (date ou date et heure ISO). */
+export const jour = (iso: string | null) => dateHeure(iso).slice(0, 10);
+
+/** « 27/12/2026 à 17:20 », ou « 27/12 à 17:20 » dans une liste. */
+export function jourEtHeure(iso: string, court = false): string {
+  const [j = '', h = ''] = dateHeure(iso).split(' ');
+  return `${court ? j.slice(0, 5) : j} à ${h}`;
+}
+
+/** Texte en minuscules et sans accents, pour chercher dans une liste déjà chargée. */
+export const sansAccents = (texte: string) =>
+  texte
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/** Partie d'une personne que l'API peut laisser vide : compte créé sans nom, ou anonymisé. */
+export interface Personne {
+  prenom?: string | null;
+  nom?: string | null;
+  telephone: string | null;
+}
+
+/** « Salma Bennani », ou une chaîne vide si le compte n'a ni prénom ni nom. */
+export const nomComplet = (p: Omit<Personne, 'telephone'>): string =>
+  [p.prenom, p.nom]
+    .map((x) => x?.trim())
+    .filter(Boolean)
+    .join(' ');
+
+/** « 1 compte », « 3 comptes », « 2 197 demandes ». */
+export const quantite = (n: number, un: string, plusieurs = `${un}s`) =>
+  `${nombre(n, 0)} ${n > 1 ? plusieurs : un}`;
+
 /** Nombre avec la virgule décimale française ; [decimales] fixe leur nombre. */
 export const nombre = (n: number, decimales: number) =>
   n.toLocaleString('fr-FR', { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
@@ -22,6 +56,12 @@ export function heure(iso: string): string {
 export function duree(s: number): string {
   if (s < 60) return `${s} s`;
   return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
+}
+
+/** « +212600000008 » devient « +212 600 00 00 08 » ; un autre format reste tel quel. */
+export function telephoneLisible(telephone: string | null): string {
+  if (!telephone) return '—';
+  return telephone.replace(/^(\+212)(\d{3})(\d{2})(\d{2})(\d{2})$/, '$1 $2 $3 $4 $5');
 }
 
 export const LIBELLES_STATUT: Record<string, string> = {

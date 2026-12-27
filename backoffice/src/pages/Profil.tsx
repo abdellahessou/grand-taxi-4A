@@ -2,11 +2,17 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Profil } from '../api/types';
 import { useApi, useSession } from '../auth/session';
+import { Avatar, initiales } from '../commun/Avatar';
+import { EnTetePage } from '../commun/EnTetePage';
 import { Etat } from '../commun/Etat';
-import { dateHeure } from '../commun/format';
+import { jour, nomComplet, telephoneLisible } from '../commun/format';
 import { FormulaireMotDePasse } from '../commun/FormulaireMotDePasse';
+import { Icone } from '../commun/Icone';
 
-const ROLES: Record<string, string> = { ADMIN: 'Administrateur', SUPPORT: 'Support' };
+const ROLES: Record<string, { nom: string; acces: string }> = {
+  ADMIN: { nom: 'Administrateur', acces: 'Accès à toutes les pages' },
+  SUPPORT: { nom: 'Support', acces: 'Accès aux pages de modération' },
+};
 
 /**
  * 6-B : profil de l'ADMIN et du SUPPORT (GET /moi). Téléphone, rôle, date de création,
@@ -19,34 +25,61 @@ export function PageProfil() {
   const [message, setMessage] = useState<string | null>(null);
   const profil = useQuery({ queryKey: ['moi'], queryFn: () => api.get<Profil>('/moi') });
 
+  const p = profil.data;
+  const role = p && (ROLES[p.role] ?? { nom: p.role, acces: '' });
+  const nom = p && (nomComplet(p) || role!.nom);
+
   return (
     <section>
-      <h1>Mon profil</h1>
-      <Etat requete={profil}>
-        {profil.data && (
-          <dl className="profil">
-            {(profil.data.prenom || profil.data.nom) && (
+      <EnTetePage titre="Mon profil">Vos informations et votre mot de passe.</EnTetePage>
+      <div className="profil">
+        <div className="carte">
+          <Etat requete={profil}>
+            {p && (
               <>
-                <dt>Nom</dt>
-                <dd>{[profil.data.prenom, profil.data.nom].filter(Boolean).join(' ')}</dd>
+                <div className="qui">
+                  <Avatar jaune texte={initiales(p.prenom, p.nom) || role!.nom.charAt(0)} />
+                  <div>
+                    <h2>{nom}</h2>
+                    <span className="aide">{role!.acces}</span>
+                  </div>
+                </div>
+                <dl>
+                  <div>
+                    <dt>Téléphone</dt>
+                    <dd>{telephoneLisible(p.telephone)}</dd>
+                  </div>
+                  <div>
+                    <dt>Compte créé le</dt>
+                    <dd>{jour(p.creeLe)}</dd>
+                  </div>
+                  <div>
+                    <dt>Rôle</dt>
+                    <dd>{role!.nom}</dd>
+                  </div>
+                </dl>
               </>
             )}
-            <dt>Téléphone</dt>
-            <dd>{profil.data.telephone}</dd>
-            <dt>Rôle</dt>
-            <dd>{ROLES[profil.data.role] ?? profil.data.role}</dd>
-            <dt>Compte créé le</dt>
-            <dd>{dateHeure(profil.data.creeLe)}</dd>
-          </dl>
-        )}
-      </Etat>
-      <FormulaireMotDePasse
-        onSucces={() => setMessage('Mot de passe changé. Vos autres sessions ont été fermées.')}
-      />
-      {message && <p role="status">{message}</p>}
-      <button type="button" className="secondaire" onClick={() => void deconnecter()}>
-        Se déconnecter
-      </button>
+          </Etat>
+          <button type="button" className="secondaire" onClick={() => void deconnecter()}>
+            <Icone nom="deconnexion" />
+            Se déconnecter
+          </button>
+        </div>
+        <div className="carte">
+          <FormulaireMotDePasse
+            onSucces={() => setMessage('Mot de passe changé. Vos autres sessions ont été fermées.')}
+          >
+            <h2>Changer le mot de passe</h2>
+          </FormulaireMotDePasse>
+          {message && (
+            <p role="status" className="reussite">
+              <Icone nom="valide" />
+              {message}
+            </p>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

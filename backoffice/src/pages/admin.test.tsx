@@ -1,10 +1,12 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChauffeurDossier, Parametre, Statistiques } from '../api/types';
 import { ADMIN, ApiSimulee, clientConnecte } from '../test/api-simulee';
 import { rendreApp } from '../test/rendu';
-import { creneaux } from './Statistiques';
+import { correspond } from './Chauffeurs';
+import { enCours, pointes } from './graphiques';
+import { creneaux, periode } from './Statistiques';
 
 // Leaflet a besoin d'un vrai navigateur : la carte est remplacée par un témoin.
 vi.mock('./CarteLigne', () => ({
@@ -43,10 +45,42 @@ describe('Chauffeurs (EF-27)', () => {
     rendreApp(clientConnecte(sim, ADMIN), '/chauffeurs');
     await userEvent.click(await screen.findByRole('button', { name: 'Valider le chauffeur 0622222222' }));
     await userEvent.click(screen.getByRole('button', { name: 'Refuser le véhicule 12345-A-1' }));
+    expect(sim.appelsA('PATCH', '/admin/vehicules/v-1/statut')).toHaveLength(0);
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Refuser' }),
+    );
     expect(sim.appelsA('PATCH', '/admin/chauffeurs/ch-1/statut')[0]!.corps).toEqual({ statut: 'VALIDE' });
     expect(sim.appelsA('PATCH', '/admin/vehicules/v-1/statut')[0]!.corps).toEqual({ statut: 'REFUSE' });
     // L'agrément déjà validé n'offre plus que le refus.
     expect(screen.queryByRole('button', { name: "Valider l'agrément AG-9" })).toBeNull();
+  });
+
+  it('cherche, filtre par statut et ouvre le dossier choisi', async () => {
+    const sim = new ApiSimulee().sur('GET /admin/chauffeurs', [
+      DOSSIER,
+      { ...DOSSIER, id: 'ch-2', telephone: '+212633333333', prenom: 'Hélène', nom: 'Çelik', cin: 'AB12', statut: 'VALIDE', vehicules: [] },
+    ]);
+    rendreApp(clientConnecte(sim, ADMIN), '/chauffeurs');
+    const liste = within(await screen.findByRole('group', { name: 'Liste des chauffeurs' }));
+    expect(screen.getByRole('region', { name: 'Dossier de 0622222222' })).toBeInTheDocument();
+    await userEvent.click(liste.getByRole('button', { name: /Hélène Çelik/ }));
+    expect(screen.getByRole('region', { name: 'Dossier de Hélène Çelik' })).toBeInTheDocument();
+
+    await userEvent.type(screen.getByRole('searchbox'), 'celik helene');
+    expect(liste.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Tous 1' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'En attente 0' }));
+    expect(screen.getByText('Aucun dossier.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['142', true],
+    ['14', false],
+    ['06 22 22', true],
+    ['', true],
+    ['%', false],
+  ])('recherche « %s »', (saisie, attendu) => {
+    expect(correspond(DOSSIER, saisie)).toBe(attendu);
   });
 });
 
@@ -70,12 +104,21 @@ describe('Paramètres (EF-29, D8 a)', () => {
     expect(await screen.findByText(/Dernière modification : 15\/12\/2026 08:30 par 0600000001/)).toBeInTheDocument();
     expect(screen.queryByText(/detour_max_s/)).toBeNull();
     const champ = screen.getByRole('spinbutton');
+    const curseur = screen.getByRole('slider');
     const bouton = screen.getByRole('button', { name: 'Enregistrer' });
-    await userEvent.clear(champ);
-    await userEvent.type(champ, '121');
+    // Valeur inchangée : rien à enregistrer.
     expect(bouton).toBeDisabled();
     await userEvent.clear(champ);
+    expect(bouton).toBeDisabled();
+    await userEvent.type(champ, '121');
+    expect(bouton).toBeDisabled();
+    expect(screen.getByText('Un nombre entier de 15 à 120 s.')).toBeInTheDocument();
+    // Le curseur et le champ sont liés, dans les deux sens.
+    fireEvent.change(curseur, { target: { value: '60' } });
+    expect(champ).toHaveValue(60);
+    await userEvent.clear(champ);
     await userEvent.type(champ, '45');
+    expect(curseur).toHaveValue('45');
     await userEvent.click(bouton);
     expect(sim.appelsA('PATCH', '/admin/parametres/')[0]!.corps).toEqual({ valeur: 45 });
   });
@@ -186,10 +229,40 @@ describe('Statistiques (EF-30, D7 a)', () => {
     rendreApp(clientConnecte(sim, ADMIN), '/statistiques');
     const mention = await screen.findByRole('note');
     expect(mention).toHaveTextContent(
-      'Données simulées : 1020 de ces 1023 demandes viennent du simulateur, pas de vrais clients.',
+      'Données simulées : 1 020 de ces 1 023 demandes viennent du simulateur, pas de vrais clients.',
     );
     expect(screen.getByText('10,5 %')).toBeInTheDocument();
     expect(screen.getByText('24 (9,9 %)')).toBeInTheDocument();
+  });
+
+  it('aucune demande : pas de taux inventé ni de graphique vide', async () => {
+    const sim = new ApiSimulee()
+      .sur('GET /lignes', [])
+      .sur('GET /admin/statistiques', { ...STATS, total: 0, tauxRefus: 0, parLigne: [], parCreneau: [] });
+    rendreApp(clientConnecte(sim, ADMIN), '/statistiques');
+    expect(await screen.findByText('Aucune demande sur la période.')).toBeInTheDocument();
+    expect(screen.getAllByText('—')).toHaveLength(3);
+    expect(screen.queryByRole('heading', { name: 'Demandes par heure' })).toBeNull();
+  });
+
+  it('période écrite en toutes lettres, sans répéter le mois ni l’année', () => {
+    expect(periode('2026-12-14', '2026-12-20')).toBe('Du lundi 14 au dimanche 20 décembre 2026, heure de Rabat');
+    expect(periode('2026-12-28', '2027-01-03')).toBe(
+      'Du lundi 28 décembre 2026 au dimanche 3 janvier 2027, heure de Rabat',
+    );
+    expect(periode('2026-12-20', '2026-12-20')).toBe('Le dimanche 20 décembre 2026, heure de Rabat');
+    expect(periode('', '2026-12-20')).toMatch(/Choisissez/);
+  });
+
+  it('heures les plus chargées : calculées, rien si trop d’égalités', () => {
+    const c = creneaux(STATS);
+    expect(pointes(c)).toEqual(['08h', '09h']);
+    expect(pointes(c.map((x) => ({ ...x, reservations: 0 })))).toEqual([]);
+    expect(pointes(c.map((x) => ({ ...x, reservations: 2 })))).toEqual([]);
+  });
+
+  it('une demande encore ouverte complète la barre de sa ligne', () => {
+    expect(enCours(STATS.parLigne[0]!)).toBe(1);
   });
 
   it('EF-62 : chargement en échec, « Réessayer » affiche le chargement puis le contenu', async () => {
@@ -229,10 +302,11 @@ describe('Lignes et villes (EF-28)', () => {
       .sur('GET /lignes/l-1', { ...ligne, trace: { type: 'LineString', coordinates: [] }, arrets: [] })
       .sur('PATCH /admin/lignes/l-1', { id: 'l-1', active: false });
     rendreApp(clientConnecte(sim, ADMIN), '/lignes');
-    expect(await screen.findByText(/4 ligne\(s\) active\(s\) sur 4/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Désactiver' }));
-    expect(sim.appelsA('PATCH', '/admin/lignes/l-1')[0]!.corps).toEqual({ active: false });
-    await userEvent.click(screen.getByRole('button', { name: 'Agdal → Hay Riad' }));
+    expect(await screen.findByText('4 lignes actives sur 4')).toBeInTheDocument();
     expect(await screen.findByText('carte de Agdal → Hay Riad')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Désactiver' }));
+    expect(sim.appelsA('PATCH', '/admin/lignes/l-1')).toHaveLength(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Désactiver la ligne' }));
+    expect(sim.appelsA('PATCH', '/admin/lignes/l-1')[0]!.corps).toEqual({ active: false });
   });
 });

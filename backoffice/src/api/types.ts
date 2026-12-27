@@ -171,6 +171,13 @@ export interface Compte {
   creeLe: string;
 }
 
+/** EF-32 : nombres de comptes de la même recherche, sans la limite de 50 de la liste. */
+export interface CompteursComptes {
+  total: number;
+  actifs: number;
+  suspendus: number;
+}
+
 /** RM-20 : réponse de la création d'un chauffeur et de la réinitialisation par le support. */
 export interface MotDePasseTemporaire {
   motDePasseTemporaire: string;
@@ -211,6 +218,18 @@ export interface Echeance {
 
 export type StatutSignalement = 'OUVERT' | 'TRAITE' | 'CLASSE';
 
+/** Client ou chauffeur d'un signalement. Prénom et nom sont vides pour un compte sans nom. */
+export interface PersonneSuivie {
+  id: string;
+  telephone: string;
+  prenom?: string | null;
+  nom?: string | null;
+  suspendu: boolean;
+}
+
+/** Nombre de signalements par statut, sans la limite de 200 de la liste. */
+export type CompteursSignalements = Record<'total' | StatutSignalement, number>;
+
 export interface Signalement {
   id: string;
   motif: string;
@@ -219,8 +238,8 @@ export interface Signalement {
   creeLe: string;
   traiteLe: string | null;
   traitePar: string | null;
-  auteur: { id: string; telephone: string; suspendu: boolean };
-  chauffeur: { id: string; chauffeurId: string; telephone: string; suspendu: boolean };
+  auteur: PersonneSuivie;
+  chauffeur: PersonneSuivie & { chauffeurId: string };
 }
 
 export interface Evaluation {
@@ -229,13 +248,32 @@ export interface Evaluation {
   masquee: boolean;
   creeLe: string;
   clientTelephone: string;
+  clientPrenom: string | null;
+  clientNom: string | null;
   ligneNom: string;
-  chauffeur: { id: string; telephone: string; noteMoyenne: number | null };
+  chauffeur: {
+    id: string;
+    telephone: string;
+    prenom: string | null;
+    nom: string | null;
+    noteMoyenne: number | null;
+  };
+}
+
+/** GET /admin/evaluations/resume : la moyenne et la répartition ne comptent que les notes visibles. */
+export interface ResumeEvaluations {
+  total: number;
+  visibles: number;
+  masquees: number;
+  moyenne: number | null;
+  repartition: Record<'1' | '2' | '3' | '4' | '5', number>;
 }
 
 export interface ClientAnnulations {
   utilisateurId: string;
   telephone: string;
+  prenom: string | null;
+  nom: string | null;
   suspendu: boolean;
   annulations: number;
   derniere: string | null;
