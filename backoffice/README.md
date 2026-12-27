@@ -5,7 +5,9 @@ groupé par thème ; sous 820 px de large, il s'ouvre avec un bouton. Un tableau
 de large montre une carte par ligne. Les couleurs sont celles des applications mobiles, en variables dans
 `src/styles.css`. La police Inter est servie avec le site, sans appel à Google (licence :
 `src/assets/inter/OFL.txt`). Pas de bibliothèque de composants : ceux du projet sont dans
-`src/commun/`.
+`src/commun/`. Chauffeurs, Signalements et Lignes ont la même mise en page (`ListeDetail.tsx`) : liste à
+gauche, détail à droite ; sans la place pour deux colonnes, le détail s'ouvre après un appui, avec un
+retour à la liste.
 
 ## Lancer
 
@@ -27,13 +29,13 @@ refresh token est révoqué aussitôt.
 
 | Écran | ADMIN | SUPPORT | Réf. |
 |---|---|---|---|
-| Chauffeurs : validation du chauffeur, du véhicule et de l'agrément | oui | | EF-27 |
-| Carte en direct (6-D) : taxis en service, état, places libres, ancienneté de la position ; filtre par ligne, compteur par état, fiche du taxi | oui | | EF-70, RM-25 |
-| Lignes et villes : carte OpenStreetMap, import GeoJSON, activation ; fiche d'une ligne (6-B) : tarifs et historique, renommage de la ligne et des arrêts, suppression, export GeoJSON, lien vers les statistiques | oui | | EF-28, EF-72, EF-80 à EF-83 |
+| Chauffeurs : recherche, filtre par statut, dossier à droite de la liste ; validation du chauffeur, du véhicule et de l'agrément, refus avec confirmation | oui | | EF-27 |
+| Carte en direct (6-D) : taxis en service, état, places libres, ancienneté de la position ; filtre par ligne, compteur par état, taxis à surveiller d'abord, pause, fiche du taxi | oui | | EF-70, RM-25 |
+| Lignes et villes : carte OpenStreetMap, import GeoJSON, désactivation avec confirmation ; fiche d'une ligne (6-B) : tarifs et historique, renommage de la ligne et des arrêts, suppression, export GeoJSON, lien vers les statistiques | oui | | EF-28, EF-72, EF-80 à EF-83 |
 | Paramètres : 3 seuils bornés, dernière modification (qui, quand) | oui | | EF-29 |
 | Statistiques : chiffres clés, demandes par heure, résultat des demandes par ligne (graphique et tableau) | oui | | EF-30 |
 | Prévision de la demande (6-E), dans la page Statistiques : courbe de la semaine de test (demande simulée et prévision) ou des 7 jours suivants, choix du jour, tableau par heure, MAE du modèle et des deux références | oui | | EF-45 |
-| Signalements : historique de la course, suspension, traité ou classé | oui | oui | EF-31 |
+| Signalements : filtre par statut avec compteurs, client et chauffeur, historique de la course, suspension avec confirmation, traité ou classé | oui | oui | EF-31 |
 | Comptes : recherche par nom ou téléphone, filtres par type et par état avec compteurs, suspension avec confirmation, mot de passe temporaire | oui | oui | EF-32 |
 | Évaluations : masquer ou réafficher | oui | oui | EF-33 |
 | Annulations répétées (seuil en hypothèse) | oui | oui | EF-34 |

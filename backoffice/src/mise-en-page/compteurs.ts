@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Role } from '../api/client';
-import type { Echeance, Signalement } from '../api/types';
+import type { CompteursSignalements, Echeance } from '../api/types';
 import { useApi } from '../auth/session';
 
 /**
@@ -12,8 +12,8 @@ import { useApi } from '../auth/session';
 export function useCompteurs(role: Role): Record<string, number | undefined> {
   const api = useApi();
   const signalements = useQuery({
-    queryKey: ['signalements', 'OUVERT'],
-    queryFn: () => api.get<Signalement[]>('/admin/signalements?statut=OUVERT'),
+    queryKey: ['signalements', 'compteurs'],
+    queryFn: () => api.get<CompteursSignalements>('/admin/signalements/compteurs'),
   });
   const echeances = useQuery({
     queryKey: ['echeances'],
@@ -21,7 +21,7 @@ export function useCompteurs(role: Role): Record<string, number | undefined> {
     enabled: role === 'ADMIN',
   });
   return {
-    '/signalements': signalements.data?.length,
+    '/signalements': signalements.data?.OUVERT,
     '/echeances': echeances.data?.length,
   };
 }

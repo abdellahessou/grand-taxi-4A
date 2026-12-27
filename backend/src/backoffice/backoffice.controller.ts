@@ -51,6 +51,12 @@ export class BackofficeController {
   }
 
   @Roles('ADMIN', 'SUPPORT')
+  @Get('signalements/compteurs')
+  compteursSignalements() {
+    return this.bo.compteursSignalements();
+  }
+
+  @Roles('ADMIN', 'SUPPORT')
   @Patch('signalements/:id')
   traiter(
     @Param('id', ParseUUIDPipe) id: string,

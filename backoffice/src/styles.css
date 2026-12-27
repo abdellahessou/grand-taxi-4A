@@ -293,6 +293,8 @@ p > .pastille { margin-left: 8px; }
 .confirmation h2 { margin: 0; }
 .confirmation > p { margin: 4px 0 18px; font-size: 14px; }
 .confirmation > p:not(.erreur) { color: var(--discret); }
+.confirmation > div.erreur { margin-top: 12px; }
+.confirmation > .erreur p, .confirmation > .erreur ul { margin: 0 0 4px; }
 .confirmation > .actions { display: flex; justify-content: flex-end; margin-top: 18px; }
 
 /* ---------- Connexion ---------- */
@@ -338,9 +340,6 @@ p > .pastille { margin-left: 8px; }
 .legende-graphique { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; padding: 0; font-size: 13px; color: var(--neutre); }
 .legende-graphique li { display: flex; align-items: center; gap: 7px; }
 .legende-graphique li > span { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgb(17 19 23 / 18%); }
-.villes { padding-left: 20px; }
-.import { margin: 8px 0 16px; }
-.historique ol { margin: 8px 0 0; padding-left: 20px; }
 
 .formulaire fieldset {
   display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; min-width: 0;
@@ -367,17 +366,119 @@ section > .formulaire:not(.carte) fieldset { background: var(--surface); }
   border: 1px solid var(--bord); border-radius: 10px;
 }
 
+/* ---------- Liste à gauche, détail à droite ---------- */
+.liste-detail { container: liste-detail / inline-size; }
+.colonnes { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.liste, .surveiller, .panneau {
+  min-width: 0; background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon-carte);
+}
+/* La liste défile seule quand elle est longue : le détail reste en face. */
+.liste { position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.liste section > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 12px; padding: 16px 18px; border-bottom: 1px solid var(--bord-ligne); }
+.liste section > header h2, .surveiller h2 { margin: 0; }
+.liste section > header span { color: var(--discret); font-size: 14px; }
+.liste button, .surveiller button {
+  display: flex; justify-content: flex-start; gap: 10px; width: 100%; min-height: 66px; padding: 10px 14px;
+  border: 0; border-bottom: 1px solid var(--bord-ligne); border-radius: 0;
+  background: var(--surface); color: var(--texte); font-size: 15px; font-weight: 400; text-align: left;
+}
+.liste section:last-child button:last-child { border-bottom: 0; }
+.liste button:hover:not(:disabled), .surveiller button:hover:not(:disabled) { background: var(--survol); border-color: var(--bord-ligne); }
+.liste button[aria-pressed='true'], .surveiller button[aria-pressed='true'] { background: var(--bleu-pale); }
+.liste button:focus-visible, .surveiller button:focus-visible { outline-offset: -3px; }
+.liste button[aria-pressed='true'] .avatar { background: var(--surface); }
+.liste .texte, .surveiller .texte { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.liste strong, .surveiller strong { display: block; font-weight: 600; }
+.liste small, .surveiller small { display: block; font-size: 13px; color: var(--discret); }
+.liste .pied, .surveiller .pied { margin: 0; padding: 13px 16px; color: var(--discret); font-size: 14px; }
+.liste .pied { border-top: 1px solid var(--bord-ligne); }
+.surveiller { overflow: hidden; }
+.surveiller h2 { padding: 18px 20px 12px; }
+.surveiller button { min-height: 58px; padding: 8px 16px; }
+.surveiller .places { font-size: 14px; font-weight: 600; }
+
+.panneau { padding: 22px 24px; }
+.titre-detail h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.panneau h3 { margin: 0; font-size: 17px; }
+.panneau .retour { display: none; }
+.titre-detail { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; padding-bottom: 18px; }
+.titre-detail > div:not(.actions) { flex: 1 1 200px; min-width: 0; }
+.titre-detail p { margin: 0; }
+.titre-detail .liens { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 4px; }
+.liens button.lien { font-size: 15px; font-weight: 400; }
+
+/* Dossier d'un chauffeur : une partie par pièce à valider. */
+.piece { padding: 18px 0; border-top: 1px solid var(--bord-ligne); }
+.piece > header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.piece > header h3 { flex: 1 1 160px; font-size: 16px; }
+.piece dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 14px 20px; margin: 14px 0 0; }
+.piece dt { font-size: 13px; color: var(--discret); }
+.piece dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.note-info { display: flex; gap: 10px; align-items: center; margin: 4px 0 0; padding: 14px 16px; border-radius: 10px; background: var(--bleu-pale); color: var(--bleu); font-size: 14px; }
+
+/* Signalement : les deux personnes, puis l'historique de la course. */
+.personnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; margin-bottom: 22px; }
+.personnes > div { min-width: 0; padding: 14px 16px; border-radius: 10px; background: var(--fond); }
+.personnes small { display: block; margin-bottom: 8px; font-size: 13px; color: var(--discret); }
+.personnes .pastille { margin-top: 10px; }
+.panneau h3 + .discret { margin: 2px 0 0; }
+.chronologie { list-style: none; margin: 14px 0 0; padding: 0; }
+.chronologie li { position: relative; display: flex; gap: 14px; padding: 0 0 16px 26px; }
+.chronologie li::before { content: ''; position: absolute; left: 0; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--bleu); }
+.chronologie li:not(:last-child)::after { content: ''; position: absolute; left: 5px; top: 22px; bottom: -2px; width: 2px; background: var(--bord); }
+.chronologie li.signalement::before { background: var(--jaune); }
+.chronologie time { min-width: 44px; color: var(--discret); font-variant-numeric: tabular-nums; }
+.pied-detail { display: flex; gap: 10px; margin-top: 8px; padding-top: 18px; border-top: 1px solid var(--bord-ligne); }
+.a-droite { margin-left: auto; }
+
+/* Fiche d'une ligne */
+.deux-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 24px; }
+.tarifs p { margin: 2px 0 0; }
+.tarifs .champs { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 0 4px; }
+.tarifs .champs input { width: 120px; }
+.tarifs button[type='submit'] { margin-top: 14px; }
+.arrets { list-style: none; margin: 10px 0 0; padding: 0; }
+.arrets li { display: flex; align-items: center; gap: 12px; min-height: var(--hauteur); border-top: 1px solid var(--bord-ligne); }
+.arrets .numero {
+  width: 26px; height: 26px; flex: none; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--noir); color: #fff; font-size: 13px; font-weight: 700;
+}
+.arrets .nom { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.arrets form { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; }
+.arrets form input { flex: 1 1 100%; min-width: 0; }
+.renommage { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; padding: 16px; border-radius: 10px; background: var(--fond); }
+.renommage label { flex: 1 1 240px; }
+.renommage p { flex-basis: 100%; margin: 0; }
+.suppression { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--bord-ligne); }
+.suppression > p { flex: 1 1 260px; margin: 0; }
+.retaper { display: flex; }
+.confirmation .retaper + .erreur + button { width: 100%; }
+
+/* Pas la place pour deux colonnes : la liste, puis le détail après un appui. */
+@container liste-detail (max-width: 699.98px) {
+  .colonnes { display: block; }
+  .liste { position: static; max-height: none; }
+  .colonnes[data-vue='liste'] > .panneau, .colonnes[data-vue='detail'] > .liste { display: none; }
+  .panneau { padding: 16px; }
+  .panneau .retour { display: inline-flex; margin-bottom: 16px; }
+  .titre-detail > .actions, .piece > header > .actions { width: 100%; }
+  .titre-detail > .actions > button, .piece > header > .actions > button { flex: 1 1 auto; white-space: nowrap; }
+  .pied-detail > button { flex: 1 1 auto; margin: 0; }
+}
+
 /* ---------- Cartes géographiques ---------- */
 /* isolation : les calques de Leaflet (z-index jusqu'à 1000) restent sous le menu ouvert. */
 .carte-ligne, .carte-direct .fond { isolation: isolate; border: 1px solid var(--bord); border-radius: var(--rayon-carte); }
-.carte-ligne { height: 440px; margin-top: 16px; }
+.carte-ligne { height: 280px; margin: 18px 0 20px; }
 
 /* Chaque état d'un taxi a une forme et une lettre : la couleur ne suffit jamais. */
-.carte-direct { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.carte-direct { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 .carte-direct .fond { height: min(72vh, 680px); }
 .carte-direct.perdue .leaflet-marker-pane { filter: grayscale(1); opacity: 0.55; }
-.carte-direct aside > * { margin-top: 0; }
-.legende { list-style: none; padding: 0; margin: 0 0 16px; }
+.carte-direct aside { display: flex; flex-direction: column; gap: 16px; }
+.carte-direct aside > * { margin: 0; }
+.legende { list-style: none; padding: 0; margin: 8px 0 0; }
+.sans-position { margin: 0; padding-left: 20px; }
 .legende li { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
 .legende .nombre { margin-left: auto; font-weight: 700; }
 .legende small { display: block; font-size: 13px; color: var(--discret); }
@@ -497,8 +598,12 @@ section > .formulaire:not(.carte) fieldset { background: var(--surface); }
 /* ---------- Moins de 640 px ---------- */
 @media (max-width: 639.98px) {
   .carte { padding: 16px; }
-  .filtres > label, .filtres > select, .filtre, .import, .formulaire fieldset > label:not(.case) { width: 100%; }
+  .filtres > label, .filtres > select, .filtre, .formulaire fieldset > label:not(.case) { width: 100%; }
   .filtres > .segments, .entete-page .filtres select { width: 100%; }
+  .entete-page > .actions { display: flex; flex-wrap: nowrap; width: 100%; }
+  .entete-page > .actions > button { flex: 1 0 auto; }
+  .entete-page > .actions > select { flex: 1 1 0; min-width: 0; }
+  .entete-page > .actions > select + button { flex: none; }
   .entete-page .filtres > label:has(input) { width: calc(50% - 6px); }
   .filtres > button, .formulaire fieldset > button:not(.lien) { width: 100%; }
   .indicateurs { grid-template-columns: 1fr 1fr; gap: 12px; }

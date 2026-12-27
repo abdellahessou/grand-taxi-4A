@@ -1,18 +1,21 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import type { CarteEnDirect, LigneDetail, LigneResume, TaxiCarte } from '../api/types';
+import type { CarteEnDirect, EtatCarte, LigneDetail, LigneResume, TaxiCarte } from '../api/types';
 import { useApi } from '../auth/session';
 import { EnTetePage } from '../commun/EnTetePage';
 import { Chargement, Echec } from '../commun/Etat';
-import { duree, heure } from '../commun/format';
+import { duree, heure, quantite } from '../commun/format';
+import { Icone } from '../commun/Icone';
 import { CarteTaxis } from './CarteTaxis';
-import { APPARENCES, compter, ORDRE_LEGENDE, precision } from './etats-taxi';
+import { APPARENCES, compter, ORDRE_LEGENDE, parPriorite, precision } from './etats-taxi';
 
 /** Cadence d'interrogation : celle de l'envoi des positions par l'app chauffeur en mouvement. */
 export const INTERVALLE_MS = 5_000;
 /** Une requête restée sans réponse est abandonnée : la suivante peut alors partir. */
 export const ABANDON_MS = 15_000;
+/** Taxis montrés dans « À surveiller d'abord ». */
+const A_SURVEILLER = 6;
 
 /**
  * EF-70 (6-D) : tous les taxis en service, pour l'ADMIN. Interrogation régulière de l'API
@@ -21,19 +24,21 @@ export const ABANDON_MS = 15_000;
  *   immédiat au retour ;
  * - requête encore en cours : react-query n'en lance pas une deuxième ;
  * - échec : le dernier relevé reste affiché en gris avec son heure, et l'essai suivant part tout
- *   seul. networkMode 'always' : hors ligne, la requête échoue et se voit, au lieu d'attendre.
+ *   seul. networkMode 'always' : hors ligne, la requête échoue et se voit, au lieu d'attendre ;
+ * - « Pause » arrête les relevés, pour lire la carte sans qu'elle bouge.
  */
 export function PageCarte() {
   const api = useApi();
   const [ligneId, setLigneId] = useState('');
   const [choisi, setChoisi] = useState<string | null>(null);
+  const [pause, setPause] = useState(false);
 
   const releve = useQuery({
     queryKey: ['carte-taxis'],
     queryFn: () => api.get<CarteEnDirect>('/admin/taxis', AbortSignal.timeout(ABANDON_MS)),
-    refetchInterval: INTERVALLE_MS,
+    refetchInterval: pause ? false : INTERVALLE_MS,
     refetchIntervalInBackground: false,
-    refetchOnWindowFocus: 'always',
+    refetchOnWindowFocus: pause ? false : 'always',
     networkMode: 'always',
   });
   const lignes = useQuery({
@@ -72,32 +77,47 @@ export function PageCarte() {
 
   return (
     <section>
-      <EnTetePage titre="Carte en direct" />
-      <div className="filtres">
-        <label>
-          Ligne
-          <select value={ligneId} onChange={(e) => setLigneId(e.target.value)}>
-            <option value="">Toutes les lignes</option>
-            {actives.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.nom}
-              </option>
-            ))}
-          </select>
-        </label>
-        {data && !perdue && (
-          <p className="discret">
-            {taxis.length} taxi(s) en service · relevé de {heure(data.releveLe)}
-          </p>
-        )}
-      </div>
+      <EnTetePage
+        titre="Carte en direct"
+        actions={
+          <>
+            <select aria-label="Ligne" value={ligneId} onChange={(e) => setLigneId(e.target.value)}>
+              <option value="">Toutes les lignes</option>
+              {actives.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.nom}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="secondaire"
+              onClick={() => {
+                if (pause) void releve.refetch();
+                setPause(!pause);
+              }}
+            >
+              <Icone nom={pause ? 'lecture' : 'pause'} />
+              {pause ? 'Reprendre' : 'Pause'}
+            </button>
+          </>
+        }
+      >
+        {data &&
+          !perdue &&
+          `${quantite(taxis.length, 'taxi')} en service, relevé de ${heure(data.releveLe)}, ${
+            pause ? 'actualisation en pause' : `actualisé toutes les ${INTERVALLE_MS / 1000} secondes`
+          }.`}
+      </EnTetePage>
       {perdue && (
         <p role="alert" className="connexion-perdue">
           <strong>Connexion perdue.</strong>{' '}
           {data
             ? `Dernières positions connues, relevées à ${heure(data.releveLe)}.`
             : 'Aucun relevé reçu.'}{' '}
-          Nouvel essai automatique toutes les {INTERVALLE_MS / 1000} s.
+          {pause
+            ? 'Actualisation en pause.'
+            : `Nouvel essai automatique toutes les ${INTERVALLE_MS / 1000} s.`}
           {releve.error && <span className="discret"> ({releve.error.message})</span>}
         </p>
       )}
@@ -126,40 +146,57 @@ export function PageCarte() {
               fermer={() => setChoisi(null)}
             />
           )}
-          <h2>États</h2>
-          <ul className="legende" aria-label="Légende et nombre de taxis par état">
-            {ORDRE_LEGENDE.map((e) => {
-              const a = APPARENCES[e];
-              const p = data && precision(e, data.seuils);
-              return (
-                <li key={e}>
-                  <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d={a.forme} fill={a.couleur} />
-                    <text
-                      x="12"
-                      y={e === 'EN_DEVIATION' ? 19 : 16.5}
-                      textAnchor="middle"
-                      fill="#fff"
-                      fontSize="12"
-                      fontWeight="700"
-                    >
-                      {a.lettre}
-                    </text>
-                  </svg>
-                  <span>
-                    {a.libelle}
-                    {p && <small>{p}</small>}
-                  </span>
-                  <span className="nombre">{data ? nombres[e] : '—'}</span>
-                </li>
-              );
-            })}
-          </ul>
+          <section className="bloc">
+            <h2>État des taxis</h2>
+            <ul className="legende" aria-label="Légende et nombre de taxis par état">
+              {ORDRE_LEGENDE.map((e) => {
+                const p = data && precision(e, data.seuils);
+                return (
+                  <li key={e}>
+                    <Marque etat={e} />
+                    <span>
+                      {APPARENCES[e].libelle}
+                      {p && <small>{p}</small>}
+                    </span>
+                    <span className="nombre">{data ? nombres[e] : '—'}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+          {taxis.length > 0 && (
+            <section className="surveiller">
+              <h2>À surveiller d'abord</h2>
+              {parPriorite(taxis)
+                .slice(0, A_SURVEILLER)
+                .map((t) => (
+                  <button
+                    key={t.serviceId}
+                    type="button"
+                    aria-pressed={t.serviceId === choisi}
+                    onClick={() => setChoisi(t.serviceId)}
+                  >
+                    <Marque etat={t.etat} />
+                    <span className="texte">
+                      <strong>Taxi {t.numeroTaxi}</strong>
+                      <small>
+                        {t.ligneNom}
+                        <span className="hors-ecran">, {APPARENCES[t.etat].libelle}</span>
+                      </small>
+                    </span>
+                    <span className="places">{places(t)}</span>
+                  </button>
+                ))}
+              <p className="pied">
+                {quantite(Math.min(A_SURVEILLER, taxis.length), 'taxi')} sur {taxis.length}
+              </p>
+            </section>
+          )}
           {sansPosition.length > 0 && (
-            <>
+            <section className="bloc">
               <h2>Sans position ({sansPosition.length})</h2>
               <p className="discret">En service, mais impossibles à placer sur la carte.</p>
-              <ul aria-label="Taxis sans position">
+              <ul className="sans-position" aria-label="Taxis sans position">
                 {sansPosition.map((t) => (
                   <li key={t.serviceId}>
                     <button type="button" className="lien" onClick={() => setChoisi(t.serviceId)}>
@@ -169,11 +206,37 @@ export function PageCarte() {
                   </li>
                 ))}
               </ul>
-            </>
+            </section>
           )}
         </aside>
       </div>
     </section>
+  );
+}
+
+/** Places d'un taxi dans la liste. Sans position à jour, le nombre de places n'est plus sûr. */
+function places(t: TaxiCarte): string {
+  if (t.etat === 'NON_A_JOUR') return 'inconnu';
+  return t.placesLibres === 0 ? 'complet' : quantite(t.placesLibres, 'libre');
+}
+
+/** Forme et lettre d'un état, comme sur la carte. */
+function Marque({ etat }: { etat: EtatCarte }) {
+  const a = APPARENCES[etat];
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={a.forme} fill={a.couleur} />
+      <text
+        x="12"
+        y={etat === 'EN_DEVIATION' ? 19 : 16.5}
+        textAnchor="middle"
+        fill="#fff"
+        fontSize="12"
+        fontWeight="700"
+      >
+        {a.lettre}
+      </text>
+    </svg>
   );
 }
 
@@ -187,8 +250,14 @@ function FicheTaxi({
   releve: CarteEnDirect;
   fermer: () => void;
 }) {
+  const fiche = useRef<HTMLElement>(null);
+  const id = taxi?.serviceId;
+  // Sur téléphone, la fiche est sous la carte : on l'amène à l'écran quand un taxi est choisi.
+  useEffect(() => {
+    if (id) fiche.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [id]);
   return (
-    <section className="carte fiche-taxi" aria-label="Fiche du taxi">
+    <section ref={fiche} className="carte fiche-taxi" aria-label="Fiche du taxi">
       <header>
         <h2>{taxi ? `Taxi n° ${taxi.numeroTaxi}` : 'Taxi'}</h2>
         <button type="button" className="lien" onClick={fermer}>

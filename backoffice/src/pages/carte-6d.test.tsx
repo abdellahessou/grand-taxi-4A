@@ -194,6 +194,21 @@ describe('carte en direct (EF-70)', () => {
     expect(screen.getByRole('region', { name: 'Fiche du taxi' })).toHaveTextContent('aucune reçue');
   });
 
+  it('« À surveiller d’abord » : déviation, position ancienne, puis pleins ; un appui ouvre la fiche', async () => {
+    ouvrir();
+    await marqueur('101', 'EN_ROUTE');
+    const zone = screen.getByRole('heading', { name: "À surveiller d'abord" }).parentElement!;
+    const boutons = within(zone).getAllByRole('button');
+    expect(boutons.map((b) => b.querySelector('strong')!.textContent)).toEqual([
+      'Taxi 104', 'Taxi 105', 'Taxi 103', 'Taxi 101', 'Taxi 201', 'Taxi 102',
+    ]);
+    expect(boutons.map((b) => b.querySelector('.places')!.textContent)).toEqual([
+      'complet', 'inconnu', 'complet', '3 libres', '3 libres', '3 libres',
+    ]);
+    fireEvent.click(boutons[1]!);
+    expect(screen.getByRole('heading', { name: 'Taxi n° 105' })).toBeInTheDocument();
+  });
+
   it('état vide', async () => {
     sim.sur('GET /admin/taxis', releve([]));
     ouvrir();
@@ -243,6 +258,18 @@ describe('interrogation de l’API', () => {
     changerVisibilite('visible');
     await avancer(100);
     expect(appels()).toBe(3);
+  });
+
+  it('« Pause » arrête les relevés, « Reprendre » en demande un tout de suite', async () => {
+    ouvrir();
+    await marqueur('101', 'EN_ROUTE');
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(screen.getByText(/actualisation en pause/)).toBeInTheDocument();
+    await avancer(5 * INTERVALLE_MS);
+    expect(appels()).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Reprendre' }));
+    await avancer(100);
+    expect(appels()).toBe(2);
   });
 
   it('pas de nouvelle requête tant que la précédente n’a pas répondu', async () => {

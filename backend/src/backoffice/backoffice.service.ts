@@ -140,9 +140,10 @@ export class BackofficeService {
     const r = await this.db.query(
       `SELECT s.id, s.motif, s.statut, s.reservation_id AS "reservationId",
               s.cree_le AS "creeLe", s.traite_le AS "traiteLe", tp.telephone AS "traitePar",
-              json_build_object('id', a.id, 'telephone', a.telephone, 'suspendu', a.suspendu)
-                AS auteur,
+              json_build_object('id', a.id, 'telephone', a.telephone, 'prenom', a.prenom,
+                                'nom', a.nom, 'suspendu', a.suspendu) AS auteur,
               json_build_object('id', cu.id, 'chauffeurId', c.id, 'telephone', cu.telephone,
+                                'prenom', cu.prenom, 'nom', cu.nom,
                                 'suspendu', cu.suspendu) AS chauffeur
          FROM signalement s
          JOIN utilisateur a ON a.id = s.auteur_id
@@ -155,6 +156,18 @@ export class BackofficeService {
       [statut ?? null],
     );
     return r.rows;
+  }
+
+  /** EF-31 : nombre de signalements par statut (filtre de la page et compteur du menu). */
+  async compteursSignalements() {
+    const r = await this.db.query<Record<'total' | StatutSignalement, number>>(
+      `SELECT count(*)::int AS total,
+              count(*) FILTER (WHERE statut = 'OUVERT')::int AS "OUVERT",
+              count(*) FILTER (WHERE statut = 'TRAITE')::int AS "TRAITE",
+              count(*) FILTER (WHERE statut = 'CLASSE')::int AS "CLASSE"
+         FROM signalement`,
+    );
+    return r.rows[0];
   }
 
   /** EF-31 (D9 a) : TRAITE ou CLASSE garde qui et quand ; OUVERT efface le suivi. */

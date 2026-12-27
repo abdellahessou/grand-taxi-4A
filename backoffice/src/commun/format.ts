@@ -12,6 +12,19 @@ export function dateHeure(iso: string | null): string {
 /** Jour seul, au format 27/12/2026 (date ou date et heure ISO). */
 export const jour = (iso: string | null) => dateHeure(iso).slice(0, 10);
 
+/** « 27/12/2026 à 17:20 », ou « 27/12 à 17:20 » dans une liste. */
+export function jourEtHeure(iso: string, court = false): string {
+  const [j = '', h = ''] = dateHeure(iso).split(' ');
+  return `${court ? j.slice(0, 5) : j} à ${h}`;
+}
+
+/** Texte en minuscules et sans accents, pour chercher dans une liste déjà chargée. */
+export const sansAccents = (texte: string) =>
+  texte
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
 /** Partie d'une personne que l'API peut laisser vide : compte créé sans nom, ou anonymisé. */
 export interface Personne {
   prenom?: string | null;

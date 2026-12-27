@@ -54,6 +54,12 @@ export const ORDRE_LEGENDE: EtatCarte[] = [
   'NON_A_JOUR',
 ];
 
+/** « À surveiller d'abord » : ce qui demande une vérification, puis les taxis pleins. */
+const PRIORITES: EtatCarte[] = ['EN_DEVIATION', 'NON_A_JOUR', 'PLEIN', 'EN_ROUTE', 'A_LA_STATION'];
+
+export const parPriorite = (taxis: TaxiCarte[]): TaxiCarte[] =>
+  [...taxis].sort((a, b) => PRIORITES.indexOf(a.etat) - PRIORITES.indexOf(b.etat));
+
 /** Précision de la légende, avec les seuils envoyés par l'API (table parametre). */
 export function precision(etat: EtatCarte, seuils: CarteEnDirect['seuils']): string | null {
   if (etat === 'NON_A_JOUR') return `aucune position depuis ${seuils.nonAJourS} s ou plus`;

@@ -10,6 +10,7 @@ export function Confirmation({
   titre,
   texte,
   action,
+  bloquee = false,
   enCours = false,
   erreur = null,
   children,
@@ -20,6 +21,8 @@ export function Confirmation({
   texte: string;
   /** Libellé du bouton rouge, par exemple « Suspendre le compte ». */
   action: string;
+  /** Vrai tant qu'une saisie demandée dans la fenêtre n'est pas correcte. */
+  bloquee?: boolean;
   enCours?: boolean;
   erreur?: Error | null;
   children?: ReactNode;
@@ -54,7 +57,7 @@ export function Confirmation({
         <button type="button" className="secondaire" disabled={enCours} onClick={surFermer}>
           Annuler
         </button>
-        <button type="button" className="danger plein" disabled={enCours} onClick={surConfirmer}>
+        <button type="button" className="danger plein" disabled={enCours || bloquee} onClick={surConfirmer}>
           {action}
         </button>
       </div>

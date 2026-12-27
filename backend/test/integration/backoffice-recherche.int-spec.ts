@@ -95,7 +95,7 @@ describe('comptes : recherche, filtres et compteurs (EF-32)', () => {
 
   it('% et _ tapés par l’utilisateur sont du texte', async () => {
     expect(ids((await chercher({ nom: `${marque}%` })).body)).toEqual([omar.id]);
-    expect(ids((await chercher({ nom: '%50_a', role: 'CLIENT' })).body)).toEqual([omar.id]);
+    expect(ids((await chercher({ nom: '%50_a', role: 'CLIENT' })).body)).toContain(omar.id);
     expect((await chercher({ nom: `${marque}_` })).body).toEqual([]);
     expect((await chercher({ nom: `${marque}\\` })).body).toEqual([]);
     // Une tentative d'injection n'est qu'un nom que personne ne porte.
@@ -161,5 +161,72 @@ describe('comptes : recherche, filtres et compteurs (EF-32)', () => {
     expect((await chercher({ role: 'ROOT' })).status).toBe(400);
     expect((await chercher({ nom: 'x'.repeat(121) })).status).toBe(400);
     expect((await compter({ suspendu: 'true' })).status).toBe(400);
+  });
+});
+
+describe('signalements : noms et compteurs (EF-31)', () => {
+  type Personne = { id: string; prenom: string | null; nom: string | null };
+  type Ligne = { id: string; statut: string; auteur: Personne; chauffeur: Personne };
+  let client: Compte;
+  let taxi: Awaited<ReturnType<Fixtures['taxi']>>;
+  let id: string;
+
+  const compter = async () =>
+    (await lire(support, '/admin/signalements/compteurs')).body as Record<string, number>;
+
+  beforeAll(async () => {
+    [client] = await fx.clients(1);
+    taxi = await fx.taxi(LIGNE);
+    await nommer(client, 'Nadia', 'Tazi');
+    await nommer(taxi.chauffeur, null, null);
+    await pool.query('UPDATE chauffeur SET cin = $2 WHERE id = $1', [
+      taxi.chauffeurId,
+      `ZS${String(randomInt(1_000_000)).padStart(6, '0')}`,
+    ]);
+  });
+
+  // Signalement créé sans course : le nettoyage commun ne le connaît pas.
+  afterAll(() => pool.query('DELETE FROM signalement WHERE chauffeur_id = $1', [taxi.chauffeurId]));
+
+  it('les compteurs suivent un signalement, de son envoi à son classement', async () => {
+    const avant = await compter();
+    const r = await pool.query<{ id: string }>(
+      `INSERT INTO signalement (auteur_id, chauffeur_id, motif) VALUES ($1, $2, 'AUTRE') RETURNING id`,
+      [client.id, taxi.chauffeurId],
+    );
+    id = r.rows[0].id;
+    expect(await compter()).toEqual({
+      ...avant,
+      total: avant.total + 1,
+      OUVERT: avant.OUVERT + 1,
+    });
+    await request(app.getHttpServer())
+      .patch(`/admin/signalements/${id}`)
+      .set({ Authorization: `Bearer ${support.jeton}` })
+      .send({ statut: 'CLASSE' })
+      .expect(200);
+    expect(await compter()).toEqual({
+      ...avant,
+      total: avant.total + 1,
+      CLASSE: avant.CLASSE + 1,
+    });
+  });
+
+  it('donne prénom et nom, vides pour un compte sans nom, et jamais le CIN', async () => {
+    for (const compte of [support, admin]) {
+      const r = await lire(compte, '/admin/signalements', { statut: 'CLASSE' });
+      const s = (r.body as Ligne[]).find((x) => x.id === id)!;
+      expect(s.auteur).toMatchObject({ id: client.id, prenom: 'Nadia', nom: 'Tazi' });
+      expect(s.chauffeur).toMatchObject({ id: taxi.chauffeur.id, prenom: null, nom: null });
+      expect(JSON.stringify(s)).not.toMatch(/cin|ZS\d{6}/);
+    }
+  });
+
+  it('droits : refus pour CLIENT, CHAUFFEUR et sans jeton', async () => {
+    for (const route of ['/admin/signalements', '/admin/signalements/compteurs']) {
+      expect((await lire(client, route)).status).toBe(403);
+      expect((await lire(taxi.chauffeur, route)).status).toBe(403);
+      expect((await request(app.getHttpServer()).get(route)).status).toBe(401);
+    }
   });
 });

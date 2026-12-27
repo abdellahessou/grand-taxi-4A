@@ -9,7 +9,7 @@ import { rendreApp } from '../test/rendu';
 function ouvrir(u: Utilisateur, preparer: (sim: ApiSimulee) => void = () => {}) {
   const sim = new ApiSimulee()
     .sur('GET /moi', { ...u, prenom: null, nom: null, creeLe: '2026-12-01T10:00:00Z' })
-    .sur('GET /admin/signalements?statut=OUVERT', [{ id: 's-1' }, { id: 's-2' }])
+    .sur('GET /admin/signalements/compteurs', { total: 9, OUVERT: 2, TRAITE: 4, CLASSE: 3 })
     .sur('GET /admin/echeances', [{ type: 'PERMIS' }, { type: 'PERMIS' }, { type: 'AGREMENT' }]);
   preparer(sim);
   rendreApp(clientConnecte(sim, u), '/profil');
@@ -37,11 +37,11 @@ describe('menu groupé et compteurs', () => {
   it('un compteur en échec ou à zéro est absent, le menu reste entier', async () => {
     const sim = ouvrir(ADMIN, (s) =>
       s
-        .sur('GET /admin/signalements?statut=OUVERT', { statut: 500, corps: { message: 'panne' } })
+        .sur('GET /admin/signalements/compteurs', { statut: 500, corps: { message: 'panne' } })
         .sur('GET /admin/echeances', []),
     );
     await waitFor(() => {
-      expect(sim.appelsA('GET', '/admin/signalements')).toHaveLength(1);
+      expect(sim.appelsA('GET', '/admin/signalements/compteurs')).toHaveLength(1);
       expect(sim.appelsA('GET', '/admin/echeances')).toHaveLength(1);
     });
     expect(await screen.findByText('01/12/2026 10:00')).toBeInTheDocument();
@@ -52,7 +52,7 @@ describe('menu groupé et compteurs', () => {
 
   it('au-delà de 99, le compteur affiche « 99+ »', async () => {
     ouvrir(SUPPORT, (s) =>
-      s.sur('GET /admin/signalements?statut=OUVERT', Array.from({ length: 200 }, (_, i) => ({ id: `s-${i}` }))),
+      s.sur('GET /admin/signalements/compteurs', { total: 260, OUVERT: 240, TRAITE: 15, CLASSE: 5 }),
     );
     expect(await menu().findByText('99+')).toBeInTheDocument();
   });

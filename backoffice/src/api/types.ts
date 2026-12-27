@@ -218,6 +218,18 @@ export interface Echeance {
 
 export type StatutSignalement = 'OUVERT' | 'TRAITE' | 'CLASSE';
 
+/** Client ou chauffeur d'un signalement. Prénom et nom sont vides pour un compte sans nom. */
+export interface PersonneSuivie {
+  id: string;
+  telephone: string;
+  prenom?: string | null;
+  nom?: string | null;
+  suspendu: boolean;
+}
+
+/** Nombre de signalements par statut, sans la limite de 200 de la liste. */
+export type CompteursSignalements = Record<'total' | StatutSignalement, number>;
+
 export interface Signalement {
   id: string;
   motif: string;
@@ -226,8 +238,8 @@ export interface Signalement {
   creeLe: string;
   traiteLe: string | null;
   traitePar: string | null;
-  auteur: { id: string; telephone: string; suspendu: boolean };
-  chauffeur: { id: string; chauffeurId: string; telephone: string; suspendu: boolean };
+  auteur: PersonneSuivie;
+  chauffeur: PersonneSuivie & { chauffeurId: string };
 }
 
 export interface Evaluation {

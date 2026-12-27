@@ -14,14 +14,15 @@ const SIGNALEMENT: Signalement = {
   creeLe: '2026-12-15T09:00:00.000Z',
   traiteLe: null,
   traitePar: null,
-  auteur: { id: 'u-cl', telephone: '0611111111', suspendu: false },
-  chauffeur: { id: 'u-ch', chauffeurId: 'ch-1', telephone: '0622222222', suspendu: false },
+  auteur: { id: 'u-cl', telephone: '0611111111', prenom: 'Nadia', nom: 'Tazi', suspendu: false },
+  chauffeur: { id: 'u-ch', chauffeurId: 'ch-1', telephone: '0622222222', prenom: null, nom: null, suspendu: false },
 };
 
 describe('Signalements (EF-31)', () => {
-  it("montre l'historique de la course, suspend le chauffeur et marque traité", async () => {
-    const sim = new ApiSimulee()
+  const simSignalements = () =>
+    new ApiSimulee()
       .sur('GET /admin/signalements?statut=OUVERT', [SIGNALEMENT])
+      .sur('GET /admin/signalements/compteurs', { total: 262, OUVERT: 250, TRAITE: 8, CLASSE: 4 })
       .sur('GET /reservations/r-1', {
         id: 'r-1',
         etat: 'ANNULEE',
@@ -35,21 +36,39 @@ describe('Signalements (EF-31)', () => {
           { de: 'DEMANDEE', vers: 'ACCEPTEE', acteur: 'CHAUFFEUR', horodatage: '2026-12-15T08:30:10.000Z' },
           { de: 'ACCEPTEE', vers: 'ANNULEE', acteur: 'SYSTEME', horodatage: '2026-12-15T08:31:00.000Z' },
         ],
-      })
+      });
+
+  it("montre l'historique de la course, suspend le chauffeur après confirmation et marque traité", async () => {
+    const sim = simSignalements()
       .sur('PATCH /admin/utilisateurs/u-ch/suspension', { id: 'u-ch', suspendu: true })
       .sur('PATCH /admin/signalements/s-1', { id: 's-1', statut: 'TRAITE' });
     rendreApp(clientConnecte(sim, SUPPORT), '/signalements');
-    await userEvent.click(await screen.findByRole('button', { name: 'Historique de la course' }));
     const histo = await screen.findByRole('list', { name: 'Historique de la course' });
     expect(within(histo).getAllByRole('listitem').map((l) => l.textContent)).toEqual([
-      '15/12/2026 08:30 · Demandée (client)',
-      '15/12/2026 08:30 · Acceptée (chauffeur)',
-      '15/12/2026 08:31 · Annulée (système)',
+      '08:30 Demandée par le client',
+      '08:30 Acceptée par le chauffeur',
+      '08:31 Annulée par le système',
+      '09:00 Signalement par le client',
     ]);
     await userEvent.click(screen.getByRole('button', { name: 'Suspendre le chauffeur' }));
+    const fenetre = within(screen.getByRole('dialog', { name: 'Suspendre ce chauffeur ?' }));
+    expect(sim.appelsA('PATCH', '/admin/utilisateurs/u-ch/suspension')).toHaveLength(0);
+    await userEvent.click(fenetre.getByRole('button', { name: 'Suspendre le compte' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await userEvent.click(screen.getByRole('button', { name: 'Marquer traité' }));
     expect(sim.appelsA('PATCH', '/admin/utilisateurs/u-ch/suspension')[0]!.corps).toEqual({ suspendu: true });
     expect(sim.appelsA('PATCH', '/admin/signalements/s-1')[0]!.corps).toEqual({ statut: 'TRAITE' });
+  });
+
+  it("affiche le nom, ou le téléphone sans nom, et les compteurs de l'API", async () => {
+    const sim = simSignalements().sur('GET /admin/signalements?statut=CLASSE', []);
+    rendreApp(clientConnecte(sim, SUPPORT), '/signalements');
+    const detail = within(await screen.findByRole('region', { name: 'Signalement choisi' }));
+    expect(detail.getByText('Nadia Tazi')).toBeInTheDocument();
+    expect(detail.getByText('0622222222')).toBeInTheDocument();
+    expect(await screen.findByText('Les 1 plus récents sur 250 signalements ouverts')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Classés sans suite 4' }));
+    expect(await screen.findByText('Aucun signalement.')).toBeInTheDocument();
   });
 });
 

@@ -14,3 +14,10 @@ afterEach(() => {
   cleanup();
   sessionStorage.clear();
 });
+
+// jsdom ne calcule aucune taille : la carte d'une ligne n'a rien à recadrer pendant les tests.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
