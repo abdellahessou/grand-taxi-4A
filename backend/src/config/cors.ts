@@ -41,7 +41,7 @@ export function optionsCors(origines: string[]) {
   if (origines.length === 0) return false as const;
   return {
     origin: origines,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Authorization', 'Content-Type'],
     credentials: false,
   };

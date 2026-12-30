@@ -14,7 +14,9 @@ import '../chauffeur/page_prise_en_charge.dart';
 import '../chauffeur/page_profil.dart';
 import '../chauffeur/page_service.dart';
 import '../chauffeur/service_courant.dart';
+import '../client/attente_taxi.dart';
 import '../client/page_attente.dart';
+import '../client/page_cherche.dart';
 import '../client/page_confidentialite.dart';
 import '../client/page_fin.dart';
 import '../client/page_historique.dart';
@@ -61,6 +63,8 @@ final routeurProvider = Provider<GoRouter>((ref) {
   final client = ref.watch(saveurProvider) == Saveur.client;
   if (client) {
     ref.listen(reservationCouranteProvider, (_, e) => rafraichir.value = e);
+    // EF-86 / EF-89 : client visible, ou proposition reçue.
+    ref.listen(attenteTaxiProvider, (_, e) => rafraichir.value = e);
   } else {
     ref.listen(serviceCourantProvider, (_, e) => rafraichir.value = e);
   }
@@ -136,6 +140,7 @@ final routeurProvider = Provider<GoRouter>((ref) {
         GoRoute(path: '/prise-en-charge', builder: (_, _) => const PagePriseEnCharge()),
       ],
       if (client) ...[
+        GoRoute(path: '/cherche', builder: (_, _) => const PageCherche()),
         GoRoute(path: '/attente', builder: (_, _) => const PageAttente()),
         GoRoute(
           path: '/suivi',
@@ -165,6 +170,9 @@ String? _redirectionClient(Ref ref, String lieu) {
   if (!e.chargee) return lieu == '/chargement' ? null : '/chargement';
   final impose = _ecranImpose(e);
   if (impose != null) return lieu == impose ? null : impose;
+  // Sans réservation : le client visible, ou qui a reçu une proposition, reste sur son écran.
+  if (ref.read(attenteTaxiProvider).ouverte) return lieu == '/cherche' ? null : '/cherche';
+  if (lieu == '/cherche') return '/';
   if (_ecransReservation.contains(lieu) ||
       lieu == '/connexion' ||
       lieu == '/chargement' ||
@@ -240,6 +248,15 @@ class GrandTaxiApp extends ConsumerWidget {
         if (f.etat == EtatReservation.refusee || f.etat == EtatReservation.expiree) {
           ref.read(parcoursRechercheProvider.notifier).rechercher();
         }
+      });
+      // L'écran d'attente montre lui-même son message ; s'il se ferme, le message le suit.
+      ref.listen(attenteTaxiProvider, (avant, apres) {
+        final m = apres.message;
+        final contexte = messagerGlobal.currentContext;
+        if (m == null || m == avant?.message || apres.ouverte || contexte == null) return;
+        messagerGlobal.currentState?.remplacer(
+          SnackBar(content: Text(messageAttente(AppLocalizations.of(contexte), m))),
+        );
       });
     }
     return MaterialApp.router(

@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../app/dependances.dart';
 import '../modeles/candidat.dart';
 import '../modeles/json.dart';
+import '../modeles/proposition.dart';
 import '../modeles/reservation.dart';
 import '../modeles/taxi_disponible.dart';
 import '../reseau/erreurs.dart';
@@ -75,14 +76,53 @@ class ClientDepot {
         return ResultatRecherche.fromJson(lireObjet(r.data));
       });
 
-  /// EF-84 : taxis de la carte. La position du client n'est pas envoyée.
-  Future<List<TaxiDisponible>> taxisDisponibles() => _appel(() async {
-    final r = await _dio.get<Object?>('/taxis/disponibles');
+  /// EF-84 : taxis de la carte. La position du client n'est pas envoyée. [ouvert] : service dont la
+  /// fiche est ouverte, renvoyé même s'il est complet.
+  Future<List<TaxiDisponible>> taxisDisponibles({String? ouvert}) => _appel(() async {
+    final r = await _dio.get<Object?>('/taxis/disponibles', queryParameters: {'ouvert': ?ouvert});
     return lireListe(
       r.data,
       'taxis',
     ).map((x) => TaxiDisponible.fromJson(lireObjet(x, 'taxi'))).toList();
   });
+
+  /// EF-86 : active ou renouvelle l'attente (« Je cherche un taxi »).
+  Future<void> attendre({
+    required LatLng position,
+    required LatLng destination,
+    required int nbPlaces,
+  }) => _appel(
+    () => _dio.put<Object?>(
+      '/attente',
+      data: {
+        'position': _point(position),
+        'destination': _point(destination),
+        'nbPlaces': nbPlaces,
+      },
+    ),
+  );
+
+  Future<void> arreterAttente() => _appel(() => _dio.delete<Object?>('/attente'));
+
+  /// EF-89 : proposition en attente de réponse, ou null (404).
+  Future<PropositionClient?> propositionCourante() => _appel(() async {
+    try {
+      final r = await _dio.get<Object?>('/propositions/courante');
+      return PropositionClient.fromJson(lireObjet(r.data));
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
+    }
+  });
+
+  /// Oui : l'API renvoie la réservation créée, déjà acceptée.
+  Future<Reservation> accepterProposition(String id) => _appel(() async {
+    final r = await _dio.post<Object?>('/propositions/$id/accepter');
+    return Reservation.fromJson(lireObjet(r.data));
+  });
+
+  Future<void> refuserProposition(String id) =>
+      _appel(() => _dio.post<Object?>('/propositions/$id/refuser'));
 
   /// EF-05. [cle] est générée une fois par demande et réutilisée si l'envoi est rejoué (D5c).
   Future<AvecHeureServeur<Reservation>> reserver({

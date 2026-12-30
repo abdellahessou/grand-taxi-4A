@@ -258,7 +258,7 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
     if (r.serviceId != state.service?.id) return;
     _remplacer(r);
     unawaited(_sons.jouer(Alerte.demande));
-    unawaited(_relireService());
+    unawaited(relireService());
   }
 
   void _surReservation(Json json) {
@@ -271,7 +271,7 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
         r.etat == EtatReservation.expiree ||
         (r.etat == EtatReservation.annulee && r.motifAnnulation != 'CHAUFFEUR');
     if (avant != null && perdue) unawaited(_sons.jouer(Alerte.annulee));
-    unawaited(_relireService());
+    unawaited(relireService());
   }
 
   void _surAttente(Json json) {
@@ -357,7 +357,8 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
     }
   }
 
-  Future<void> _relireService() async {
+  /// Places et ligne, relues après chaque événement qui les change (dont une proposition, EF-88).
+  Future<void> relireService() async {
     final generation = _generation;
     try {
       final s = await _depot.serviceCourant();
@@ -412,7 +413,7 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
     final r = await _depot.action(reservationId, action);
     if (generation != _generation) return;
     _remplacer(r);
-    await _relireService();
+    await relireService();
   }
 
   /// EF-21 avec D5 a. Vrai si la dépose est partie, faux si elle attend le réseau ; dans les
@@ -430,7 +431,7 @@ class ServiceCourantNotifier extends Notifier<EtatChauffeur> {
       );
     }
     await _majDeposes();
-    if (partie) await _relireService();
+    if (partie) await relireService();
     return partie;
   }
 

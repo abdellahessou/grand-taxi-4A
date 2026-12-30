@@ -11,6 +11,7 @@ import { LignesModule } from './lignes/lignes.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OsrmModule } from './osrm/osrm.service';
 import { ParametresModule } from './parametres/parametres.service';
+import { PropositionsModule } from './propositions/propositions.module';
 import { RechercheModule } from './recherche/recherche.module';
 import { RedisModule } from './redis/redis.module';
 import { ReservationsModule } from './reservations/reservations.module';
@@ -46,6 +47,8 @@ import { TempsReelModule } from './temps-reel/temps-reel.module';
     NotificationsModule,
     TempsReelModule,
     RechercheModule,
+    // Clients en attente et propositions du chauffeur (EF-86 à EF-89).
+    PropositionsModule,
   ],
   controllers: [SanteController],
 })

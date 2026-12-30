@@ -33,6 +33,8 @@ export interface TaxiDisponible {
  * déviation RM-16), sauf les deux qui dépendent du client : un taxi qui l'a dépassé, ou encore à
  * la station (RM-11), reste affiché et l'app explique pourquoi il ne peut pas être demandé. La
  * requête ne reçoit aucune position : celle du client reste sur son téléphone (ENF-12).
+ * Un taxi complet n'est pas dans la liste, sauf celui dont le client a ouvert la fiche (« ouvert ») :
+ * il revient avec 0 place, et l'app peut dire « complet » au lieu de « plus disponible ».
  * C'est un affichage. POST /reservations refait tous les contrôles sous verrou.
  */
 @Injectable()
@@ -43,7 +45,7 @@ export class TaxisDisponiblesService {
     private readonly parametres: ParametresService,
   ) {}
 
-  async lister(): Promise<TaxiDisponible[]> {
+  async lister(ouvert?: string): Promise<TaxiDisponible[]> {
     const [seuils, s] = await Promise.all([
       this.parametres.seuils(),
       this.db.query<{
@@ -63,8 +65,9 @@ export class TaxisDisponiblesService {
            JOIN chauffeur ch ON ch.id = s.chauffeur_id
            JOIN ligne l ON l.id = s.ligne_id
           WHERE s.fin IS NULL AND l.active
-            AND s.capacite - s.places_occupees - s.places_reservees >= 1
+            AND (s.capacite - s.places_occupees - s.places_reservees >= 1 OR s.id = $1::uuid)
           ORDER BY l.nom, v.numero_taxi, s.id`,
+        [ouvert ?? null],
       ),
     ]);
     const etats = await this.etatTaxi.lirePlusieurs(s.rows.map((x) => x.id));

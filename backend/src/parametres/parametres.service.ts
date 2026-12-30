@@ -24,6 +24,10 @@ export interface Seuils {
   marche_max_m: number;
   /** RM-16 (6-C, migration 018) : durée hors corridor avant la déviation, en s. */
   deviation_s: number;
+  /** EF-86 (migration 020) : durée d'une attente sans renouvellement, en s. */
+  attente_client_s: number;
+  /** RM-28 (migration 020) : délai du même chauffeur après un refus du client, en s. */
+  proposition_delai_refus_s: number;
 }
 
 const DUREE_CACHE_MS = 5_000;

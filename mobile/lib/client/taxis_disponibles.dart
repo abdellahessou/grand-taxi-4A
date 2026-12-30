@@ -16,12 +16,16 @@ class TaxisDisponiblesNotifier extends Notifier<List<TaxiDisponible>> {
   static const _echecsToleres = 3;
   int _echecs = 0;
 
+  /// Vrai si la carte a été vidée faute de réseau, et non parce que les taxis sont partis.
+  bool get coupure => _echecs >= _echecsToleres;
+
   @override
   List<TaxiDisponible> build() => const [];
 
-  Future<void> actualiser() async {
+  /// [ouvert] : taxi dont la fiche est ouverte ; il reste dans la liste même complet.
+  Future<void> actualiser({String? ouvert}) async {
     try {
-      final taxis = await ref.read(clientDepotProvider).taxisDisponibles();
+      final taxis = await ref.read(clientDepotProvider).taxisDisponibles(ouvert: ouvert);
       if (!ref.mounted) return;
       _echecs = 0;
       state = taxis;
@@ -39,6 +43,9 @@ final taxisDisponiblesProvider =
 
 /// Pourquoi un taxi de la carte ne peut pas être demandé.
 enum Blocage {
+  parti,
+  sansReseau,
+  complet,
   sansPosition,
   nonAJour,
   horsCorridor,
@@ -84,7 +91,9 @@ PossibiliteDemande possibiliteDemande({
   final distance = (client.abscisseM - taxi.abscisseM).round();
 
   Blocage? blocage;
-  if (horsCorridor) {
+  if (taxi.placesLibres < 1) {
+    blocage = Blocage.complet;
+  } else if (horsCorridor) {
     blocage = Blocage.horsCorridor;
   } else if (taxi.nonAJour) {
     blocage = Blocage.nonAJour;

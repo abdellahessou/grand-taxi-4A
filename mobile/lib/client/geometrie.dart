@@ -178,6 +178,10 @@ Arret? arretLePlusProche(LatLng p, List<LigneDetail> lignes, {double maxM = 300}
   return choix;
 }
 
+/// Temps d'arrivée (s) le long du tracé à 20 km/h : même repli que le serveur sans OSRM
+/// (etaParTrace, VITESSE_REPLI_M_S). Sert quand la recherche ne répond pas.
+int etaParTrace(int distanceM) => (distanceM * 3600 / 20000).round();
+
 /// Vitesse plancher de D4 : un taxi arrêté (feu, embouteillage) n'est pas « à l'infini ».
 const vitessePlancherKmh = 15.0;
 

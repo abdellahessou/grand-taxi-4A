@@ -76,6 +76,34 @@ void main() {
   late DateTime heure;
   var coupe = false;
 
+  // EF-87, EF-88 : clients en attente et proposition en cours.
+  late List<Map<String, Object?>> attentes;
+  late Map<String, Object?>? proposition;
+  late ReponseSimulee Function(RequestOptions r) proposer;
+  late ReponseSimulee Function(RequestOptions r) retirer;
+
+  Map<String, Object?> attenteApi(String id, {int nb = 1, int abscisse = 1500, String? blocage}) =>
+      {
+        'attenteId': id,
+        'nbPlaces': nb,
+        'pointMontee': {'lat': 34 - abscisse * 9e-6, 'lon': -6.85},
+        'abscisseMonteeM': abscisse,
+        'distanceM': abscisse - 600,
+        'arretDescente': 'Hay Riad',
+        'blocage': blocage,
+      };
+
+  Map<String, Object?> propositionApi({String etat = 'EN_ATTENTE', int expireDansS = 30}) => {
+    'id': 'p-1',
+    'etat': etat,
+    'nbPlaces': 2,
+    'expireDansS': expireDansS,
+    'dureeS': 30,
+    'pointMontee': {'lat': 33.9865, 'lon': -6.85},
+    'abscisseMonteeM': 1500,
+    'arretDescente': 'Hay Riad',
+  };
+
   ReponseSimulee serveur(RequestOptions r) {
     if (coupe) coupureReseau(r);
     final chemin = r.path;
@@ -108,6 +136,14 @@ void main() {
           : ReponseSimulee(200, service);
     }
     if (chemin == '/services/courant/reservations') return ReponseSimulee(200, reservations);
+    if (chemin == '/services/courant/clients-en-attente') {
+      return ReponseSimulee(200, {'clients': attentes, 'indisponible': null});
+    }
+    if (chemin == '/services/courant/proposition') {
+      return proposition == null ? const ReponseSimulee(404) : ReponseSimulee(200, proposition);
+    }
+    if (chemin == '/propositions') return proposer(r);
+    if (chemin == '/propositions/p-1/annuler') return retirer(r);
     if (chemin == '/services/courant/places') {
       final delta = (r.data as Map)['delta'] as int;
       service = {...service!, 'placesOccupees': (service!['placesOccupees']! as int) + delta};
@@ -169,6 +205,17 @@ void main() {
     service = null;
     reservations = [];
     coupe = false;
+    attentes = [];
+    proposition = null;
+    proposer = (_) {
+      service = serviceApi(reservees: 2);
+      return ReponseSimulee(201, proposition = propositionApi());
+    };
+    retirer = (_) {
+      service = serviceApi();
+      proposition = null;
+      return ReponseSimulee(200, propositionApi(etat: 'ANNULEE'));
+    };
     heure = DateTime.utc(2026, 12, 13, 10);
     ServiceCourantNotifier.maintenant = () => heure;
     addTearDown(() => ServiceCourantNotifier.maintenant = DateTime.now);
@@ -423,6 +470,12 @@ void main() {
     await appuyer(tester, 'bouton-depose');
     expect(api.nombre('/reservations/r-1/depose'), 1);
     expect(find.text('Dépose confirmée.'), findsOneWidget);
+    // Le message ne cache aucune commande : « Fin de service » reste à toucher.
+    expect(
+      tester.getRect(find.text('Dépose confirmée.')).bottom,
+      lessThan(tester.getRect(find.byKey(const Key('places-libres'))).top),
+    );
+    expect(find.byKey(const Key('bouton-fin-service')).hitTestable(), findsOneWidget);
     expect(find.byKey(const Key('bouton-depose')), findsNothing);
   });
 
@@ -575,6 +628,31 @@ void main() {
       expect(find.byType(FlutterMap), findsOneWidget);
     });
 
+    testWidgets('la ligne choisie et sa carte sont entières à l’écran, même sur un petit', (
+      tester,
+    ) async {
+      await demarrer(tester);
+      for (final taille in const [Size(411, 914), Size(360, 740)]) {
+        tester.view.physicalSize = taille * tester.view.devicePixelRatio;
+        await tester.pumpAndSettle();
+        for (final l in ['ligne-l-1', 'ligne-l-2']) {
+          await appuyer(tester, l);
+          await tester.pumpAndSettle();
+          final zone = tester.getRect(
+            find.ancestor(
+              of: find.byKey(const Key('carte-ligne')),
+              matching: find.byType(SingleChildScrollView),
+            ),
+          );
+          final nom = tester.getRect(find.byKey(Key(l)));
+          final carte = tester.getRect(find.byKey(const Key('carte-ligne')));
+          expect(nom.top, greaterThanOrEqualTo(zone.top - 0.5), reason: '$l $taille');
+          expect(carte.bottom, lessThanOrEqualTo(zone.bottom + 0.5), reason: '$l $taille');
+          expect(carte.top, greaterThanOrEqualTo(nom.bottom));
+        }
+      }
+    });
+
     testWidgets('en route : la carte suit le taxi ; déplacée à la main, elle se recentre', (
       tester,
     ) async {
@@ -629,5 +707,221 @@ void main() {
     expect(find.text('Connexion'), findsOneWidget);
     expect(appareil.ecran, isFalse);
     expect(gps.flux.hasListener, isFalse);
+  });
+
+  group('EF-87 et EF-88 : clients en attente et proposition', () {
+    Finder cle(String c) => find.byKey(Key(c));
+    String texte(WidgetTester tester, String c) => tester.widget<Text>(cle(c)).data!;
+    bool actif(WidgetTester tester, String c) => tester.widget<GrosBouton>(cle(c)).surAppui != null;
+
+    /// Taxi en route, 600 m après la station, avec les clients donnés.
+    Future<ProviderContainer> enRoute(
+      WidgetTester tester,
+      List<Map<String, Object?>> clients,
+    ) async {
+      service = serviceApi();
+      attentes = clients;
+      final c = await demarrer(tester);
+      await rouler(tester, abscisse: 600);
+      return c;
+    }
+
+    Future<void> pousser(WidgetTester tester, String etat) async {
+      proposition = null;
+      service = serviceApi();
+      fabrique.derniere!.pousser('proposition', propositionApi(etat: etat, expireDansS: 0));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('marqueur d’au moins 56 px avec les places ; la fiche montre le plus proche', (
+      tester,
+    ) async {
+      await enRoute(tester, [attenteApi('a', nb: 2, abscisse: 900), attenteApi('b')]);
+      for (final (id, n) in [('a', '2'), ('b', '1')]) {
+        expect(tester.getSize(cle('client-$id')).shortestSide, greaterThanOrEqualTo(56));
+        expect(find.descendant(of: cle('client-$id'), matching: find.text(n)), findsOneWidget);
+      }
+      expect(texte(tester, 'client-titre'), '2 places · à 300 m');
+      expect(texte(tester, 'client-trajet'), 'Station Agdal → Hay Riad');
+      expect(tester.getSize(cle('bouton-proposer')).height, greaterThanOrEqualTo(72));
+      expect(tester.getSize(cle('bouton-suivant')).height, greaterThanOrEqualTo(72));
+    });
+
+    testWidgets('toucher un client le choisit ; « Suivant » passe au client d’après', (
+      tester,
+    ) async {
+      await enRoute(tester, [
+        attenteApi('a', abscisse: 900),
+        attenteApi('b', nb: 3, abscisse: 1200),
+        attenteApi('c', nb: 2, abscisse: 1500),
+      ]);
+      await tester.tap(cle('client-b'));
+      await tester.pumpAndSettle();
+      expect(texte(tester, 'client-titre'), '3 places · à 600 m');
+      await appuyer(tester, 'bouton-suivant');
+      expect(texte(tester, 'client-titre'), '2 places · à 900 m');
+      await appuyer(tester, 'bouton-suivant');
+      expect(texte(tester, 'client-titre'), '1 place · à 300 m');
+      attentes = [attenteApi('loin', abscisse: 3419)];
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(texte(tester, 'client-titre'), '1 place · à 2,8 km');
+      attentes = [
+        for (final (i, x) in ['a', 'b', 'c'].indexed) attenteApi(x, abscisse: 900 + 300 * i),
+      ];
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      // Le client choisi disparaît : la fiche revient au plus proche.
+      await tester.tap(cle('client-c'));
+      await tester.pumpAndSettle();
+      attentes = [attenteApi('a', abscisse: 900)];
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(texte(tester, 'client-titre'), '1 place · à 300 m');
+      expect(cle('bouton-suivant'), findsNothing);
+    });
+
+    testWidgets('clients au même endroit : chacun reste accessible sur la carte', (tester) async {
+      await enRoute(tester, [
+        for (var i = 1; i <= 5; i++) attenteApi('c$i', nb: i, abscisse: 1000),
+      ]);
+      for (var i = 5; i >= 1; i--) {
+        await tester.tap(cle('client-c$i'));
+        await tester.pumpAndSettle();
+        expect(texte(tester, 'client-titre'), startsWith('$i place'));
+      }
+    });
+
+    testWidgets('PROPOSER : places bloquées, compte à rebours, puis Oui avec son propre son', (
+      tester,
+    ) async {
+      await enRoute(tester, [attenteApi('a', nb: 2)]);
+      await appuyer(tester, 'bouton-proposer');
+      expect(api.requetes.lastWhere((r) => r.path == '/propositions').data, {'attenteId': 'a'});
+      expect(texte(tester, 'proposition-attente'), '2 places proposées · 30 s');
+      expect(texte(tester, 'places-libres'), '4');
+      expect(cle('bouton-proposer'), findsNothing);
+      expect(cle('client-a'), findsNothing);
+      expect(cle('client-propose'), findsOneWidget);
+      heure = heure.add(const Duration(seconds: 10));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(texte(tester, 'proposition-attente'), '2 places proposées · 20 s');
+
+      // Oui : la réservation arrive déjà acceptée, et l'écran de prise en charge s'ouvre.
+      proposition = null;
+      final r = {...reservationApi(etat: 'ACCEPTEE'), 'prenomClient': 'Salma'};
+      reservations = [r];
+      fabrique.derniere!.pousser('proposition', propositionApi(etat: 'ACCEPTEE'));
+      fabrique.derniere!.pousser('reservation', r);
+      await tester.pumpAndSettle();
+      expect(sons.jouees, [Alerte.propositionAcceptee]);
+      expect(cle('bouton-proposer'), findsNothing);
+      expect(find.textContaining('Salma'), findsOneWidget);
+    });
+
+    for (final (etat, message) in [
+      ('REFUSEE', 'Le client a dit non.'),
+      ('EXPIREE', 'Le client n\'a pas répondu.'),
+      ('ANNULEE', 'Ce client ne cherche plus de taxi.'),
+    ]) {
+      testWidgets('proposition $etat : son, message, places rendues', (tester) async {
+        await enRoute(tester, [attenteApi('a', nb: 2)]);
+        await appuyer(tester, 'bouton-proposer');
+        attentes = [];
+        await pousser(tester, etat);
+        expect(sons.jouees, [Alerte.annulee]);
+        expect(find.text(message), findsOneWidget);
+        expect(texte(tester, 'places-libres'), '6');
+        expect(cle('proposition-attente'), findsNothing);
+        // Un événement en retard ne la rouvre pas.
+        fabrique.derniere!.pousser('proposition', propositionApi());
+        await tester.pumpAndSettle();
+        expect(cle('proposition-attente'), findsNothing);
+      });
+    }
+
+    testWidgets('le chauffeur retire sa proposition', (tester) async {
+      await enRoute(tester, [attenteApi('a', nb: 2)]);
+      await appuyer(tester, 'bouton-proposer');
+      await appuyer(tester, 'bouton-retirer');
+      expect(api.nombre('/propositions/p-1/annuler'), 1);
+      expect(cle('proposition-attente'), findsNothing);
+      expect(texte(tester, 'places-libres'), '6');
+      expect(sons.jouees, isEmpty);
+    });
+
+    testWidgets('à la station : les clients d’ailleurs se voient, PROPOSER est bloqué', (
+      tester,
+    ) async {
+      await enRoute(tester, [
+        attenteApi('ici', abscisse: 620),
+        attenteApi('loin', blocage: 'STATION'),
+      ]);
+      expect(actif(tester, 'bouton-proposer'), isTrue);
+      await tester.tap(cle('client-loin'));
+      await tester.pumpAndSettle();
+      expect(texte(tester, 'client-raison'), 'Quittez la station pour proposer à ce client');
+      expect(actif(tester, 'bouton-proposer'), isFalse);
+      expect(api.nombre('/propositions'), 0);
+    });
+
+    testWidgets('refus de l’API : le message s’affiche et la liste est relue', (tester) async {
+      await enRoute(tester, [attenteApi('a')]);
+      proposer = (_) {
+        attentes = [];
+        return const ReponseSimulee(409, {'message': 'Ce client ne cherche plus de taxi'});
+      };
+      await appuyer(tester, 'bouton-proposer');
+      expect(find.text('Ce client ne cherche plus de taxi'), findsOneWidget);
+      expect(cle('fiche-client'), findsNothing);
+    });
+
+    testWidgets('app rouverte : la proposition en attente est reprise', (tester) async {
+      proposition = propositionApi(expireDansS: 12);
+      service = serviceApi(reservees: 2);
+      await demarrer(tester);
+      expect(texte(tester, 'proposition-attente'), '2 places proposées · 12 s');
+    });
+
+    testWidgets('fermée pendant une coupure : la reconnexion remet l’écran à jour', (tester) async {
+      await enRoute(tester, [attenteApi('a', nb: 2)]);
+      await appuyer(tester, 'bouton-proposer');
+      fabrique.derniere!.emettre('disconnect', 'transport close');
+      await tester.pumpAndSettle();
+      proposition = null;
+      service = serviceApi();
+      fabrique.derniere!.emettre('connect');
+      await tester.pumpAndSettle();
+      expect(cle('proposition-attente'), findsNothing);
+      expect(texte(tester, 'places-libres'), '6');
+      expect(actif(tester, 'bouton-proposer'), isTrue);
+    });
+
+    testWidgets('la liste n’est relue que sur l’écran « En route »', (tester) async {
+      await enRoute(tester, []);
+      int lectures() => api.nombre('/services/courant/clients-en-attente');
+      final debut = lectures();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(lectures(), debut + 1);
+      await appuiLong(tester, 'bouton-fin-service');
+      final fin = lectures();
+      await tester.pump(const Duration(seconds: 30));
+      expect(lectures(), fin);
+    });
+
+    testWidgets('petit téléphone : fiche, places, MONTÉ et DESCENDU visibles sans défiler', (
+      tester,
+    ) async {
+      await enRoute(tester, [attenteApi('a', nb: 2), attenteApi('b', blocage: 'STATION')]);
+      tester.view.physicalSize = const Size(360 * 2.5, 640 * 2.5);
+      await tester.pumpAndSettle();
+      for (final c in ['bouton-proposer', 'places-libres', 'bouton-monte', 'bouton-descendu']) {
+        expect(tester.getRect(cle(c)).bottom, lessThanOrEqualTo(640), reason: c);
+      }
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(FlutterMap)).height, greaterThan(120));
+    });
   });
 }

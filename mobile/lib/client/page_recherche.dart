@@ -15,6 +15,7 @@ import '../temps_reel/voyant_temps_reel.dart';
 import 'client_depot.dart';
 import 'fiche_taxi.dart';
 import 'geometrie.dart';
+import 'page_cherche.dart';
 import 'parcours_recherche.dart';
 import 'taxis_disponibles.dart';
 import 'widgets.dart';
@@ -65,6 +66,16 @@ class _PageRechercheState extends ConsumerState<PageRecherche> {
   }
 
   void _fermerFiche() => setState(() => _taxiChoisi = null);
+
+  void _ouvrirCherche() {
+    FocusScope.of(context).unfocus();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const FeuilleChercheTaxi(),
+    );
+  }
 
   void _choisir(Lieu lieu) {
     _champDestination.text = lieu.nom;
@@ -157,7 +168,7 @@ class _PageRechercheState extends ConsumerState<PageRecherche> {
         ],
       ),
       body: RepeterSiVisible(
-        action: () => ref.read(taxisDisponiblesProvider.notifier).actualiser(),
+        action: () => ref.read(taxisDisponiblesProvider.notifier).actualiser(ouvert: _taxiChoisi),
         child: Stack(
           children: [
             Column(
@@ -239,13 +250,15 @@ class _PageRechercheState extends ConsumerState<PageRecherche> {
                         taille: tailleMarqueurTaxi,
                         reserves: [if (p.depart != null) p.depart!],
                         marqueurs: [
+                          // Un taxi complet n'est montré que si sa fiche est ouverte.
                           for (final x in taxis)
-                            marqueurTaxiDisponible(
-                              taxi: x,
-                              couleur: couleur(x.ligneId),
-                              choisi: x.serviceId == _taxiChoisi,
-                              surAppui: () => _ouvrirFiche(x.serviceId),
-                            ),
+                            if (x.placesLibres > 0 || x.serviceId == _taxiChoisi)
+                              marqueurTaxiDisponible(
+                                taxi: x,
+                                couleur: couleur(x.ligneId),
+                                choisi: x.serviceId == _taxiChoisi,
+                                surAppui: () => _ouvrirFiche(x.serviceId),
+                              ),
                         ],
                       ),
                     ],
@@ -255,18 +268,29 @@ class _PageRechercheState extends ConsumerState<PageRecherche> {
                   top: false,
                   child: Padding(
                     padding: const EdgeInsets.all(16),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        key: const Key('bouton-voir-taxis'),
-                        onPressed: p.pretARechercher
-                            ? () {
-                                ref.read(parcoursRechercheProvider.notifier).rechercher();
-                                context.push('/taxis');
-                              }
-                            : null,
-                        child: Text(t.boutonVoirTaxis),
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FilledButton(
+                          key: const Key('bouton-voir-taxis'),
+                          onPressed: p.pretARechercher
+                              ? () {
+                                  ref.read(parcoursRechercheProvider.notifier).rechercher();
+                                  context.push('/taxis');
+                                }
+                              : null,
+                          child: Text(t.boutonVoirTaxis),
+                        ),
+                        const SizedBox(height: 8),
+                        // EF-86 : rien n'est envoyé avant le texte et l'accord du client.
+                        OutlinedButton.icon(
+                          key: const Key('bouton-cherche'),
+                          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                          onPressed: p.pretARechercher ? _ouvrirCherche : null,
+                          icon: const Icon(Icons.hail),
+                          label: Text(t.boutonCherche),
+                        ),
+                      ],
                     ),
                   ),
                 ),

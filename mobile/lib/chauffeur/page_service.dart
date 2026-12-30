@@ -35,19 +35,15 @@ class _PageServiceState extends ConsumerState<PageService> {
   String? _vehiculeId;
   int? _placesLibres;
   bool _envoi = false;
-  final _cleCarte = GlobalKey();
+  final _cleChoix = GlobalKey();
 
   void _choisirLigne(String id) {
     setState(() => _ligneId = id);
-    // La carte s'ouvre sous la liste des lignes : la page défile pour la montrer.
+    // La carte s'ouvre juste sous la ligne choisie, et la page défile pour montrer les deux.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final carte = _cleCarte.currentContext;
-      if (carte == null || !carte.mounted) return;
-      Scrollable.ensureVisible(
-        carte,
-        duration: const Duration(milliseconds: 300),
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      );
+      final choix = _cleChoix.currentContext;
+      if (choix == null || !choix.mounted) return;
+      Scrollable.ensureVisible(choix, duration: const Duration(milliseconds: 300));
     });
   }
 
@@ -63,7 +59,6 @@ class _PageServiceState extends ConsumerState<PageService> {
         : liste.where((v) => v.id == _vehiculeId).firstOrNull;
     final capacite = vehicule?.capacite ?? 6;
     final places = (_placesLibres ?? capacite).clamp(0, capacite);
-    final ligne = lignes.value?.where((l) => l.resume.id == _ligneId).firstOrNull;
     final pret = vehicule != null && _ligneId != null && !_envoi;
 
     return Scaffold(
@@ -76,9 +71,14 @@ class _PageServiceState extends ConsumerState<PageService> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      t.chServiceTitre,
-                      style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800),
+                    // Toujours sur une ligne : la place gagnée va à la carte.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        t.chServiceTitre,
+                        style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800),
+                      ),
                     ),
                   ),
                   // EF-56 / EF-57 (6-A), D8 a : profil et historique depuis cet écran
@@ -101,35 +101,54 @@ class _PageServiceState extends ConsumerState<PageService> {
               Text(t.chServiceSousTitre, style: const TextStyle(color: Colors.white70)),
               const SizedBox(height: 16),
               Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (vehicules.hasValue && liste.isEmpty)
-                        Encart(
-                          child: Text(t.chAucunVehicule, style: const TextStyle(fontSize: 18)),
-                        ),
-                      if (liste.length > 1) ...[
-                        _Titre(t.chMonVehicule),
-                        for (final v in liste)
-                          _Choix(
-                            cle: Key('vehicule-${v.id}'),
-                            libelle: t.chVehicule(v.numeroTaxi, v.immatriculation),
-                            choisi: v.id == _vehiculeId,
-                            surAppui: () => setState(() => _vehiculeId = v.id),
+                child: LayoutBuilder(
+                  builder: (context, zone) => SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (vehicules.hasValue && liste.isEmpty)
+                          Encart(
+                            child: Text(t.chAucunVehicule, style: const TextStyle(fontSize: 18)),
+                          ),
+                        if (liste.length > 1) ...[
+                          _Titre(t.chMonVehicule),
+                          for (final v in liste)
+                            _Choix(
+                              cle: Key('vehicule-${v.id}'),
+                              libelle: t.chVehicule(v.numeroTaxi, v.immatriculation),
+                              choisi: v.id == _vehiculeId,
+                              surAppui: () => setState(() => _vehiculeId = v.id),
+                            ),
+                        ],
+                        _Titre(t.chMaLigne),
+                        if (lignes.isLoading) const Center(child: CircularProgressIndicator()),
+                        for (final LigneDetail l in lignes.value ?? const [])
+                          Column(
+                            key: l.resume.id == _ligneId ? _cleChoix : null,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _Choix(
+                                cle: Key('ligne-${l.resume.id}'),
+                                libelle: l.resume.nom,
+                                choisi: l.resume.id == _ligneId,
+                                surAppui: () => _choisirLigne(l.resume.id),
+                              ),
+                              if (l.resume.id == _ligneId)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: _ApercuLigne(
+                                    ligne: l,
+                                    // La ligne et sa carte tiennent ensemble dans la partie visible.
+                                    hauteur: (zone.maxHeight - hauteurMinBouton - 20).clamp(
+                                      120,
+                                      210,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                       ],
-                      _Titre(t.chMaLigne),
-                      if (lignes.isLoading) const Center(child: CircularProgressIndicator()),
-                      for (final LigneDetail l in lignes.value ?? const [])
-                        _Choix(
-                          cle: Key('ligne-${l.resume.id}'),
-                          libelle: l.resume.nom,
-                          choisi: l.resume.id == _ligneId,
-                          surAppui: () => _choisirLigne(l.resume.id),
-                        ),
-                      if (ligne != null) _ApercuLigne(key: _cleCarte, ligne: ligne),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -214,9 +233,10 @@ class _PageServiceState extends ConsumerState<PageService> {
 
 /// Carte de la ligne choisie, avant le départ.
 class _ApercuLigne extends ConsumerWidget {
-  const _ApercuLigne({super.key, required this.ligne});
+  const _ApercuLigne({required this.ligne, required this.hauteur});
 
   final LigneDetail ligne;
+  final double hauteur;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -226,7 +246,7 @@ class _ApercuLigne extends ConsumerWidget {
       children: [
         SizedBox(
           key: const Key('carte-ligne'),
-          height: 210,
+          height: hauteur,
           child: CarteChauffeur(ligne: ligne, position: position.value, apercu: true),
         ),
         if (position.hasError)

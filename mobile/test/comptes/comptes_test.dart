@@ -397,12 +397,12 @@ void main() {
       final liste = find.byType(Scrollable).last;
       for (final texte in [
         'Seulement pendant un service.',
-        'Les clients qui cherchent un trajet sur votre ligne',
+        'Tous les clients qui ouvrent la carte, tant qu\'il vous reste une place libre',
         'L\'administrateur voit sur une carte la position des taxis en service',
         'Vos déplacements ne sont pas enregistrés dans la base de données',
         'Aucune suppression automatique n\'est programmée',
         'Vous ne pouvez pas supprimer votre compte vous-même dans l\'app',
-        'Version du 23/12/2026 (2)',
+        'Version du 30/12/2026',
       ]) {
         await tester.scrollUntilVisible(find.textContaining(texte), 150, scrollable: liste);
         expect(find.textContaining(texte), findsOneWidget, reason: texte);
@@ -503,11 +503,7 @@ void main() {
         scrollable: liste,
       );
       verifierSansDuree(tester);
-      await tester.scrollUntilVisible(
-        find.text('Version du 23/12/2026 (2)'),
-        200,
-        scrollable: liste,
-      );
+      await tester.scrollUntilVisible(find.text('Version du 30/12/2026'), 200, scrollable: liste);
     });
 
     testWidgets('EF-62 : profil du client en échec : « Réessayer », puis contenu', (tester) async {

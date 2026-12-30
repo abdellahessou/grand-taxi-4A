@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
@@ -15,6 +16,7 @@ const _jauneTaxi = Color(0xFFFFC21A);
 /// - Avant le service ([apercu]) : la ligne entière, sans geste possible. La carte est posée dans
 ///   une page qui défile ; si elle prenait le doigt, on ne pourrait plus faire défiler la page.
 /// - Pendant le service : centrée sur le taxi et déplacée avec lui, sans aucun geste (ENF-09).
+///   S'il y a des clients en attente, elle montre le taxi et tous ces clients (EF-87).
 ///   Si le chauffeur la déplace à la main, elle ne bouge plus seule ; un bouton la recentre.
 class CarteChauffeur extends ConsumerStatefulWidget {
   /// Clé tirée de la ligne : pour une autre ligne (choix, terminus), la carte est neuve et
@@ -23,6 +25,7 @@ class CarteChauffeur extends ConsumerStatefulWidget {
     required this.ligne,
     required this.position,
     this.apercu = false,
+    this.clients = const [],
     this.couches = const [],
   }) : super(key: ValueKey('carte-${ligne.resume.id}'));
 
@@ -31,6 +34,10 @@ class CarteChauffeur extends ConsumerStatefulWidget {
   /// Dernier point GPS du taxi, null tant qu'il n'est pas connu.
   final LatLng? position;
   final bool apercu;
+
+  /// Points de montée des clients en attente (EF-87) : la carte qui suit le taxi recule assez
+  /// pour les montrer tous.
+  final List<LatLng> clients;
 
   /// Couches en plus, au-dessus du taxi.
   final List<Widget> couches;
@@ -53,14 +60,37 @@ class _CarteChauffeurState extends ConsumerState<CarteChauffeur> {
   @override
   void didUpdateWidget(CarteChauffeur ancienne) {
     super.didUpdateWidget(ancienne);
-    if (_prete && _suit && _centree && widget.position != ancienne.position) {
-      // Premier point GPS : zoom de conduite ; ensuite, le zoom choisi par le chauffeur est gardé.
-      final zoom = ancienne.position == null ? _zoomEnRoute : _controleur.camera.zoom;
+    if (_prete &&
+        _suit &&
+        _centree &&
+        (widget.position != ancienne.position || !listEquals(widget.clients, ancienne.clients))) {
+      // Premier point GPS ou derniers clients partis : zoom de conduite ; ensuite, le zoom choisi
+      // par le chauffeur est gardé.
+      final zoom = ancienne.position == null || ancienne.clients.isNotEmpty
+          ? _zoomEnRoute
+          : _controleur.camera.zoom;
       // Après la construction : déplacer la carte demande à ses couches de se redessiner.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _suit && _centree) _controleur.move(widget.position!, zoom);
+        if (mounted && _suit && _centree) _cadrer(zoom);
       });
     }
+  }
+
+  void _cadrer(double zoom) {
+    if (widget.clients.isEmpty) {
+      _controleur.move(widget.position!, zoom);
+      return;
+    }
+    _controleur.fitCamera(
+      CameraFit.coordinates(
+        coordinates: [widget.position!, ...widget.clients],
+        // Un marqueur entier (64 px) reste dans la carte autour de chaque point.
+        padding: const EdgeInsets.all(40),
+        maxZoom: _zoomEnRoute,
+        // Zoom entier : la carte ne change pas d'échelle à chaque mètre parcouru.
+        forceIntegerZoomLevel: true,
+      ),
+    );
   }
 
   @override
@@ -71,7 +101,7 @@ class _CarteChauffeurState extends ConsumerState<CarteChauffeur> {
 
   void _recentrer() {
     setState(() => _suit = true);
-    if (_prete && _centree) _controleur.move(widget.position!, _zoomEnRoute);
+    if (_prete && _centree) _cadrer(_zoomEnRoute);
   }
 
   @override
@@ -91,7 +121,10 @@ class _CarteChauffeurState extends ConsumerState<CarteChauffeur> {
             centre: p ?? widget.ligne.trace.first,
             zoom: _zoomEnRoute,
             cadre: _centree ? null : LatLngBounds.fromPoints(widget.ligne.trace),
-            surPrete: () => _prete = true,
+            surPrete: () {
+              _prete = true;
+              if (_centree && widget.clients.isNotEmpty) _cadrer(_zoomEnRoute);
+            },
             surDeplacement: () {
               if (_suit) setState(() => _suit = false);
             },

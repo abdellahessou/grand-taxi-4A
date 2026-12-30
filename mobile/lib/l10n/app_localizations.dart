@@ -356,6 +356,132 @@ abstract class AppLocalizations {
   /// **'Taxi n° {numero}, {ligne}, {n, plural, =1{1 place libre} other{{n} places libres}}'**
   String carteTaxi(String numero, String ligne, int n);
 
+  /// No description provided for @boutonCherche.
+  ///
+  /// In fr, this message translates to:
+  /// **'Je cherche un taxi'**
+  String get boutonCherche;
+
+  /// No description provided for @chercheTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Je cherche un taxi'**
+  String get chercheTitre;
+
+  /// No description provided for @chercheVers.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vers {lieu}'**
+  String chercheVers(String lieu);
+
+  /// No description provided for @chercheExplication.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les chauffeurs qui arrivent vers vous sur la bonne ligne verront où vous prendre sur leur ligne, le nombre de places et l\'arrêt de descente. Ils ne verront ni votre nom, ni votre numéro, ni votre position exacte. Vous n\'êtes visible que tant que cet écran est ouvert, et vous pouvez arrêter quand vous voulez.'**
+  String get chercheExplication;
+
+  /// No description provided for @chercheActiver.
+  ///
+  /// In fr, this message translates to:
+  /// **'Devenir visible'**
+  String get chercheActiver;
+
+  /// No description provided for @chercheVisibleTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous êtes visible des chauffeurs'**
+  String get chercheVisibleTitre;
+
+  /// No description provided for @chercheVisibleTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Gardez cet écran ouvert. Quand un chauffeur vous propose une place, vous répondez Oui ou Non.'**
+  String get chercheVisibleTexte;
+
+  /// No description provided for @chercheResume.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 place} other{{n} places}} vers {lieu}'**
+  String chercheResume(int n, String lieu);
+
+  /// No description provided for @chercheSansReseauTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Connexion perdue'**
+  String get chercheSansReseauTitre;
+
+  /// No description provided for @chercheSansReseauTexte.
+  ///
+  /// In fr, this message translates to:
+  /// **'Sans réseau, vous n\'êtes plus visible au bout d\'une minute. La recherche reprend dès que la connexion revient.'**
+  String get chercheSansReseauTexte;
+
+  /// No description provided for @chercheArreter.
+  ///
+  /// In fr, this message translates to:
+  /// **'Arrêter de chercher'**
+  String get chercheArreter;
+
+  /// No description provided for @propositionTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{Le taxi n° {numero} vous propose une place} other{Le taxi n° {numero} vous propose {n} places}}'**
+  String propositionTitre(String numero, int n);
+
+  /// No description provided for @propositionPrix.
+  ///
+  /// In fr, this message translates to:
+  /// **'{total} DH à payer à bord ({tarif} DH par place)'**
+  String propositionPrix(String total, String tarif);
+
+  /// No description provided for @propositionTarifNuit.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tarif de nuit'**
+  String get propositionTarifNuit;
+
+  /// No description provided for @propositionSurPlace.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le taxi vous prend là où vous êtes'**
+  String get propositionSurPlace;
+
+  /// No description provided for @propositionMarche.
+  ///
+  /// In fr, this message translates to:
+  /// **'Point de montée à {m} m de vous'**
+  String propositionMarche(int m);
+
+  /// No description provided for @propositionDescente.
+  ///
+  /// In fr, this message translates to:
+  /// **'Descente vers {arret}'**
+  String propositionDescente(String arret);
+
+  /// No description provided for @propositionOui.
+  ///
+  /// In fr, this message translates to:
+  /// **'Oui, je prends ce taxi'**
+  String get propositionOui;
+
+  /// No description provided for @propositionNon.
+  ///
+  /// In fr, this message translates to:
+  /// **'Non merci'**
+  String get propositionNon;
+
+  /// No description provided for @propositionExpiree.
+  ///
+  /// In fr, this message translates to:
+  /// **'La proposition du taxi n° {numero} a expiré.'**
+  String propositionExpiree(String numero);
+
+  /// No description provided for @propositionRetiree.
+  ///
+  /// In fr, this message translates to:
+  /// **'La proposition du taxi n° {numero} n\'est plus valable.'**
+  String propositionRetiree(String numero);
+
   /// No description provided for @ficheTitre.
   ///
   /// In fr, this message translates to:
@@ -383,8 +509,14 @@ abstract class AppLocalizations {
   /// No description provided for @ficheDistance.
   ///
   /// In fr, this message translates to:
-  /// **'À {m} m avant vous sur la ligne'**
-  String ficheDistance(int m);
+  /// **'À {distance} de vous'**
+  String ficheDistance(String distance);
+
+  /// No description provided for @ficheDistanceTemps.
+  ///
+  /// In fr, this message translates to:
+  /// **'À {distance} de vous, environ {min} min'**
+  String ficheDistanceTemps(String distance, int min);
 
   /// No description provided for @ficheNombrePlaces.
   ///
@@ -409,6 +541,18 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Ce taxi n\'est plus disponible. Choisissez-en un autre sur la carte.'**
   String get ficheTaxiParti;
+
+  /// No description provided for @blocageComplet.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce taxi est complet. Choisissez-en un autre sur la carte.'**
+  String get blocageComplet;
+
+  /// No description provided for @blocageSansReseau.
+  ///
+  /// In fr, this message translates to:
+  /// **'Connexion perdue : les taxis ne sont plus suivis. La carte revient avec le réseau.'**
+  String get blocageSansReseau;
 
   /// No description provided for @blocageSansPosition.
   ///
@@ -1052,6 +1196,72 @@ abstract class AppLocalizations {
   /// **'{aBord} à bord · {reservees, plural, =0{0 réservée} =1{1 réservée} other{{reservees} réservées}}'**
   String chResumePlaces(int aBord, int reservees);
 
+  /// No description provided for @chClientCarte.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{Client en attente, 1 place, à {m} m} other{Client en attente, {n} places, à {m} m}}'**
+  String chClientCarte(int n, int m);
+
+  /// No description provided for @chClientTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 place} other{{n} places}} · à {distance}'**
+  String chClientTitre(int n, String distance);
+
+  /// No description provided for @chClientTrajet.
+  ///
+  /// In fr, this message translates to:
+  /// **'{montee} → {descente}'**
+  String chClientTrajet(String montee, String descente);
+
+  /// No description provided for @chProposer.
+  ///
+  /// In fr, this message translates to:
+  /// **'PROPOSER'**
+  String get chProposer;
+
+  /// No description provided for @chSuivant.
+  ///
+  /// In fr, this message translates to:
+  /// **'SUIVANT'**
+  String get chSuivant;
+
+  /// No description provided for @chClientStation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Quittez la station pour proposer à ce client'**
+  String get chClientStation;
+
+  /// No description provided for @chPropositionAttente.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 place proposée} other{{n} places proposées}} · {s} s'**
+  String chPropositionAttente(int n, int s);
+
+  /// No description provided for @chPropositionRetirer.
+  ///
+  /// In fr, this message translates to:
+  /// **'ANNULER'**
+  String get chPropositionRetirer;
+
+  /// No description provided for @chPropositionRefusee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client a dit non.'**
+  String get chPropositionRefusee;
+
+  /// No description provided for @chPropositionExpiree.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le client n\'a pas répondu.'**
+  String get chPropositionExpiree;
+
+  /// No description provided for @chPropositionAnnulee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce client ne cherche plus de taxi.'**
+  String get chPropositionAnnulee;
+
   /// No description provided for @chMonte.
   ///
   /// In fr, this message translates to:
@@ -1583,7 +1793,7 @@ abstract class AppLocalizations {
   /// No description provided for @confUsageTexte.
   ///
   /// In fr, this message translates to:
-  /// **'À vous identifier, à mettre en relation clients et chauffeurs, à suivre les courses et à produire des statistiques anonymes par ligne. Votre position sert à chercher un taxi et à suivre votre réservation. Pendant ce suivi, elle reste sur votre téléphone. Votre point de départ et votre destination sont gardés avec la réservation.'**
+  /// **'À vous identifier, à mettre en relation clients et chauffeurs, à suivre les courses et à produire des statistiques anonymes par ligne. Votre position sert à chercher un taxi, à calculer le temps d\'arrivée du taxi dont vous ouvrez la fiche et à suivre votre réservation. Pendant ce suivi, elle reste sur votre téléphone. Votre point de départ et votre destination sont gardés avec la réservation. Si vous appuyez sur « Je cherche un taxi », votre position, votre destination et votre nombre de places sont envoyés au serveur, qui vous rend visible des chauffeurs de la bonne ligne.'**
   String get confUsageTexte;
 
   /// No description provided for @confChauffeurTitre.
@@ -1595,7 +1805,7 @@ abstract class AppLocalizations {
   /// No description provided for @confChauffeurTexte.
   ///
   /// In fr, this message translates to:
-  /// **'Votre prénom, de l\'acceptation de la réservation jusqu\'à la dépose, et jamais votre numéro. Il voit aussi où vous prendre et où vous déposer sur sa ligne, mais pas vos points exacts de départ et de destination. Le CIN d\'un chauffeur n\'est visible que de l\'administration ; le support n\'en voit qu\'une partie.'**
+  /// **'Votre prénom, de l\'acceptation de la réservation jusqu\'à la dépose, et jamais votre numéro. Il voit aussi où vous prendre et où vous déposer sur sa ligne, mais pas vos points exacts de départ et de destination. Quand vous cherchez un taxi, avant toute réservation, il voit seulement le point de montée sur sa ligne, le nombre de places et l\'arrêt de descente : ni votre prénom, ni votre numéro, ni votre position exacte. Le CIN d\'un chauffeur n\'est visible que de l\'administration ; le support n\'en voit qu\'une partie.'**
   String get confChauffeurTexte;
 
   /// No description provided for @confAdministrationTitre.
@@ -1619,7 +1829,7 @@ abstract class AppLocalizations {
   /// No description provided for @confConservationTexte.
   ///
   /// In fr, this message translates to:
-  /// **'Compte : tant qu\'il existe. Si vous le supprimez, votre numéro, votre prénom, votre mot de passe et l\'identifiant qui sert aux notifications sont effacés tout de suite. Vos réservations, avec leurs points de départ et de destination, vos notes et vos signalements restent enregistrés sans votre nom ni votre numéro. Aucune suppression automatique n\'est programmée. Position des taxis : la dernière seulement, jusqu\'à la fin du service ou 5 minutes après le dernier envoi. CIN : tant que le compte chauffeur existe. Journaux techniques du serveur : ils peuvent contenir votre numéro et le texte des SMS, et ils ne sont pas effacés automatiquement.'**
+  /// **'Compte : tant qu\'il existe. Si vous le supprimez, votre numéro, votre prénom, votre mot de passe et l\'identifiant qui sert aux notifications sont effacés tout de suite. Vos réservations, avec leurs points de départ et de destination, vos notes et vos signalements restent enregistrés sans votre nom ni votre numéro. Aucune suppression automatique n\'est programmée. Recherche d\'un taxi : elle disparaît du serveur quand vous arrêtez, quand vous avez une réservation, ou une minute après la fermeture de l\'écran. Proposition d\'un chauffeur : vos points exacts sont effacés dès votre réponse ou la fin du délai ; la proposition reste enregistrée sans eux. Position des taxis : la dernière seulement, jusqu\'à la fin du service ou 5 minutes après le dernier envoi. CIN : tant que le compte chauffeur existe. Journaux techniques du serveur : ils peuvent contenir votre numéro et le texte des SMS, et ils ne sont pas effacés automatiquement.'**
   String get confConservationTexte;
 
   /// No description provided for @confDroitsTitre.
@@ -1637,13 +1847,13 @@ abstract class AppLocalizations {
   /// No description provided for @confVersion.
   ///
   /// In fr, this message translates to:
-  /// **'Version du 23/12/2026 (2)'**
+  /// **'Version du 30/12/2026'**
   String get confVersion;
 
   /// No description provided for @confChDonneesTexte.
   ///
   /// In fr, this message translates to:
-  /// **'Votre nom, votre prénom, votre numéro de téléphone, votre mot de passe (sous forme chiffrée, jamais lisible), votre numéro de CIN, votre permis de confiance, votre véhicule et son agrément. S\'y ajoutent vos services (date, heures, ligne), les réservations faites dans votre taxi, vos notes et les signalements.'**
+  /// **'Votre nom, votre prénom, votre numéro de téléphone, votre mot de passe (sous forme chiffrée, jamais lisible), votre numéro de CIN, votre permis de confiance, votre véhicule et son agrément. S\'y ajoutent vos services (date, heures, ligne), les réservations faites dans votre taxi, les places que vous proposez à des clients, vos notes et les signalements.'**
   String get confChDonneesTexte;
 
   /// No description provided for @confChEnvoiTitre.
@@ -1667,13 +1877,13 @@ abstract class AppLocalizations {
   /// No description provided for @confChVisibleTexte.
   ///
   /// In fr, this message translates to:
-  /// **'Les clients qui cherchent un trajet sur votre ligne, puis ceux dont vous avez accepté la réservation, jusqu\'à leur montée. Ils voient aussi le numéro du taxi et votre note, et l\'immatriculation après votre accord, mais ni votre nom ni votre téléphone. L\'administrateur voit sur une carte la position des taxis en service, avec le numéro du taxi, sa ligne et ses places libres, sans votre nom. Le support n\'a pas accès à cette carte.'**
+  /// **'Tous les clients qui ouvrent la carte, tant qu\'il vous reste une place libre, ceux qui cherchent un trajet sur votre ligne, puis ceux dont vous avez accepté la réservation, jusqu\'à leur montée. Ils voient aussi le numéro du taxi et votre note, et l\'immatriculation une fois la réservation acceptée, mais ni votre nom ni votre téléphone. L\'administrateur voit sur une carte la position des taxis en service, avec le numéro du taxi, sa ligne et ses places libres, sans votre nom. Le support n\'a pas accès à cette carte.'**
   String get confChVisibleTexte;
 
   /// No description provided for @confChConservationTexte.
   ///
   /// In fr, this message translates to:
-  /// **'Votre position : le serveur garde la dernière, jusqu\'à la fin du service ou 5 minutes après le dernier envoi. Vos déplacements ne sont pas enregistrés dans la base de données. Une exception : si un client à bord appuie sur « Je descends ici », la position du taxi à ce moment sert à enregistrer son point de descente. Vos services et les réservations restent enregistrés, avec les points de montée et de descente. Aucune suppression automatique n\'est programmée. Compte, CIN et pièces : tant que votre compte existe. Journaux techniques du serveur : ils peuvent contenir votre numéro et le texte des SMS, dont le mot de passe temporaire, et ils ne sont pas effacés automatiquement.'**
+  /// **'Votre position : le serveur garde la dernière, jusqu\'à la fin du service ou 5 minutes après le dernier envoi. Vos déplacements ne sont pas enregistrés dans la base de données. Une exception : si un client à bord appuie sur « Je descends ici », la position du taxi à ce moment sert à enregistrer son point de descente. Vos services, vos propositions et les réservations restent enregistrés, avec les points de montée et de descente. Aucune suppression automatique n\'est programmée. Compte, CIN et pièces : tant que votre compte existe. Journaux techniques du serveur : ils peuvent contenir votre numéro et le texte des SMS, dont le mot de passe temporaire, et ils ne sont pas effacés automatiquement.'**
   String get confChConservationTexte;
 
   /// No description provided for @confChDroitsTexte.

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grand_taxi/carte/distance.dart';
 import 'package:grand_taxi/carte/marqueurs_ecartes.dart';
 import 'package:grand_taxi/client/fiche_taxi.dart';
 import 'package:latlong2/latlong.dart';
@@ -17,6 +20,7 @@ void main() {
   late List<Map<String, Object?>> taxis;
   late ReponseSimulee Function(RequestOptions r) lister;
   late ReponseSimulee Function(RequestOptions r) reserver;
+  late ReponseSimulee Function(RequestOptions r) rechercher;
   Map<String, Object?>? courante;
 
   Map<String, Object?> taxi({
@@ -70,6 +74,7 @@ void main() {
     ('GET', '/reservations/courante') =>
       courante == null ? const ReponseSimulee(404) : ReponseSimulee(200, courante),
     ('GET', '/taxis/disponibles') => lister(r),
+    ('POST', '/recherches') => rechercher(r),
     ('POST', '/reservations') => reserver(r),
     ('GET', '/reservations') => const ReponseSimulee(200, <Object?>[]),
     _ => const ReponseSimulee(404),
@@ -79,6 +84,7 @@ void main() {
     courante = null;
     taxis = [taxi()];
     lister = (_) => ReponseSimulee(200, taxis);
+    rechercher = (_) => const ReponseSimulee(500);
     reserver = (_) => ReponseSimulee(201, courante = reservationApi());
     app = AppClientSimulee(serveur);
   });
@@ -88,6 +94,7 @@ void main() {
   Finder cle(String c) => find.byKey(Key(c));
   bool demandable(WidgetTester tester) =>
       tester.widget<FilledButton>(cle('fiche-demander')).onPressed != null;
+  bool actif(WidgetTester tester, String c) => tester.widget<IconButton>(cle(c)).onPressed != null;
   String? raison(WidgetTester tester) =>
       cle('fiche-raison').evaluate().isEmpty ? null : tester.widget<Text>(cle('fiche-raison')).data;
 
@@ -204,7 +211,7 @@ void main() {
     await ouvrir(tester);
     expect(demandable(tester), isTrue);
 
-    Future<void> devient(Map<String, Object?> t, String? attendue) async {
+    Future<void> devient(Map<String, Object?> t, Object? attendue) async {
       taxis = [t];
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
@@ -219,22 +226,129 @@ void main() {
       'Ce taxi est encore à la station. Il se demande sur place, ou d\'ailleurs une fois parti.',
     );
     await devient(taxi(nonAJour: true), 'La position de ce taxi n\'est pas à jour.');
+    await devient(taxi(), null);
     for (var i = 0; i < 2; i++) {
       await tester.tap(cle('fiche-plus'));
     }
     await tester.pumpAndSettle();
-    await devient(taxi(), null);
     await devient(taxi(places: 1), 'Il ne reste qu\'une place dans ce taxi.');
+    await devient(taxi(places: 0), startsWith('Ce taxi est complet.'));
+    expect(marqueur('142'), findsOneWidget);
+    // La fiche ouverte demande à garder son taxi dans la liste.
+    expect(app.api.requetes.lastWhere((r) => r.path == '/taxis/disponibles').queryParameters, {
+      'ouvert': 's-1',
+    });
 
-    // Le taxi disparaît (plein, hors service) : la fiche le dit, sans bouton.
+    // Le taxi disparaît (hors service) : la fiche reste, avec la raison et le bouton bloqué.
     taxis = [];
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(raison(tester), startsWith('Ce taxi n\'est plus disponible'));
-    expect(cle('fiche-demander'), findsNothing);
+    expect(find.text('Taxi n° 142'), findsOneWidget);
+    expect(find.text('Agdal → Hay Riad · note 4,6'), findsOneWidget);
+    expect(demandable(tester), isFalse);
+    expect(actif(tester, 'fiche-plus'), isFalse);
+
+    // Il revient : la demande redevient possible.
+    await devient(taxi(), null);
+
+    // Réseau coupé : ce n'est pas le taxi qui est parti.
+    lister = (_) => const ReponseSimulee(500);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    }
+    expect(raison(tester), startsWith('Connexion perdue'));
+    expect(demandable(tester), isFalse);
     await tester.tap(cle('fiche-fermer'));
     await tester.pumpAndSettle();
     expect(cle('fiche-taxi'), findsNothing);
+  });
+
+  testWidgets('« + » est bloqué au nombre de places libres du taxi (RM-05)', (tester) async {
+    taxis = [taxi(places: 1)];
+    await app.demarrer(tester);
+    await ouvrir(tester);
+    expect(actif(tester, 'fiche-plus'), isFalse);
+    taxis = [taxi(places: 2)];
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(actif(tester, 'fiche-plus'), isTrue);
+    await tester.tap(cle('fiche-plus'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(cle('fiche-places')).data, '2');
+    expect(actif(tester, 'fiche-plus'), isFalse);
+  });
+
+  testWidgets('distance et temps : l’estimation du serveur, sinon le tracé à 20 km/h', (
+    tester,
+  ) async {
+    String distance() => tester.widget<Text>(cle('fiche-distance')).data!;
+    int recherches() => app.api.nombre('/recherches');
+    // Serveur : 9 min 10 s pour ce taxi, arrondi au-dessus comme dans la liste des taxis.
+    rechercher = (_) => ReponseSimulee(200, {
+      'lignes': <Object?>[],
+      'candidats': [
+        {
+          'serviceId': 's-1',
+          'ligneId': 'l-1',
+          'ligneNom': 'Agdal → Hay Riad',
+          'numeroTaxi': '142',
+          'placesLibres': 3,
+          'noteChauffeur': 4.6,
+          'etaS': 550,
+          'nonAJour': false,
+          'ageS': 2,
+          'position': {'lat': 33.991, 'lon': -6.85},
+        },
+      ],
+    });
+    await app.demarrer(tester);
+    expect(recherches(), 0); // rien n'est envoyé tant qu'aucune fiche n'est ouverte
+    await ouvrir(tester);
+    expect(distance(), matches(r'^À 2,[12] km de vous, environ 10 min$'));
+    expect(recherches(), 1);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    }
+    expect(recherches(), 2); // toutes les 15 s, pas à chaque lecture de la carte
+    await tester.tap(cle('fiche-fermer'));
+    await tester.pumpAndSettle();
+
+    // Sans réponse : environ 850 m à 20 km/h, donc 3 min.
+    rechercher = (_) => const ReponseSimulee(500);
+    taxis = [taxi(abscisseM: 2300)];
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await ouvrir(tester);
+    expect(distance(), 'À 850 m de vous, environ 3 min');
+  });
+
+  testWidgets('fiche ouverte avant la localisation : le temps suit dès que la position arrive', (
+    tester,
+  ) async {
+    app.position.attente = Completer<void>();
+    await app.demarrer(tester);
+    await tester.tap(marqueur('142'));
+    await tester.pumpAndSettle();
+    expect(demandable(tester), isFalse);
+    expect(cle('fiche-distance'), findsNothing);
+    app.position.attente!.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(cle('fiche-distance')).data, matches(r'environ \d+ min$'));
+    expect(demandable(tester), isTrue);
+  });
+
+  test('distanceLisible : 50 m près sous 1 km, 100 m près au-delà', () {
+    expect([3, 40, 120, 874, 980, 7067].map(distanceLisible), [
+      '50 m',
+      '50 m',
+      '100 m',
+      '850 m',
+      '1,0 km',
+      '7,1 km',
+    ]);
   });
 
   testWidgets('client hors du corridor : bloqué avec la raison', (tester) async {
@@ -296,6 +410,16 @@ void main() {
       await tester.tap(cle('fiche-fermer'));
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('deux taxis avec le même numéro : la carte les montre tous les deux', (tester) async {
+    taxis = [taxi(), taxi(id: 's-2', places: 1, lat: 33.98)];
+    await app.demarrer(tester);
+    expect(tester.takeException(), isNull);
+    expect(marqueur('142'), findsNWidgets(2));
+    await tester.tap(marqueur('142').last);
+    await tester.pumpAndSettle();
+    expect(find.text('1 place libre'), findsOneWidget);
   });
 
   group('ecarter', () {

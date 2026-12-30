@@ -65,7 +65,8 @@ export class SuiviService implements OnModuleInit, OnModuleDestroy {
     await this.diffusion.emettre(client, 'reservation', await this.reservations.pourClient(r));
     await this.diffusion.emettre(
       salleUtilisateur(e.chauffeurUtilisateurId),
-      e.de === null ? 'demande' : 'reservation',
+      // EF-89 : une réservation née d'une proposition n'attend pas de réponse du chauffeur.
+      e.de === null && r.etat === 'DEMANDEE' ? 'demande' : 'reservation',
       await this.reservations.pourChauffeur(r),
     );
 

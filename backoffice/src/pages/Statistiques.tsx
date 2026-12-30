@@ -51,7 +51,15 @@ function ChiffresCles({ s }: { s: Statistiques }) {
   const taux = (t: number) => (s.total ? `${nombre(t, 1)} %` : '—');
   return (
     <section className="indicateurs" aria-label="Chiffres clés">
-      <Chiffre libelle="Demandes" valeur={nombre(s.total, 0)} detail="sur la période choisie" />
+      <Chiffre
+        libelle="Demandes"
+        valeur={nombre(s.total, 0)}
+        detail={
+          s.propositions > 0
+            ? `dont ${nombre(s.propositions, 0)} par proposition du chauffeur`
+            : 'sur la période choisie'
+        }
+      />
       <Chiffre
         libelle="Terminées"
         valeur={taux((somme('terminees') / s.total) * 100)}

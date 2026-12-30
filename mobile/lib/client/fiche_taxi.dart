@@ -1,15 +1,20 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../carte/distance.dart';
 import '../carte/marqueurs_ecartes.dart';
 import '../config/themes.dart';
 import '../l10n/app_localizations.dart';
+import '../modeles/candidat.dart';
 import '../modeles/ligne.dart';
 import '../modeles/reservation.dart';
 import '../modeles/taxi_disponible.dart';
 import '../reseau/erreurs.dart';
 import 'client_depot.dart';
+import 'geometrie.dart' show etaParTrace;
 import 'page_places.dart' show placesMax;
 import 'parcours_recherche.dart';
 import 'reservation_courante.dart';
@@ -27,7 +32,9 @@ MarqueurTactile marqueurTaxiDisponible({
   required bool choisi,
   required VoidCallback surAppui,
 }) => MarqueurTactile(
-  cle: Key('carte-taxi-${taxi.numeroTaxi}'),
+  // Le service, pas le numéro : deux taxis peuvent porter le même numéro, et deux marqueurs avec la
+  // même clé font échouer toute la carte.
+  cle: ValueKey(taxi.serviceId),
   point: taxi.position,
   couleur: couleur,
   enfant: Builder(
@@ -41,6 +48,7 @@ MarqueurTactile marqueurTaxiDisponible({
         label: t.carteTaxi(taxi.numeroTaxi, taxi.ligneNom, taxi.placesLibres),
         onTap: surAppui,
         child: GestureDetector(
+          key: Key('carte-taxi-${taxi.numeroTaxi}'),
           behavior: HitTestBehavior.opaque,
           onTap: surAppui,
           child: Opacity(
@@ -96,6 +104,9 @@ MarqueurTactile marqueurTaxiDisponible({
 );
 
 String _raison(AppLocalizations t, Blocage b, int placesLibres) => switch (b) {
+  Blocage.parti => t.ficheTaxiParti,
+  Blocage.sansReseau => t.blocageSansReseau,
+  Blocage.complet => t.blocageComplet,
   Blocage.sansPosition => t.blocageSansPosition,
   Blocage.nonAJour => t.blocageNonAJour,
   Blocage.horsCorridor => t.blocageHorsCorridor,
@@ -111,7 +122,8 @@ String _raison(AppLocalizations t, Blocage b, int placesLibres) => switch (b) {
 class FicheTaxi extends ConsumerStatefulWidget {
   const FicheTaxi({super.key, required this.taxi, required this.ligne, required this.fermer});
 
-  /// Null : le taxi n'est plus dans la liste (plein, parti, hors service).
+  /// Null : le taxi n'est plus dans la liste (hors service, en déviation, sans position). La fiche
+  /// reste ouverte avec ce qu'elle savait de lui, et dit pourquoi il ne peut plus être demandé.
   final TaxiDisponible? taxi;
   final LigneDetail? ligne;
   final VoidCallback fermer;
@@ -134,6 +146,67 @@ class _FicheTaxiState extends ConsumerState<FicheTaxi> {
   /// Une clé par demande, gardée si l'envoi est rejoué après une coupure (D5c), comme sur
   /// l'écran du choix des places.
   String _cle = const Uuid().v4();
+
+  /// Dernier taxi et dernière ligne connus : la fiche reste lisible si le taxi disparaît.
+  TaxiDisponible? _taxi;
+  LigneDetail? _ligne;
+
+  /// Temps d'arrivée du taxi (s), null avant la première réponse.
+  int? _etaS;
+  int _lectures = 0;
+
+  /// Le temps vient de la recherche (POST /recherches), donc du même calcul que la liste des taxis :
+  /// OSRM, sinon le tracé à 20 km/h. Demandé à l'ouverture, puis toutes les trois lectures de la
+  /// carte (15 s) : la position du client ne part pas plus souvent (ENF-12).
+  static const _lecturesParEstimation = 3;
+
+  @override
+  void initState() {
+    super.initState();
+    _retenir();
+    Future.microtask(_estimer);
+  }
+
+  @override
+  void didUpdateWidget(FicheTaxi ancienne) {
+    super.didUpdateWidget(ancienne);
+    _retenir();
+    if (identical(widget.taxi, ancienne.taxi)) return;
+    if (++_lectures % _lecturesParEstimation == 0) Future.microtask(_estimer);
+  }
+
+  void _retenir() {
+    _taxi = widget.taxi ?? _taxi;
+    _ligne = widget.ligne ?? _ligne;
+  }
+
+  Future<void> _estimer() async {
+    final taxi = widget.taxi;
+    final ligne = widget.ligne;
+    final depart = ref.read(parcoursRechercheProvider).depart;
+    if (!mounted || taxi == null || ligne == null || depart == null) return;
+    final possible = possibiliteDemande(
+      taxi: taxi,
+      ligne: ligne,
+      depart: depart,
+      parametres: ref.read(parametresPublicsProvider).value ?? ParametresPublics.parDefaut,
+      nbPlaces: 1,
+    );
+    final distance = possible.distanceTaxiM;
+    if (distance == null || possible.arrets.isEmpty) return;
+    int? eta;
+    if (possible.blocage == null) {
+      try {
+        final r = await ref
+            .read(clientDepotProvider)
+            .rechercher(position: depart, destination: possible.arrets.last.position);
+        eta = r.candidats.where((c) => c.serviceId == taxi.serviceId).firstOrNull?.etaS;
+      } catch (e) {
+        debugPrint('[fiche] temps d\'arrivée non reçu : $e');
+      }
+    }
+    if (mounted) setState(() => _etaS = eta ?? etaParTrace(distance));
+  }
 
   Future<void> _demander(TaxiDisponible taxi, Arret arret) async {
     final depart = ref.read(parcoursRechercheProvider).depart;
@@ -167,7 +240,9 @@ class _FicheTaxiState extends ConsumerState<FicheTaxi> {
       // Refus de l'API : rien n'a été créé, la prochaine demande a sa propre clé.
       if (!err.reseau) {
         _cle = const Uuid().v4();
-        await ref.read(taxisDisponiblesProvider.notifier).actualiser();
+        await ref
+            .read(taxisDisponiblesProvider.notifier)
+            .actualiser(ouvert: widget.taxi?.serviceId);
       }
     }
   }
@@ -176,9 +251,14 @@ class _FicheTaxiState extends ConsumerState<FicheTaxi> {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final style = Theme.of(context).textTheme;
-    final taxi = widget.taxi;
-    final ligne = widget.ligne;
+    final taxi = _taxi;
+    final ligne = _ligne;
+    final parti = widget.taxi == null;
     final depart = ref.watch(parcoursRechercheProvider.select((p) => p.depart));
+    // Fiche ouverte avant la fin de la localisation : le temps est demandé dès que la position arrive.
+    ref.listen(parcoursRechercheProvider.select((p) => p.depart), (avant, apres) {
+      if (avant == null && apres != null) _estimer();
+    });
     final parametres = ref.watch(parametresPublicsProvider).value ?? ParametresPublics.parDefaut;
 
     final Widget contenu;
@@ -197,29 +277,43 @@ class _FicheTaxiState extends ConsumerState<FicheTaxi> {
       );
       final arrets = possible.arrets;
       final arret = arrets.where((a) => a.id == _arretId).firstOrNull ?? arrets.lastOrNull;
-      final raison = possible.blocage == null
-          ? _refus
-          : _raison(t, possible.blocage!, taxi.placesLibres);
+      final blocage = !parti
+          ? possible.blocage
+          : ref.read(taxisDisponiblesProvider.notifier).coupure
+          ? Blocage.sansReseau
+          : Blocage.parti;
+      final raison = blocage == null ? _refus : _raison(t, blocage, taxi.placesLibres);
       final note = taxi.note == null ? t.sansNote : t.noteChauffeur(noteFr(taxi.note!));
       contenu = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Text('${taxi.ligneNom} · $note'),
-          Text(
-            taxi.aLaStation
-                ? '${t.fichePlacesLibres(taxi.placesLibres)} · ${t.ficheALaStation}'
-                : t.fichePlacesLibres(taxi.placesLibres),
-            style: style.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          if (possible.distanceTaxiM != null) Text(t.ficheDistance(possible.distanceTaxiM!)),
+          // Taxi disparu : ses places et sa distance ne veulent plus rien dire.
+          if (!parti)
+            Text(
+              taxi.aLaStation
+                  ? '${t.fichePlacesLibres(taxi.placesLibres)} · ${t.ficheALaStation}'
+                  : t.fichePlacesLibres(taxi.placesLibres),
+              style: style.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          if (!parti && possible.distanceTaxiM != null)
+            Text(
+              _etaS == null
+                  ? t.ficheDistance(distanceLisible(possible.distanceTaxiM!))
+                  : t.ficheDistanceTemps(
+                      distanceLisible(possible.distanceTaxiM!),
+                      minutesAttente(_etaS!),
+                    ),
+              key: const Key('fiche-distance'),
+            ),
           const SizedBox(height: 8),
           Row(
             children: [
               Expanded(child: Text(t.ficheNombrePlaces, style: style.titleSmall)),
               IconButton.filledTonal(
                 key: const Key('fiche-moins'),
-                onPressed: _nb > 1 && !_envoi ? () => setState(() => _nb--) : null,
+                onPressed: !parti && _nb > 1 && !_envoi ? () => setState(() => _nb--) : null,
                 icon: const Icon(Icons.remove),
               ),
               SizedBox(
@@ -233,7 +327,10 @@ class _FicheTaxiState extends ConsumerState<FicheTaxi> {
               ),
               IconButton.filledTonal(
                 key: const Key('fiche-plus'),
-                onPressed: _nb < placesMax && !_envoi ? () => setState(() => _nb++) : null,
+                // RM-05 : jamais plus que les places libres du taxi.
+                onPressed: !parti && _nb < math.min(placesMax, taxi.placesLibres) && !_envoi
+                    ? () => setState(() => _nb++)
+                    : null,
                 icon: const Icon(Icons.add),
               ),
             ],
@@ -243,7 +340,7 @@ class _FicheTaxiState extends ConsumerState<FicheTaxi> {
               key: const Key('fiche-descente'),
               isExpanded: true,
               value: arret.id,
-              onChanged: _envoi ? null : (id) => setState(() => _arretId = id),
+              onChanged: _envoi || parti ? null : (id) => setState(() => _arretId = id),
               items: [
                 for (final a in arrets)
                   DropdownMenuItem(value: a.id, child: Text(t.ficheDescente(a.nom))),
@@ -262,7 +359,7 @@ class _FicheTaxiState extends ConsumerState<FicheTaxi> {
           const SizedBox(height: 12),
           FilledButton(
             key: const Key('fiche-demander'),
-            onPressed: possible.blocage != null || arret == null || _envoi
+            onPressed: blocage != null || arret == null || _envoi
                 ? null
                 : () => _demander(taxi, arret),
             child: _envoi

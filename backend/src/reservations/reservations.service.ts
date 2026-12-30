@@ -517,6 +517,54 @@ export class ReservationsService {
     });
   }
 
+  /**
+   * EF-89 : réservation née d'une proposition que le client vient d'accepter, dans la transaction
+   * de l'appelant, qui tient le verrou du service et a déjà fait tous les contrôles. Différences
+   * avec inserer() :
+   * - elle naît à l'état ACCEPTEE : le chauffeur a donné son accord en proposant ;
+   * - places_reservees ne change pas : la proposition bloque déjà ces places (RM-30) ;
+   * - le tarif est celui annoncé au client (le trigger de la migration 017 garde une valeur fournie).
+   * cle_idempotence = id de la proposition : la base refuse deux réservations pour la même.
+   */
+  async creerDepuisProposition(
+    c: PoolClient,
+    propositionId: string,
+    corridorM: number,
+  ): Promise<Reservation> {
+    const r = await c.query<{ id: string }>(
+      `INSERT INTO reservation (client_id, service_id, nb_places, etat, point_prise_en_charge,
+                                point_depose, abscisse_pec_m, abscisse_depose_m, position_client,
+                                destination_client, marche_depart_m, marche_arrivee_m,
+                                trajet_croise, cle_idempotence, expire_le, tarif_place_dh,
+                                tarif_nuit)
+       SELECT p.client_id, p.service_id, p.nb_places, 'ACCEPTEE', t.point_montee,
+              t.point_descente, t.abscisse_montee_m, t.abscisse_descente_m, p.position_client,
+              p.destination_client, round(t.marche_depart_m), round(t.marche_arrivee_m),
+              t.marche_arrivee_m > $2, p.id, p.expire_le, p.tarif_place_dh, p.tarif_nuit
+         FROM proposition p
+         JOIN service_taxi s ON s.id = p.service_id
+         CROSS JOIN LATERAL points_trajet(s.ligne_id, p.position_client, p.destination_client) t
+        WHERE p.id = $1
+       RETURNING id`,
+      [propositionId, corridorM],
+    );
+    await c.query(
+      `INSERT INTO transition_etat (reservation_id, de, vers, acteur)
+       VALUES ($1, NULL, 'ACCEPTEE', 'CLIENT')`,
+      [r.rows[0].id],
+    );
+    return this.lire(c, r.rows[0].id);
+  }
+
+  /** À appeler après le COMMIT de creerDepuisProposition : suivi, temps réel et notification. */
+  annoncerCreation(reservation: Reservation): Promise<void> {
+    return this.publier(reservation, null, 'CLIENT');
+  }
+
+  parId(id: string): Promise<Reservation> {
+    return this.lireHorsTransaction(id);
+  }
+
   async courante(clientId: string): Promise<Reservation> {
     const r = await this.db.query<Reservation>(
       `SELECT ${COLONNES} FROM reservation r WHERE r.client_id = $1 AND r.etat IN ${SQL_ACTIFS}`,

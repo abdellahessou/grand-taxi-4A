@@ -127,6 +127,28 @@ describe('GET /taxis/disponibles (EF-84)', () => {
     expect(await trouver(t)).toBeUndefined();
   });
 
+  it('garde le taxi dont la fiche est ouverte, même complet, et lui seul', async () => {
+    const ouvert = await fx.taxi(LIGNE, 6);
+    const autre = await fx.taxi(LIGNE, 6);
+    await vivant(ouvert, 900);
+    await vivant(autre, 950);
+    const lire = async () => {
+      const r = await http()
+        .get(`/taxis/disponibles?ouvert=${ouvert.serviceId}`)
+        .set(bearer(client));
+      expect(r.status).toBe(200);
+      return r.body as TaxiDisponible[];
+    };
+    const liste = await lire();
+    expect(liste.find((x) => x.serviceId === ouvert.serviceId)).toMatchObject({ placesLibres: 0 });
+    expect(liste.some((x) => x.serviceId === autre.serviceId)).toBe(false);
+    // Service terminé : il n'est plus renvoyé, même si sa fiche est ouverte.
+    await pool.query('UPDATE service_taxi SET fin = now() WHERE id = $1', [ouvert.serviceId]);
+    expect((await lire()).some((x) => x.serviceId === ouvert.serviceId)).toBe(false);
+    const faux = await http().get('/taxis/disponibles?ouvert=abc').set(bearer(client));
+    expect(faux.status).toBe(400);
+  });
+
   it('grise à 20 s, retire à 60 s (ENF-05), et ne montre pas un taxi sans position', async () => {
     const t = await fx.taxi(LIGNE);
     expect(await trouver(t)).toBeUndefined();

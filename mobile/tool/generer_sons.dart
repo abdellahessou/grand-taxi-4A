@@ -1,4 +1,4 @@
-// Génère les 4 sons de l'app chauffeur (ENF-09 : un son distinct par événement) dans
+// Génère les 5 sons de l'app chauffeur (ENF-09 : un son distinct par événement) dans
 // assets/sons/, en WAV PCM 16 bits mono à 22 050 Hz. Des sons de synthèse plutôt que des
 // fichiers trouvés en ligne : aucune question de droits d'auteur.
 //
@@ -30,6 +30,8 @@ const sons = <String, List<Note>>{
   'client_au_point': [(1046, 90), (0, 70), (1046, 90), (0, 70), (1046, 90)],
   // Absent possible : une note grave et longue.
   'absent_possible': [(523, 600)],
+  // Proposition acceptée : trois notes qui montent, la dernière longue.
+  'proposition_acceptee': [(660, 120), (880, 120), (1175, 380)],
 };
 
 void main() {
