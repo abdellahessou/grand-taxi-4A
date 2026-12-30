@@ -65,12 +65,15 @@ export class ParametresService {
  * - position_mouvement_s, position_arret_s : cadence d'envoi de l'app chauffeur (ENF-04, 5C) ;
  * - arret_vitesse_kmh : en dessous, le taxi est « à l'arrêt » ; l'app chauffeur choisit sa
  *   cadence (position_arret_s) et ne montre l'abandon d'une course qu'à l'arrêt (5C) ;
+ * - station_rayon_m : la carte du client explique pourquoi un taxi à la station ne peut pas être
+ *   demandé par un client qui est ailleurs (RM-11, EF-84) ;
  * - terminus_distance_m : l'app chauffeur ne montre le bouton du terminus qu'à cette distance de
  *   la fin du tracé (D6 a, 5C).
  */
 export const CLES_PUBLIQUES = [
   'corridor_m',
   'marche_max_m',
+  'station_rayon_m',
   'position_mouvement_s',
   'position_arret_s',
   'arret_vitesse_kmh',

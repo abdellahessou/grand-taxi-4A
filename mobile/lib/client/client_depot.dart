@@ -6,6 +6,7 @@ import '../app/dependances.dart';
 import '../modeles/candidat.dart';
 import '../modeles/json.dart';
 import '../modeles/reservation.dart';
+import '../modeles/taxi_disponible.dart';
 import '../reseau/erreurs.dart';
 
 /// Motifs de signalement (A2), dans l'ordre d'affichage. Liste fermée côté API.
@@ -73,6 +74,15 @@ class ClientDepot {
         );
         return ResultatRecherche.fromJson(lireObjet(r.data));
       });
+
+  /// EF-84 : taxis de la carte. La position du client n'est pas envoyée.
+  Future<List<TaxiDisponible>> taxisDisponibles() => _appel(() async {
+    final r = await _dio.get<Object?>('/taxis/disponibles');
+    return lireListe(
+      r.data,
+      'taxis',
+    ).map((x) => TaxiDisponible.fromJson(lireObjet(x, 'taxi'))).toList();
+  });
 
   /// EF-05. [cle] est générée une fois par demande et réutilisée si l'envoi est rejoué (D5c).
   Future<AvecHeureServeur<Reservation>> reserver({

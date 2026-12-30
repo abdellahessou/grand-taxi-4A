@@ -443,7 +443,7 @@ describe('RM-16 : déviation imposée', () => {
   });
 
   it('pas de déviation à la station', async () => {
-    const taxi = await fx.taxi(LIGNE);
+    const taxi = await fx.taxi(LIGNE, 0, 6, true);
     const ws = await connecter(taxi.chauffeur);
     await position(ws, taxi, 50);
     await horsTraceDepuis(taxi, 60);

@@ -156,6 +156,87 @@ class AppLocalizationsFr extends AppLocalizations {
   String get votrePosition => 'Votre position';
 
   @override
+  String carteTaxi(String numero, String ligne, int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n places libres',
+      one: '1 place libre',
+    );
+    return 'Taxi n° $numero, $ligne, $_temp0';
+  }
+
+  @override
+  String get ficheTitre => 'Taxi';
+
+  @override
+  String get ficheFermer => 'Fermer la fiche';
+
+  @override
+  String fichePlacesLibres(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n places libres',
+      one: '1 place libre',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ficheALaStation => 'encore à la station';
+
+  @override
+  String ficheDistance(int m) {
+    return 'À $m m avant vous sur la ligne';
+  }
+
+  @override
+  String get ficheNombrePlaces => 'Nombre de places';
+
+  @override
+  String ficheDescente(String arret) {
+    return 'Descente : $arret';
+  }
+
+  @override
+  String get ficheDemander => 'Demander ce taxi';
+
+  @override
+  String get ficheTaxiParti =>
+      'Ce taxi n\'est plus disponible. Choisissez-en un autre sur la carte.';
+
+  @override
+  String get blocageSansPosition => 'Votre position est nécessaire pour demander un taxi.';
+
+  @override
+  String get blocageNonAJour => 'La position de ce taxi n\'est pas à jour.';
+
+  @override
+  String get blocageHorsCorridor => 'Vous êtes trop loin de la ligne de ce taxi.';
+
+  @override
+  String get blocageStation =>
+      'Ce taxi est encore à la station. Il se demande sur place, ou d\'ailleurs une fois parti.';
+
+  @override
+  String get blocageDejaPasse => 'Ce taxi vous a déjà dépassé.';
+
+  @override
+  String get blocageAucunArret => 'Vous êtes au bout de cette ligne : aucun arrêt après vous.';
+
+  @override
+  String blocagePlaces(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Il ne reste que $n places dans ce taxi.',
+      one: 'Il ne reste qu\'une place dans ce taxi.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String taxiNumero(String numero) {
     return 'Taxi n° $numero';
   }

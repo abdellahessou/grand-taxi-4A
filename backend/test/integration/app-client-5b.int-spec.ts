@@ -154,6 +154,8 @@ describe('A6 : GET /parametres/publics', () => {
         corridor_m: 300,
         // 6-C (RM-09) : l'app accepte une destination jusqu'à marche_max_m d'un tracé.
         marche_max_m: 500,
+        // RM-11 : la carte du client explique le blocage d'un taxi à la station.
+        station_rayon_m: 150,
         position_mouvement_s: 5,
         position_arret_s: 15,
         arret_vitesse_kmh: 5,
@@ -173,6 +175,7 @@ describe('A6 : GET /parametres/publics', () => {
           ![
             'corridor_m',
             'marche_max_m',
+            'station_rayon_m',
             'position_mouvement_s',
             'position_arret_s',
             'arret_vitesse_kmh',

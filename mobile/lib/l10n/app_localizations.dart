@@ -350,6 +350,108 @@ abstract class AppLocalizations {
   /// **'Votre position'**
   String get votrePosition;
 
+  /// No description provided for @carteTaxi.
+  ///
+  /// In fr, this message translates to:
+  /// **'Taxi n° {numero}, {ligne}, {n, plural, =1{1 place libre} other{{n} places libres}}'**
+  String carteTaxi(String numero, String ligne, int n);
+
+  /// No description provided for @ficheTitre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Taxi'**
+  String get ficheTitre;
+
+  /// No description provided for @ficheFermer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Fermer la fiche'**
+  String get ficheFermer;
+
+  /// No description provided for @fichePlacesLibres.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{1 place libre} other{{n} places libres}}'**
+  String fichePlacesLibres(int n);
+
+  /// No description provided for @ficheALaStation.
+  ///
+  /// In fr, this message translates to:
+  /// **'encore à la station'**
+  String get ficheALaStation;
+
+  /// No description provided for @ficheDistance.
+  ///
+  /// In fr, this message translates to:
+  /// **'À {m} m avant vous sur la ligne'**
+  String ficheDistance(int m);
+
+  /// No description provided for @ficheNombrePlaces.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nombre de places'**
+  String get ficheNombrePlaces;
+
+  /// No description provided for @ficheDescente.
+  ///
+  /// In fr, this message translates to:
+  /// **'Descente : {arret}'**
+  String ficheDescente(String arret);
+
+  /// No description provided for @ficheDemander.
+  ///
+  /// In fr, this message translates to:
+  /// **'Demander ce taxi'**
+  String get ficheDemander;
+
+  /// No description provided for @ficheTaxiParti.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce taxi n\'est plus disponible. Choisissez-en un autre sur la carte.'**
+  String get ficheTaxiParti;
+
+  /// No description provided for @blocageSansPosition.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre position est nécessaire pour demander un taxi.'**
+  String get blocageSansPosition;
+
+  /// No description provided for @blocageNonAJour.
+  ///
+  /// In fr, this message translates to:
+  /// **'La position de ce taxi n\'est pas à jour.'**
+  String get blocageNonAJour;
+
+  /// No description provided for @blocageHorsCorridor.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous êtes trop loin de la ligne de ce taxi.'**
+  String get blocageHorsCorridor;
+
+  /// No description provided for @blocageStation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce taxi est encore à la station. Il se demande sur place, ou d\'ailleurs une fois parti.'**
+  String get blocageStation;
+
+  /// No description provided for @blocageDejaPasse.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce taxi vous a déjà dépassé.'**
+  String get blocageDejaPasse;
+
+  /// No description provided for @blocageAucunArret.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous êtes au bout de cette ligne : aucun arrêt après vous.'**
+  String get blocageAucunArret;
+
+  /// No description provided for @blocagePlaces.
+  ///
+  /// In fr, this message translates to:
+  /// **'{n, plural, =1{Il ne reste qu\'une place dans ce taxi.} other{Il ne reste que {n} places dans ce taxi.}}'**
+  String blocagePlaces(int n);
+
   /// No description provided for @taxiNumero.
   ///
   /// In fr, this message translates to:

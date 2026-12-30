@@ -29,6 +29,7 @@ class CarteLignes extends ConsumerWidget {
     this.ligneSeule,
     this.marqueurs = const [],
     this.traits = const [],
+    this.couches = const [],
     this.surAppuiLong,
     this.centre = centreRabat,
     this.zoom = 12.5,
@@ -46,6 +47,9 @@ class CarteLignes extends ConsumerWidget {
 
   /// Traits ajoutés par l'écran, au-dessus des tracés (6-C : fin à pied du trajet croisé).
   final List<Polyline> traits;
+
+  /// Couches ajoutées par-dessus les marqueurs (ex. MarqueursEcartes : taxis, clients).
+  final List<Widget> couches;
 
   /// D1 (b) : appui long sur la carte.
   final void Function(LatLng point)? surAppuiLong;
@@ -108,6 +112,7 @@ class CarteLignes extends ConsumerWidget {
                 ...marqueurs,
               ],
             ),
+            ...couches,
             // SafeArea : la barre de gestes d'Android ne doit pas masquer l'attribution.
             SafeArea(child: SimpleAttributionLayer.singleLink(text: '© ${t.attributionOsm}')),
           ],

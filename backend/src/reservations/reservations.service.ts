@@ -727,10 +727,19 @@ export class ReservationsService {
       );
     }
 
-    // RM-11 (6-0) : un client à la station réserve un taxi encore à la station, à côté de lui.
-    // Il peut se trouver un peu derrière le taxi sur le tracé : pas de contrôle « devant le
-    // taxi » dans ce cas. La règle de visibilité elle-même est appliquée par la recherche.
+    // RM-11 : un taxi encore à la station ne se réserve que depuis la station. La recherche ne le
+    // montrait déjà pas aux autres clients ; la carte du client (EF-84) le montre, donc la règle
+    // est vérifiée ici aussi. Un client de la station peut se trouver un peu derrière le taxi sur
+    // le tracé : pas de contrôle « devant le taxi » dans ce cas.
     const clientStation = service.a_la_station && clientALaStation(geo.dist_station, seuils);
+    if (service.a_la_station && !clientStation) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'TAXI_A_LA_STATION',
+        message:
+          'Ce taxi est encore à la station : il ne se réserve que depuis la station, jusqu’à son départ',
+      });
+    }
 
     // D8d / EF-39 : le client doit être devant le taxi. Contrôlé seulement si la position du
     // taxi est connue et à jour (moins de position_retrait_s) ; sinon, règle de la partie 4C.

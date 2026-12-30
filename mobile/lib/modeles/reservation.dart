@@ -240,6 +240,7 @@ class ParametresPublics {
     this.arretVitesseKmh = 5,
     this.terminusDistanceM = 300,
     this.marcheMaxM = 500,
+    this.stationRayonM = 150,
   });
 
   factory ParametresPublics.fromJson(Json json) => ParametresPublics(
@@ -249,6 +250,7 @@ class ParametresPublics {
     arretVitesseKmh: (json['arret_vitesse_kmh'] as num? ?? parDefaut.arretVitesseKmh).toDouble(),
     terminusDistanceM: (json['terminus_distance_m'] as num? ?? parDefaut.terminusDistanceM).toInt(),
     marcheMaxM: (json['marche_max_m'] as num? ?? parDefaut.marcheMaxM).toDouble(),
+    stationRayonM: (json['station_rayon_m'] as num? ?? parDefaut.stationRayonM).toDouble(),
   );
 
   /// Valeurs des migrations 004, 010 et 013, si A6 est injoignable. L'app chauffeur ne
@@ -273,4 +275,7 @@ class ParametresPublics {
 
   /// RM-09 (6-C) : une destination est acceptée jusqu'à cette distance d'un tracé.
   final double marcheMaxM;
+
+  /// RM-11 : un client est à la station à moins de cette distance du début de la ligne.
+  final double stationRayonM;
 }

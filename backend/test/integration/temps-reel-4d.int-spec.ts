@@ -187,7 +187,7 @@ async function attendreQue(condition: () => Promise<boolean> | boolean, ms = 300
 
 /** Taxi en service avec un chauffeur connecté, déjà sorti de la station (abscisse 300). */
 async function taxiEnRoute(m = 300, occupees = 0, vitesse = 0) {
-  const taxi = await fx.taxi(LIGNE, occupees);
+  const taxi = await fx.taxi(LIGNE, occupees, 6, true);
   const ws = await connecter(taxi.chauffeur);
   const a = await position(ws, taxi, m, { vitesse });
   expect(a).toMatchObject({ ok: true, aLaStation: m <= 150 });
@@ -273,7 +273,7 @@ describe('positions du chauffeur (EF-20, D6d, D7d)', () => {
   });
 
   it('enregistre l’état vivant dans Redis et reste « à la station » sous 150 m', async () => {
-    const taxi = await fx.taxi(LIGNE, 2);
+    const taxi = await fx.taxi(LIGNE, 2, 6, true);
     const s = await connecter(taxi.chauffeur);
     const a = await position(s, taxi, 50, { vitesse: 12 });
     expect(a.ok).toBe(true);
@@ -315,7 +315,7 @@ describe('positions du chauffeur (EF-20, D6d, D7d)', () => {
   });
 
   it('D7d / RM-11 : quitte la station au-delà de station_rayon_m', async () => {
-    const taxi = await fx.taxi(LIGNE);
+    const taxi = await fx.taxi(LIGNE, 0, 6, true);
     const s = await connecter(taxi.chauffeur);
     expect(await position(s, taxi, 100)).toMatchObject({ ok: true, aLaStation: true });
     expect(await position(s, taxi, 400)).toMatchObject({ ok: true, aLaStation: false });

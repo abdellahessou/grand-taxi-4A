@@ -77,8 +77,12 @@ export class Fixtures {
     };
   }
 
-  /** Chauffeur, agrément et véhicule validés, reliés, avec un service ouvert sur la ligne. */
-  async taxi(nomLigne: string, occupees = 0, capacite = 6): Promise<Taxi> {
+  /**
+   * Chauffeur, agrément et véhicule validés, reliés, avec un service ouvert sur la ligne. Par
+   * défaut le taxi a quitté la station : une réservation loin de la station serait refusée
+   * (RM-11). Les tests de la station demandent aLaStation = true, comme à l'ouverture d'un service.
+   */
+  async taxi(nomLigne: string, occupees = 0, capacite = 6, aLaStation = false): Promise<Taxi> {
     const ligneId = await this.ligneId(nomLigne);
     const chauffeur = await this.compte('CHAUFFEUR');
     const ch = await this.pool.query<{ id: string }>(
@@ -104,9 +108,10 @@ export class Fixtures {
       [ch.rows[0].id, v.rows[0].id],
     );
     const s = await this.pool.query<{ id: string }>(
-      `INSERT INTO service_taxi (chauffeur_id, vehicule_id, ligne_id, capacite, places_occupees)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [ch.rows[0].id, v.rows[0].id, ligneId, capacite, occupees],
+      `INSERT INTO service_taxi (chauffeur_id, vehicule_id, ligne_id, capacite, places_occupees,
+                                 a_la_station)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [ch.rows[0].id, v.rows[0].id, ligneId, capacite, occupees, aLaStation],
     );
     const taxi: Taxi = {
       chauffeur,

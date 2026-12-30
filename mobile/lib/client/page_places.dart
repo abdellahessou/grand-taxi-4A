@@ -41,7 +41,7 @@ class _PagePlacesState extends ConsumerState<PagePlaces> {
       await ref
           .read(reservationCouranteProvider.notifier)
           .reserver(
-            candidat: c,
+            serviceId: c.serviceId,
             nbPlaces: _nb,
             priseEnCharge: depart,
             depose: destination.point,
