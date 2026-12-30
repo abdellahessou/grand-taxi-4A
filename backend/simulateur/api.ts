@@ -12,7 +12,7 @@ export class Api {
   constructor(readonly url: string) {}
 
   async appel<T = Record<string, unknown>>(
-    methode: 'GET' | 'POST' | 'PATCH',
+    methode: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     chemin: string,
     qui: Identite,
     corps?: unknown,

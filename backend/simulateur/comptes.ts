@@ -1,6 +1,7 @@
 import { JwtService } from '@nestjs/jwt';
 import Redis from 'ioredis';
 import { Pool, PoolClient } from 'pg';
+import { CLE_ATTENTES, cleAttente } from '../src/propositions/attente.store';
 import { abscisses, Coord } from './geometrie';
 
 /*
@@ -147,6 +148,7 @@ export async function nettoyer(p: Pool, prefixe: string): Promise<number> {
   const c = await p.connect();
   let services: string[] = [];
   let reservations: string[] = [];
+  let comptes: string[] = [];
   let n = 0;
   try {
     await c.query('BEGIN');
@@ -155,6 +157,7 @@ export async function nettoyer(p: Pool, prefixe: string): Promise<number> {
     ]);
     const ids = u.rows.map((r) => r.id);
     n = ids.length;
+    comptes = ids;
     if (n > 0) {
       const ch = await c.query<{ id: string }>(
         'SELECT id FROM chauffeur WHERE utilisateur_id = ANY($1)',
@@ -173,7 +176,7 @@ export async function nettoyer(p: Pool, prefixe: string): Promise<number> {
       reservations = r.rows.map((x) => x.id);
       await c.query('DELETE FROM evaluation WHERE reservation_id = ANY($1)', [reservations]);
       await c.query('DELETE FROM signalement WHERE reservation_id = ANY($1)', [reservations]);
-      // transition_etat suit par ON DELETE CASCADE (migration 003).
+      // transition_etat (migration 003) et proposition (migration 020) suivent par ON DELETE CASCADE.
       await c.query('DELETE FROM reservation WHERE id = ANY($1)', [reservations]);
       await c.query('DELETE FROM service_taxi WHERE id = ANY($1)', [services]);
       const v = await c.query<{ id: string; agrement_id: string }>(
@@ -201,14 +204,22 @@ export async function nettoyer(p: Pool, prefixe: string): Promise<number> {
   } finally {
     c.release();
   }
-  await nettoyerRedis(p, services, reservations);
+  await nettoyerRedis(p, services, reservations, comptes);
   return n;
 }
 
-/** Clés Redis des services et réservations supprimés (mêmes noms que EtatTaxiStore). */
-async function nettoyerRedis(p: Pool, services: string[], reservations: string[]): Promise<void> {
+/**
+ * Clés Redis des services, réservations et attentes supprimés (mêmes noms que EtatTaxiStore et
+ * AttenteStore).
+ */
+async function nettoyerRedis(
+  p: Pool,
+  services: string[],
+  reservations: string[],
+  comptes: string[],
+): Promise<void> {
   const url = process.env.REDIS_URL;
-  if (!url || (services.length === 0 && reservations.length === 0)) return;
+  if (!url || comptes.length === 0) return;
   const redis = new Redis(url);
   try {
     const lignes = await p.query<{ id: string }>('SELECT id FROM ligne');
@@ -217,6 +228,7 @@ async function nettoyerRedis(p: Pool, services: string[], reservations: string[]
     for (const l of lignes.rows)
       if (services.length > 0) m.zrem(`taxis:ligne:${l.id}`, ...services);
     for (const id of reservations) m.del(`resa:${id}`).zrem('expirations', id);
+    for (const id of comptes) m.del(cleAttente(id)).zrem(CLE_ATTENTES, id);
     await m.exec();
   } finally {
     redis.disconnect();

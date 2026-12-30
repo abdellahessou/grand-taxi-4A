@@ -1,6 +1,6 @@
 # Résultats des tests de bout en bout sur émulateur
 
-Ces tests ont été écrits et lancés du 23 au 26/12/2026 sur la branche `test/bout-en-bout`. Ils pilotent les vraies apps Flutter, avec leurs vrais écrans, contre une vraie API. Les tests précédents vérifiaient l'API sans app, ou les écrans avec une API simulée. Ici, un même essai va de l'écran jusqu'à la base de données.
+Ces tests ont été écrits et lancés du 23 au 26/12/2026 sur la branche `test/bout-en-bout`, puis relancés le 30/12/2026 avec les cartes et les propositions. Ils pilotent les vraies apps Flutter, avec leurs vrais écrans, contre une vraie API. Les tests précédents vérifiaient l'API sans app, ou les écrans avec une API simulée. Ici, un même essai va de l'écran jusqu'à la base de données.
 
 ## 1. Montage
 
@@ -79,7 +79,9 @@ Une annulation faite avant l'acceptation ne compte pas dans les annulations rép
 | 8, avec Internet | 15 | 15 sur 15 | passage complet, émulateur redémarré |
 | 9, avec Internet | 16 | 15 sur 16 | après la correction des défauts n° 12 et 13 ; l'échec vient sans doute du défaut n° 15 |
 | 10, avec Internet | 16 | 15 sur 16 | après la correction des défauts n° 14 et 15 ; l'échec concerne un autre cas, sa cause n'est pas trouvée |
-| 11, avec Internet | 17 | 17 sur 17 | dernier passage, code gelé, après la correction du défaut n° 17 |
+| 11, avec Internet | 17 | 17 sur 17 | code gelé, après la correction du défaut n° 17 |
+| 12, avec Internet | 17 | 16 sur 17 | avec les cartes et les propositions ; l'échec vient du défaut n° 18 |
+| 13, avec Internet | 17 | 17 sur 17 | après la correction du défaut n° 18 |
 
 ### L'échec du passage 5
 
@@ -149,6 +151,14 @@ Toutes les suites ont été lancées une seule fois, le 26/12/2026 de 20 h 09 à
 
 Le cas « taxi perdu », en échec au passage 10, a réussi cette fois. Un seul passage ne suffit pas à dire que le défaut n° 16 a disparu : sa cause n'est toujours pas connue.
 
+### Les passages 12 et 13, avec les cartes et les propositions
+
+Ils datent du 30/12/2026, sur la branche `feat/cartes-et-propositions`. Les 17 cas n'ont pas changé : ils vérifient que les parcours d'avant marchent encore.
+
+Au passage 12, le cas « coupure réseau du chauffeur » a échoué à sa dernière étape. La dépose était bien partie à la reconnexion, mais le message « Dépose confirmée » cachait le bouton « Fin de service », et l'appui long est tombé sur le message. La carte ajoutée à l'écran « En route » avait poussé ce bouton vers le bas. Les messages de cet écran s'affichent maintenant en haut. J'ai ensuite relancé les 17 cas au complet.
+
+Les propositions ne font pas partie de ces 17 cas. Elles sont couvertes par les tests de l'API et des apps, et par les répétitions sur l'émulateur (`resultats-7.md`).
+
 ## 5. Défauts trouvés
 
 | N° | Défaut | Suite donnée |
@@ -161,6 +171,7 @@ Le cas « taxi perdu », en échec au passage 10, a réussi cette fois. Un seul 
 | 15 | Dans l'app chauffeur, une réponse du serveur arrivée en retard peut rouvrir l'écran « En service » après la fin du service. | corrigé : une réponse demandée avant l'ouverture ou la fin d'un service est ignorée. Des tests échouaient avant. |
 | 16 | Dans l'app client, le message de 60 s ne s'est pas affiché une fois (passage 10), alors que le serveur l'avait traité. | non corrigé, cause inconnue, non reproduit en cinq relances ni au passage 11. L'annulation à 180 s est décidée par le serveur et ne dépend pas de ce message. |
 | 17 | Dans l'app client, l'écran peut rester sur « À bord » après la fin de la course, si la réponse à « Je descends ici » arrive après l'événement de fin. | corrigé : une version moins avancée que l'état connu est ignorée. Des tests échouaient avant. |
+| 18 | Dans l'app chauffeur, le message « Dépose confirmée » cachait le bouton « Fin de service » pendant 4 s, depuis l'ajout de la carte. | corrigé : les messages de l'écran « En route » s'affichent en haut, avec un test. |
 
 ## 6. Limites
 

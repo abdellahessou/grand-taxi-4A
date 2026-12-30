@@ -2,6 +2,7 @@
 ' Cas d'utilisation : app client et app chauffeur
 ' N = noyau, S = simplifiable (voir CDC, partie 4.4)
 ' P1 = exigence ajoutée le 19/12/2026, partie 6-A (CDC, partie 5, fin)
+' P2 = cas ajouté le 30/12/2026, cartes et propositions (EF-84 à EF-89)
 left to right direction
 skinparam packageStyle rectangle
 
@@ -27,6 +28,9 @@ rectangle "Plateforme TaxiKbir" {
     usecase "Gérer son profil\n(mot de passe, déconnexion) (P1)" as UC23
     usecase "Supprimer son compte (P1)" as UC24
     usecase "Lire la page\nde confidentialité (P1)" as UC27
+    usecase "Voir les taxis\nsur la carte (P2)" as UC28
+    usecase "Chercher un taxi\n(devenir visible) (P2)" as UC29
+    usecase "Répondre à une\nproposition (P2)" as UC30
   }
   package "App chauffeur" {
     usecase "Démarrer / terminer\nle service (N)" as UC10
@@ -41,6 +45,9 @@ rectangle "Plateforme TaxiKbir" {
     usecase "Consulter son profil\n(lecture seule) (P1)" as UC19
     usecase "Consulter l'historique\ndes services (P1)" as UC25
     usecase "Voir le détail\nd'un service (P1)" as UC26
+    usecase "Voir sa ligne\nsur la carte (P2)" as UC31
+    usecase "Voir les clients\nen attente (P2)" as UC32
+    usecase "Proposer des places\nà un client (P2)" as UC33
   }
   usecase "Bloquer les places\ndans une transaction (N)" as UC20
   usecase "Faire expirer\nune demande (N)" as UC21
@@ -57,6 +64,9 @@ C --> UC08
 C --> UC09
 C --> UC23
 C --> UC27
+C --> UC28
+C --> UC29
+C --> UC30
 
 CH --> UC10
 CH --> UC11
@@ -68,9 +78,13 @@ CH --> UC17
 CH --> UC18
 CH --> UC19
 CH --> UC25
+CH --> UC31
+CH --> UC32
+CH --> UC33
 
 UC02 ..> UC01 : <<extend>>
 UC03 ..> UC20 : <<include>>
+UC33 ..> UC20 : <<include>>
 UC14 ..> UC13 : <<extend>>\n[client absent après 2 min]
 UC24 ..> UC23 : <<extend>>
 UC27 ..> UC09 : <<extend>>\n[lien de la case\nde consentement]

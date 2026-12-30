@@ -11,11 +11,21 @@ ioredis, @nestjs/jwt) : aucune dépendance ajoutée.
 | ----------------------------------------- | ----------------------------------------------------------- |
 | `npm run simulateur`                      | Mode direct : taxis et clients virtuels sur l'API en marche |
 | `npm run simulateur -- --demo [--absent]` | Scénario de soutenance sur « Agdal → Hay Riad »             |
+| `npm run demo:notifications -- --scenario S` | Un seul émulateur, l'autre rôle est simulé (voir plus bas) |
 | `npm run simulateur -- --historique`      | Historique de réservations écrit en base (EF-48)            |
 | `npm run simulateur -- --nettoyer`        | Supprime tout ce que le simulateur a créé                   |
 | `npm run mesure:temps-reel`               | Mesures ENF-03 et ENF-06 (D14d)                             |
 | `npm run simulateur:paires -- a.json s.json` | Comparaison par paires app / signe (6-0)                 |
 | `npm run mesure:classement`               | Sonde du classement, pendant une simulation (6-C)           |
+
+Scénarios de `demo:notifications`, lancés par `scripts/demo/lancer-demo.ps1` :
+
+| Scénario                | Dans l'app                          | Joué par le simulateur                                  |
+| ----------------------- | ----------------------------------- | ------------------------------------------------------- |
+| `client`                | le client réserve                   | un taxi accepte et fait la course                       |
+| `chauffeur`             | le chauffeur accepte                | un client envoie une demande                            |
+| `proposition-client`    | le client cherche un taxi et répond | un taxi propose, puis fait la course après un Oui       |
+| `proposition-chauffeur` | le chauffeur touche PROPOSER        | trois clients attendent, le choisi accepte ; le GPS roule |
 
 Options :
 

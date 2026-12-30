@@ -1,5 +1,6 @@
 @startuml etats_reservation
 ' Diagramme d'états d'une réservation (règles RM-03 à RM-08)
+' Le Oui à une proposition (RM-30) crée la réservation directement ACCEPTEE : voir 16_etats_proposition.
 ' ANNULEE porte un motif : CLIENT, CHAUFFEUR ou SYSTEME (pas de nouvel état).
 hide empty description
 
@@ -15,6 +16,7 @@ state "Expirée" as EXPIREE
 state "Non présenté" as NON_PRESENTE #FFF3CD
 
 [*] --> DEMANDEE : client.demander(n)\n[n <= places libres]\n/ places_reservees += n
+[*] --> ACCEPTEE : client.accepterProposition()\n[RM-30]\n/ places déjà réservées
 
 DEMANDEE --> ACCEPTEE : chauffeur.accepter()\n[maintenant < expire_le]
 DEMANDEE --> REFUSEE : chauffeur.refuser()\n/ places_reservees -= n

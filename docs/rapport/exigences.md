@@ -1,12 +1,12 @@
 # État des exigences
 
-État au 25/12/2026, branche `test/bout-en-bout`. Les identifiants sont ceux du cahier des charges. Pour chaque exigence, la preuve a été cherchée dans le code et dans les tests.
+État au 30/12/2026, branche `feat/cartes-et-propositions`. Les identifiants sont ceux du cahier des charges. Pour chaque exigence, la preuve a été cherchée dans le code et dans les tests.
 
 | | Total | Faites | Partielles | Reportées | Non mesurées |
 |---|---|---|---|---|---|
-| Fonctionnelles (EF) | 83 | 64 | 5 | 14 | 0 |
+| Fonctionnelles (EF) | 89 | 70 | 5 | 14 | 0 |
 | Non fonctionnelles (ENF) | 15 | 11 | 2 | 0 | 2 |
-| Règles métier (RM) | 25 | 24 | 1 | 0 | 0 |
+| Règles métier (RM) | 30 | 29 | 1 | 0 | 0 |
 
 - Faite : le code existe et la preuve citée le vérifie.
 - Partielle : une partie manque, elle est écrite dans la ligne.
@@ -104,12 +104,18 @@ Une règle « Faite » est codée et testée. Cela ne veut pas dire qu'elle est 
 | EF-81 | Désactivation refusée avec un service ouvert | Faite | `lignes-6b.int-spec.ts` |
 | EF-82 | Supprimer une ligne jamais utilisée | Faite | `lignes-6b.int-spec.ts` |
 | EF-83 | Télécharger une ligne en GeoJSON | Faite | `lignes-6b.int-spec.ts` |
+| EF-84 | Carte des taxis et demande depuis la fiche | Faite | `carte-client-7a.int-spec.ts`, `carte_taxis_test.dart` |
+| EF-85 | Carte de la ligne du chauffeur | Faite | `parcours_chauffeur_test.dart` |
+| EF-86 | « Je cherche un taxi » | Faite | `propositions-7b.int-spec.ts`, `cherche_taxi_test.dart` |
+| EF-87 | Clients en attente sur la carte du chauffeur, sans donnée personnelle | Faite | `propositions-7b.int-spec.ts`, `parcours_chauffeur_test.dart` |
+| EF-88 | Proposer, retirer | Faite | `propositions-7b.int-spec.ts`, `parcours_chauffeur_test.dart` |
+| EF-89 | Réponse Oui ou Non du client | Faite | `propositions-7b.int-spec.ts`, `cherche_taxi_test.dart` |
 
 ## Exigences non fonctionnelles
 
 | ID | Exigence | État | Preuve |
 |---|---|---|---|
-| ENF-01 | 0 surréservation sur 100 essais de 50 clients | Faite | `enf01.conc-spec.ts`, `resultats-4c.md` |
+| ENF-01 | 0 surréservation sur 100 essais de 50 clients, puis sur 100 essais de 50 réservations et 5 propositions | Faite | `enf01.conc-spec.ts`, `propositions.conc-spec.ts`, `resultats-4c.md` |
 | ENF-02 | p95 de 22,04 ms pour une réservation (limite 500 ms) | Faite | `resultats-4c.md` |
 | ENF-03 | p95 de 0,11 s puis 0,09 s en réseau normal (deux fois 50 positions), sur émulateur | Faite | `resultats-6f.md` |
 | ENF-04 | 5 s en mouvement, 15 s à l'arrêt | Faite | `emetteur_file_test.dart`, `schema.int-spec.ts` |
@@ -120,7 +126,7 @@ Une règle « Faite » est codée et testée. Cela ne veut pas dire qu'elle est 
 | ENF-09 | Boutons de 72 dp, sons distincts, un appui ; le terminus demande un appui long, et aucun chauffeur réel n'a essayé l'app | Partielle | `parcours_chauffeur_test.dart` |
 | ENF-10 | Batterie de l'app chauffeur | Non mesurée | limite : un émulateur n'a pas de vraie batterie |
 | ENF-11 | JWT par rôle, jeton court, mots de passe hachés ; pas de HTTPS ni de WSS dans Docker Compose | Partielle | `api-4b.int-spec.ts`, `mot-de-passe.spec.ts` |
-| ENF-12 | Position du client lue seulement pour une recherche | Faite | `parcours_client_test.dart` |
+| ENF-12 | Position du client envoyée seulement pour une recherche, le temps d'arrivée du taxi dont il ouvre la fiche, ou une attente qu'il active | Faite | `parcours_client_test.dart`, `cherche_taxi_test.dart` |
 | ENF-13 | `docker compose up -d`, après la carte OSRM et les migrations | Faite | `docker-compose.yml`, README |
 | ENF-14 | Au moins un test pour chaque règle RM-01 à RM-09 | Faite | voir le tableau des règles |
 | ENF-15 | Interface en français | Faite | `mobile/lib/l10n/app_fr.arb` |
@@ -139,7 +145,7 @@ Une règle « Faite » est codée et testée. Cela ne veut pas dire qu'elle est 
 | RM-08 | Annulation sans frais, comptée après acceptation | Faite | `reservations-4c.int-spec.ts`, e2e client |
 | RM-09 | Aucun détour, 300 m et 500 m | Faite | `appariement-6c.int-spec.ts` |
 | RM-10 | Score V2 | Faite | `classement.spec.ts`, `appariement-6c.int-spec.ts` |
-| RM-11 | Taxi à la station | Faite | `recherche-6-0.int-spec.ts` |
+| RM-11 | Taxi à la station | Faite | `recherche-6-0.int-spec.ts`, `carte-client-7a.int-spec.ts`, `propositions-7b.int-spec.ts` |
 | RM-12 | Tarif affiché, payé en espèces | Faite | `parcours_client_test.dart` |
 | RM-13 | Ligne déclarée, puis changée sans réservation en cours | Faite | `api-4b.int-spec.ts` |
 | RM-14 | Titulaire, véhicule et chauffeur distincts | Faite | `api-4b.int-spec.ts` |
@@ -154,3 +160,8 @@ Une règle « Faite » est codée et testée. Cela ne veut pas dire qu'elle est 
 | RM-23 | Montant dû selon l'état | Faite | `prix-du-rm23.int-spec.ts`, `parcours_client_test.dart` |
 | RM-24 | Immatriculation réservée au client de la course | Faite | `identification-6d.int-spec.ts` |
 | RM-25 | Carte réservée à l'ADMIN | Faite | `carte-6d.int-spec.ts` |
+| RM-26 | Places bloquées par une proposition, puis expiration | Faite | `propositions-7b.int-spec.ts`, `propositions.conc-spec.ts` |
+| RM-27 | Une proposition en attente par client et par chauffeur | Faite | `propositions-7b.int-spec.ts` |
+| RM-28 | 5 min après un refus | Faite | `propositions-7b.int-spec.ts` |
+| RM-29 | Fermeture, places rendues une seule fois | Faite | `propositions-7b.int-spec.ts`, `propositions.conc-spec.ts` |
+| RM-30 | Oui : réservation acceptée au tarif annoncé | Faite | `propositions-7b.int-spec.ts` |

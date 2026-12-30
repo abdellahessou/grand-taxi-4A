@@ -1,0 +1,55 @@
+@startuml sequence_proposition
+' EF-86 à EF-89, RM-26 à RM-30 : un client en attente reçoit la proposition d'un chauffeur.
+' Même ordre de verrous que la réservation : le service du taxi, puis la proposition.
+autonumber
+actor Client
+participant "App client" as AC
+participant "API REST" as API
+database "PostgreSQL\n+ PostGIS" as PG
+database "Redis" as R
+participant "WebSocket\n+ FCM" as WS
+participant "App chauffeur" as ACH
+actor Chauffeur
+
+Client -> AC : « Je cherche un taxi » : destination, n places
+loop toutes les 20 s tant que l'écran est ouvert
+  AC -> API : PUT /attente {position, destination, nbPlaces}
+  API -> PG : une ligne relie-t-elle les deux points ?
+  API -> R : SET attente:{client} EX 60
+end
+loop toutes les 5 s, carte visible
+  ACH -> API : GET /services/courant/clients-en-attente
+  API -> R : attentes en cours, position du taxi
+  API -> PG : corridor, sens, client devant le taxi, places
+  API --> ACH : point de montée sur le tracé, distance, places, arrêt\n(ni nom, ni téléphone, ni position exacte)
+end
+Chauffeur -> ACH : touche PROPOSER
+ACH -> API : POST /propositions {attenteId}
+API -> R : lire l'attente, la position du taxi et les seuils
+API -> PG : BEGIN ; SELECT service FOR UPDATE
+alt n <= places libres et RM-11, RM-27, RM-28 respectées
+  API -> PG : INSERT proposition (EN_ATTENTE, tarif figé, expire_le = now + 30 s)\nplaces_reservees += n ; COMMIT
+  API -> R : programmer l'expiration (ZADD expirations:propositions)
+  API -> WS : proposition
+  WS -> AC : prix, point de montée, compte à rebours (+ notification push)
+  API --> ACH : 201 EN_ATTENTE
+else sinon
+  API -> PG : ROLLBACK
+  API --> ACH : 409 avec la raison
+end
+alt Oui avant expire_le
+  Client -> AC : touche Oui
+  AC -> API : POST /propositions/{id}/accepter
+  API -> PG : BEGIN ; SELECT service, puis proposition FOR UPDATE
+  API -> PG : INSERT réservation (ACCEPTEE, tarif de la proposition)\nproposition = ACCEPTEE ; places_reservees inchangé ; COMMIT
+  API -> R : effacer l'attente et l'échéance
+  API -> WS : réservation ACCEPTEE
+  WS -> ACH : son, client ajouté à la liste
+  API --> AC : 200 réservation, le suivi normal commence
+else Non, 30 s passées, retrait, fin de service, changement de ligne
+  API -> PG : BEGIN ; SELECT service FOR UPDATE\nUPDATE proposition WHERE etat = 'EN_ATTENTE' ; places_reservees -= n ; COMMIT
+  API -> WS : proposition fermée
+  WS -> ACH : résultat
+  WS -> AC : le client redevient visible s'il attend toujours
+end
+@enduml

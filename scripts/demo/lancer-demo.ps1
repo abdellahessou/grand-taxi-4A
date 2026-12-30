@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Démonstration des notifications push (partie 5E, D7 a) sur un seul émulateur.
+  Démonstration sur un seul émulateur : notifications push (partie 5E, D7 a) et propositions.
 
 .DESCRIPTION
   Démarre Docker (API, PostGIS, Redis, OSRM, back-office), installe au besoin les deux apps
@@ -11,6 +11,12 @@
   - chauffeur : votre service est ouvert dans l'app chauffeur (GPS qui roule avec
     scripts/emulateur/trajet-chauffeur.ps1) ; l'app passe en arrière-plan, un client simulé
     vous réserve, et « Nouvelle demande » arrive avec le son du canal « Demandes ».
+  - proposition-client : dans l'app client, vous touchez « Je cherche un taxi » ; un taxi simulé,
+    arrêté à -DistanceM mètres, vous propose une place, et vous répondez Oui ou Non.
+  - proposition-chauffeur : votre service est ouvert dans l'app chauffeur ; trois clients simulés en
+    attente apparaissent sur votre carte. Vous en touchez un, puis PROPOSER, et il accepte. Le script
+    fait rouler le GPS de l'émulateur : ne pas lancer trajet-chauffeur.ps1 en même temps.
+  « les-deux » joue client puis chauffeur, « propositions » joue les deux autres.
   Prérequis : .env rempli (FIREBASE_IDENTIFIANTS, comptes DEMO_*), npm run creer:comptes-demo,
   google-services.json des deux saveurs (voir mobile/README.md), et les apps connectées avec
   les comptes de démo. Aucun droit administrateur.
@@ -20,9 +26,12 @@
   .\scripts\demo\lancer-demo.ps1 -Scenario client
   .\scripts\demo\lancer-demo.ps1 -Scenario client -DistanceM 600
   .\scripts\demo\lancer-demo.ps1 -Scenario chauffeur
+  .\scripts\demo\lancer-demo.ps1 -Scenario proposition-client
+  .\scripts\demo\lancer-demo.ps1 -Scenario proposition-chauffeur
+  .\scripts\demo\lancer-demo.ps1 -Scenario propositions
 #>
 param(
-  [ValidateSet('client', 'chauffeur', 'les-deux')]
+  [ValidateSet('client', 'chauffeur', 'les-deux', 'proposition-client', 'proposition-chauffeur', 'propositions')]
   [string]$Scenario = 'les-deux',
   [switch]$Installer,
   [ValidateRange(200, 2100)]
@@ -64,13 +73,19 @@ try {
   $env:API_URL = $ApiUrl
   Push-Location (Join-Path $racine 'backend')
   try {
-    $liste = if ($Scenario -eq 'les-deux') { @('client', 'chauffeur') } else { @($Scenario) }
+    $liste = switch ($Scenario) {
+      'les-deux' { 'client', 'chauffeur' }
+      'propositions' { 'proposition-client', 'proposition-chauffeur' }
+      default { $Scenario }
+    }
+    $consignes = @{
+      'client'                = 'Scénario client : ouvrez l''app client (compte de démo), puis Entrée'
+      'chauffeur'             = 'Scénario chauffeur : service ouvert dans l''app chauffeur, taxi sorti de la station, puis Entrée'
+      'proposition-client'    = 'Proposition au client : Entrée, puis ouvrez l''app client (compte de démo)'
+      'proposition-chauffeur' = 'Proposition du chauffeur : service ouvert dans l''app chauffeur, puis Entrée'
+    }
     foreach ($s in $liste) {
-      if ($s -eq 'client') {
-        Read-Host 'Scénario client : ouvrez l''app client (compte de démo), puis Entrée'
-      } else {
-        Read-Host 'Scénario chauffeur : service ouvert dans l''app chauffeur, taxi sorti de la station, puis Entrée'
-      }
+      Read-Host $consignes[$s]
       npm run demo:notifications -- --scenario $s --distance-m $DistanceM
       if ($LASTEXITCODE -ne 0) { throw "Scénario $s en échec." }
     }
