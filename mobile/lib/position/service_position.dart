@@ -84,3 +84,12 @@ final servicePositionProvider = Provider<ServicePosition>(
 final positionClientProvider = StreamProvider.autoDispose<LatLng>(
   (ref) => ref.watch(servicePositionProvider).suivre(),
 );
+
+/// EF-85 : position du chauffeur pendant qu'il choisit sa ligne, avant le service. Un premier point
+/// tout de suite, car à l'arrêt le flux peut ne rien donner, puis ses déplacements. Elle reste sur
+/// le téléphone, et le GPS est coupé dès que la carte se ferme.
+final positionAvantServiceProvider = StreamProvider.autoDispose<LatLng>((ref) async* {
+  final service = ref.watch(servicePositionProvider);
+  yield await service.positionActuelle();
+  yield* service.suivre();
+});

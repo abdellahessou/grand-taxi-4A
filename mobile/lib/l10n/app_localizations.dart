@@ -1298,6 +1298,18 @@ abstract class AppLocalizations {
   /// **'Mon taxi'**
   String get chPointTaxi;
 
+  /// No description provided for @chRecentrer.
+  ///
+  /// In fr, this message translates to:
+  /// **'Recentrer la carte sur mon taxi'**
+  String get chRecentrer;
+
+  /// No description provided for @chCarteSansPosition.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre position n\'est pas disponible. Vérifiez que la localisation est activée.'**
+  String get chCarteSansPosition;
+
   /// No description provided for @lienInscription.
   ///
   /// In fr, this message translates to:

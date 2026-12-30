@@ -836,6 +836,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chPointTaxi => 'Mon taxi';
 
   @override
+  String get chRecentrer => 'Recentrer la carte sur mon taxi';
+
+  @override
+  String get chCarteSansPosition =>
+      'Votre position n\'est pas disponible. Vérifiez que la localisation est activée.';
+
+  @override
   String get lienInscription => 'Pas encore de compte ? S\'inscrire';
 
   @override

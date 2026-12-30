@@ -33,6 +33,11 @@ class CarteLignes extends ConsumerWidget {
     this.surAppuiLong,
     this.centre = centreRabat,
     this.zoom = 12.5,
+    this.cadre,
+    this.controleur,
+    this.interactive = true,
+    this.surPrete,
+    this.surDeplacement,
   });
 
   /// Faux dans les tests de widgets : pas de téléchargement de tuiles.
@@ -56,6 +61,17 @@ class CarteLignes extends ConsumerWidget {
   final LatLng centre;
   final double zoom;
 
+  /// Zone à montrer en entier à l'ouverture, à la place de [centre] et [zoom].
+  final LatLngBounds? cadre;
+  final MapController? controleur;
+
+  /// Faux : carte fixe, qui laisse le doigt faire défiler la page.
+  final bool interactive;
+  final VoidCallback? surPrete;
+
+  /// La carte vient d'être déplacée à la main.
+  final VoidCallback? surDeplacement;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppLocalizations.of(context);
@@ -71,9 +87,22 @@ class CarteLignes extends ConsumerWidget {
     return Stack(
       children: [
         FlutterMap(
+          mapController: controleur,
           options: MapOptions(
             initialCenter: centre,
             initialZoom: zoom,
+            initialCameraFit: cadre == null
+                ? null
+                : CameraFit.bounds(bounds: cadre!, padding: const EdgeInsets.all(28)),
+            interactionOptions: InteractionOptions(
+              flags: interactive ? InteractiveFlag.all : InteractiveFlag.none,
+            ),
+            onMapReady: surPrete,
+            onPositionChanged: surDeplacement == null
+                ? null
+                : (_, aLaMain) {
+                    if (aLaMain) surDeplacement!();
+                  },
             onLongPress: surAppuiLong == null ? null : (_, p) => surAppuiLong!(p),
           ),
           children: [

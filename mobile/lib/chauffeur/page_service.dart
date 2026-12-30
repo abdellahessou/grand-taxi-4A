@@ -8,6 +8,8 @@ import '../config/themes.dart';
 import '../l10n/app_localizations.dart';
 import '../modeles/ligne.dart';
 import '../modeles/service_taxi.dart';
+import '../position/service_position.dart';
+import 'carte_chauffeur.dart';
 import 'chauffeur_depot.dart';
 import 'service_courant.dart';
 import 'widgets_chauffeur.dart';
@@ -19,6 +21,8 @@ final vehiculesProvider = FutureProvider.autoDispose<List<Vehicule>>(
 
 /// Écran 1 (maquette Chauffeur_1_Service) : EF-15, ligne et places libres au départ.
 /// À faire à l'arrêt : c'est le seul écran avec plusieurs choix.
+/// EF-85 : dès que la ligne est choisie, une carte montre son tracé, ses arrêts et la position du
+/// taxi. Cette position reste sur le téléphone : l'envoi commence avec le service.
 class PageService extends ConsumerStatefulWidget {
   const PageService({super.key});
 
@@ -31,6 +35,21 @@ class _PageServiceState extends ConsumerState<PageService> {
   String? _vehiculeId;
   int? _placesLibres;
   bool _envoi = false;
+  final _cleCarte = GlobalKey();
+
+  void _choisirLigne(String id) {
+    setState(() => _ligneId = id);
+    // La carte s'ouvre sous la liste des lignes : la page défile pour la montrer.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final carte = _cleCarte.currentContext;
+      if (carte == null || !carte.mounted) return;
+      Scrollable.ensureVisible(
+        carte,
+        duration: const Duration(milliseconds: 300),
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +63,7 @@ class _PageServiceState extends ConsumerState<PageService> {
         : liste.where((v) => v.id == _vehiculeId).firstOrNull;
     final capacite = vehicule?.capacite ?? 6;
     final places = (_placesLibres ?? capacite).clamp(0, capacite);
+    final ligne = lignes.value?.where((l) => l.resume.id == _ligneId).firstOrNull;
     final pret = vehicule != null && _ligneId != null && !_envoi;
 
     return Scaffold(
@@ -81,64 +101,84 @@ class _PageServiceState extends ConsumerState<PageService> {
               Text(t.chServiceSousTitre, style: const TextStyle(color: Colors.white70)),
               const SizedBox(height: 16),
               Expanded(
-                child: ListView(
-                  children: [
-                    if (vehicules.hasValue && liste.isEmpty)
-                      Encart(child: Text(t.chAucunVehicule, style: const TextStyle(fontSize: 18))),
-                    if (liste.length > 1) ...[
-                      _Titre(t.chMonVehicule),
-                      for (final v in liste)
-                        _Choix(
-                          cle: Key('vehicule-${v.id}'),
-                          libelle: t.chVehicule(v.numeroTaxi, v.immatriculation),
-                          choisi: v.id == _vehiculeId,
-                          surAppui: () => setState(() => _vehiculeId = v.id),
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (vehicules.hasValue && liste.isEmpty)
+                        Encart(
+                          child: Text(t.chAucunVehicule, style: const TextStyle(fontSize: 18)),
                         ),
+                      if (liste.length > 1) ...[
+                        _Titre(t.chMonVehicule),
+                        for (final v in liste)
+                          _Choix(
+                            cle: Key('vehicule-${v.id}'),
+                            libelle: t.chVehicule(v.numeroTaxi, v.immatriculation),
+                            choisi: v.id == _vehiculeId,
+                            surAppui: () => setState(() => _vehiculeId = v.id),
+                          ),
+                      ],
+                      _Titre(t.chMaLigne),
+                      if (lignes.isLoading) const Center(child: CircularProgressIndicator()),
+                      for (final LigneDetail l in lignes.value ?? const [])
+                        _Choix(
+                          cle: Key('ligne-${l.resume.id}'),
+                          libelle: l.resume.nom,
+                          choisi: l.resume.id == _ligneId,
+                          surAppui: () => _choisirLigne(l.resume.id),
+                        ),
+                      if (ligne != null) _ApercuLigne(key: _cleCarte, ligne: ligne),
                     ],
-                    _Titre(t.chMaLigne),
-                    if (lignes.isLoading) const Center(child: CircularProgressIndicator()),
-                    for (final LigneDetail l in lignes.value ?? const [])
-                      _Choix(
-                        cle: Key('ligne-${l.resume.id}'),
-                        libelle: l.resume.nom,
-                        choisi: l.resume.id == _ligneId,
-                        surAppui: () => setState(() => _ligneId = l.resume.id),
-                      ),
-                    _Titre(t.chPlacesDepart),
-                    Text(
-                      t.chDejaABord(capacite - places),
-                      style: const TextStyle(color: Colors.white70, fontSize: 16),
-                    ),
-                    const SizedBox(height: 8),
-                    Encart(
-                      child: Row(
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              // Hors de la partie qui défile : le compteur reste visible, carte ouverte ou non.
+              Encart(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _BoutonPas(
-                            cle: const Key('places-moins'),
-                            icone: Icons.remove,
-                            semantique: t.chMoins,
-                            surAppui: places > 0
-                                ? () => setState(() => _placesLibres = places - 1)
-                                : null,
-                          ),
-                          Expanded(
-                            child: Text(
-                              '$places',
-                              key: const Key('places-libres'),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 64, fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                          _BoutonPas(
-                            cle: const Key('places-plus'),
-                            icone: Icons.add,
-                            semantique: t.chPlus,
-                            surAppui: places < capacite
-                                ? () => setState(() => _placesLibres = places + 1)
-                                : null,
+                          Text(t.chPlacesDepart, style: _styleTitre),
+                          const SizedBox(height: 4),
+                          Text(
+                            t.chDejaABord(capacite - places),
+                            style: const TextStyle(color: Colors.white70, fontSize: 15),
                           ),
                         ],
                       ),
+                    ),
+                    _BoutonPas(
+                      cle: const Key('places-moins'),
+                      icone: Icons.remove,
+                      semantique: t.chMoins,
+                      surAppui: places > 0
+                          ? () => setState(() => _placesLibres = places - 1)
+                          : null,
+                    ),
+                    SizedBox(
+                      width: 56,
+                      child: Text(
+                        '$places',
+                        key: const Key('places-libres'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 52,
+                          fontWeight: FontWeight.w800,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                    _BoutonPas(
+                      cle: const Key('places-plus'),
+                      icone: Icons.add,
+                      semantique: t.chPlus,
+                      surAppui: places < capacite
+                          ? () => setState(() => _placesLibres = places + 1)
+                          : null,
                     ),
                   ],
                 ),
@@ -172,6 +212,36 @@ class _PageServiceState extends ConsumerState<PageService> {
   }
 }
 
+/// Carte de la ligne choisie, avant le départ.
+class _ApercuLigne extends ConsumerWidget {
+  const _ApercuLigne({super.key, required this.ligne});
+
+  final LigneDetail ligne;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final position = ref.watch(positionAvantServiceProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          key: const Key('carte-ligne'),
+          height: 210,
+          child: CarteChauffeur(ligne: ligne, position: position.value, apercu: true),
+        ),
+        if (position.hasError)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              AppLocalizations.of(context).chCarteSansPosition,
+              style: const TextStyle(color: Color(0xFFF2B84B), fontSize: 16),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _Titre extends StatelessWidget {
   const _Titre(this.texte);
 
@@ -180,16 +250,15 @@ class _Titre extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 16, bottom: 8),
-    child: Text(
-      texte,
-      style: const TextStyle(
-        color: Colors.white60,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.2,
-      ),
-    ),
+    child: Text(texte, style: _styleTitre),
   );
 }
+
+const _styleTitre = TextStyle(
+  color: Colors.white60,
+  fontWeight: FontWeight.w700,
+  letterSpacing: 1.2,
+);
 
 class _Choix extends StatelessWidget {
   const _Choix({
@@ -253,8 +322,8 @@ class _BoutonPas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 88,
-    height: 88,
+    width: 72,
+    height: 72,
     child: IconButton.filledTonal(
       key: cle,
       tooltip: semantique,

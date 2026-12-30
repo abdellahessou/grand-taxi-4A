@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grand_taxi/notifications/enregistrement_push.dart';
@@ -546,6 +547,73 @@ void main() {
     expect(service!['ligneId'], 'l-2');
     expect(find.text('En service · Hay Riad → Agdal'), findsOneWidget);
     expect(find.text('Repartir dans l\'autre sens ?'), findsNothing);
+  });
+
+  group('EF-85 : carte du chauffeur', () {
+    Finder arret(String nom) => find.byWidgetPredicate((w) => w is Tooltip && w.message == nom);
+    LatLng centre(WidgetTester tester) => MapCamera.of(
+      tester.element(
+        find.descendant(of: find.byType(FlutterMap), matching: find.byType(MarkerLayer)).first,
+      ),
+    ).center;
+
+    testWidgets('dès le choix de la ligne : tracé, arrêts et position, sans rien envoyer', (
+      tester,
+    ) async {
+      await demarrer(tester);
+      expect(find.byType(FlutterMap), findsNothing);
+      await appuyer(tester, 'ligne-l-1');
+      expect(find.byKey(const Key('carte-ligne')), findsOneWidget);
+      expect(arret('Station Agdal'), findsOneWidget);
+      expect(arret('Hay Riad'), findsOneWidget);
+      expect(find.byKey(const Key('mon-taxi')), findsOneWidget);
+      // La position reste sur le téléphone tant que le service n'est pas ouvert.
+      expect(gps.flux.hasListener, isFalse);
+      expect(fabrique.derniere!.emissions, isEmpty);
+      // Une autre ligne : la carte suit le choix.
+      await appuyer(tester, 'ligne-l-2');
+      expect(find.byType(FlutterMap), findsOneWidget);
+    });
+
+    testWidgets('en route : la carte suit le taxi ; déplacée à la main, elle se recentre', (
+      tester,
+    ) async {
+      service = serviceApi();
+      await demarrer(tester);
+      expect(find.byKey(const Key('mon-taxi')), findsNothing);
+      await rouler(tester, abscisse: 600);
+      expect(find.byKey(const Key('mon-taxi')), findsOneWidget);
+      expect(centre(tester).latitude, closeTo(33.995, 1e-6));
+      expect(find.byKey(const Key('bouton-recentrer')), findsNothing);
+
+      await tester.drag(find.byType(FlutterMap), const Offset(0, 120));
+      await tester.pumpAndSettle();
+      expect(centre(tester).latitude, isNot(closeTo(33.995, 1e-4)));
+      final bouton = find.byKey(const Key('bouton-recentrer'));
+      expect(tester.getSize(bouton).shortestSide, greaterThanOrEqualTo(56));
+      await tester.tap(bouton);
+      await tester.pumpAndSettle();
+      expect(centre(tester).latitude, closeTo(33.995, 1e-6));
+      expect(bouton, findsNothing);
+    });
+
+    testWidgets('MONTÉ, DESCENDU et les places restent visibles sans défiler, même au pire', (
+      tester,
+    ) async {
+      service = serviceApi(occupees: 2);
+      reservations = [reservationApi(etat: 'A_BORD')];
+      await demarrer(tester);
+      await rouler(tester, abscisse: 4800); // dépose et terminus à la fois
+      tester.view.physicalSize = const Size(360 * 2.5, 640 * 2.5); // petit téléphone
+      await tester.pumpAndSettle();
+      for (final c in ['places-libres', 'bouton-monte', 'bouton-descendu']) {
+        final r = tester.getRect(find.byKey(Key(c)));
+        expect(r.top, greaterThanOrEqualTo(0), reason: c);
+        expect(r.bottom, lessThanOrEqualTo(640), reason: c);
+      }
+      expect(tester.getSize(find.byKey(const Key('bouton-monte'))).height, 104);
+      expect(tester.getSize(find.byType(FlutterMap)).height, greaterThan(120));
+    });
   });
 
   testWidgets('D4 a : écran allumé pendant le service seulement, éteint à la déconnexion', (

@@ -598,6 +598,8 @@
   "chPositionIndisponible": "Position GPS indisponible : la position n'est plus envoyée.",
   "chPointClient": "Client",
   "chPointTaxi": "Mon taxi",
+  "chRecentrer": "Recentrer la carte sur mon taxi",
+  "chCarteSansPosition": "Votre position n'est pas disponible. Vérifiez que la localisation est activée.",
   "lienInscription": "Pas encore de compte ? S'inscrire",
   "connexionChauffeurAide": "Votre compte est créé par l'administration. Connectez-vous avec le mot de passe temporaire reçu par SMS.",
   "inscriptionTitre": "Créer un compte",
