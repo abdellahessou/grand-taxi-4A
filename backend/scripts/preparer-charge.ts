@@ -132,8 +132,10 @@ async function main(): Promise<void> {
         v.rows[0].id,
       ]);
       const s = await c.query<{ id: string }>(
-        `INSERT INTO service_taxi (chauffeur_id, vehicule_id, ligne_id, capacite, places_occupees)
-         VALUES ($1, $2, $3, 6, 0) RETURNING id`,
+        // RM-11 : taxi sorti de la station, sinon toutes les demandes recevraient 409.
+        `INSERT INTO service_taxi (chauffeur_id, vehicule_id, ligne_id, capacite, places_occupees,
+                                   a_la_station)
+         VALUES ($1, $2, $3, 6, 0, false) RETURNING id`,
         [ch.rows[0].id, v.rows[0].id, ligne.id],
       );
       taxis.push({

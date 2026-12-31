@@ -283,6 +283,60 @@ describe('migration 019 : prévision de la demande (6-E)', () => {
   });
 });
 
+describe('migration 020 : propositions du chauffeur (EF-88)', () => {
+  const lire = (sens: string) =>
+    readFileSync(path.join(RACINE, 'migrations', `020.${sens}.propositions.sql`), 'utf8');
+
+  it('le retour en arrière rend les places bloquées et ne laisse rien', async () => {
+    // Aller et retour dans un schéma à part, avec le minimum des tables d'avant 020.
+    const c = await pool.connect();
+    const places = async () =>
+      (await c.query<{ n: number }>('SELECT places_reservees AS n FROM service_taxi')).rows[0].n;
+    try {
+      await c.query('DROP SCHEMA IF EXISTS essai_020 CASCADE');
+      await c.query('CREATE SCHEMA essai_020');
+      await c.query('SET search_path TO essai_020, public');
+      await c.query(`
+        CREATE TABLE utilisateur (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
+        CREATE TABLE chauffeur (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
+        CREATE TABLE service_taxi (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                                   places_reservees smallint NOT NULL);
+        CREATE TABLE reservation (id uuid PRIMARY KEY);
+        CREATE TABLE parametre (cle text PRIMARY KEY, valeur text NOT NULL);
+        INSERT INTO utilisateur DEFAULT VALUES;
+        INSERT INTO chauffeur DEFAULT VALUES;
+        INSERT INTO service_taxi (places_reservees) VALUES (5);
+        INSERT INTO parametre VALUES ('corridor_m', '300');`);
+      await c.query(lire('do'));
+      // 3 des 5 places réservées le sont par une proposition sans réponse.
+      await c.query(`
+        INSERT INTO proposition (service_id, chauffeur_id, client_id, nb_places, abscisse_montee_m,
+                                 abscisse_descente_m, position_client, destination_client,
+                                 tarif_place_dh, tarif_nuit, expire_le)
+        SELECT s.id, ch.id, u.id, 3, 10, 20, ST_SetSRID(ST_MakePoint(-6.85, 33.98), 4326),
+               ST_SetSRID(ST_MakePoint(-6.86, 33.97), 4326), 5, false, now()
+          FROM service_taxi s, chauffeur ch, utilisateur u`);
+      // Les points exacts ne peuvent pas rester dans une proposition fermée.
+      await expect(
+        c.query(`UPDATE proposition SET etat = 'REFUSEE', close_le = now()`),
+      ).rejects.toMatchObject({ constraint: 'proposition_points_effaces' });
+      expect(await places()).toBe(5);
+      await c.query(lire('undo'));
+      expect(await places()).toBe(2);
+      const reste = await c.query<{ t: string | null; p: string[] }>(
+        `SELECT to_regclass('essai_020.proposition')::text AS t,
+                (SELECT array_agg(cle::text) FROM essai_020.parametre) AS p`,
+      );
+      expect(reste.rows[0]).toEqual({ t: null, p: ['corridor_m'] });
+    } finally {
+      await c.query('ROLLBACK');
+      await c.query('DROP SCHEMA IF EXISTS essai_020 CASCADE');
+      await c.query('RESET search_path');
+      c.release();
+    }
+  });
+});
+
 describe('GET /sante', () => {
   let app: INestApplication;
 

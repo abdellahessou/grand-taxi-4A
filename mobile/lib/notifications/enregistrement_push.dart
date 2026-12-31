@@ -8,6 +8,8 @@ import '../app/dependances.dart';
 import '../auth/session.dart';
 import '../chauffeur/appareil.dart';
 import '../chauffeur/service_courant.dart';
+import '../chauffeur/clients_attente.dart';
+import '../client/attente_taxi.dart';
 import '../client/reservation_courante.dart';
 import '../config/saveur.dart';
 import 'service_push.dart';
@@ -18,7 +20,7 @@ final servicePushProvider = Provider<ServicePush>((ref) => FirebasePush());
 /// - le jeton FCM est envoyé à l'API (POST /appareils) après la connexion et à chaque
 ///   renouvellement ;
 /// - une notification touchée relit l'état sur le serveur : le routeur ouvre alors l'écran de
-///   la réservation (client) ou de la demande (chauffeur).
+///   la réservation ou de la proposition (client), ou de la demande (chauffeur).
 /// À la déconnexion, [retirer] supprime le jeton côté API (DELETE /appareils/:jeton) avant
 /// que le refresh token soit révoqué.
 final enregistrementPushProvider = Provider<EnregistrementPush>((ref) {
@@ -72,8 +74,10 @@ class EnregistrementPush {
     if (!_ref.read(sessionProvider).active) return;
     if (_ref.read(saveurProvider) == Saveur.client) {
       await _ref.read(reservationCouranteProvider.notifier).recharger();
+      await _ref.read(attenteTaxiProvider.notifier).recharger();
     } else {
       await _ref.read(serviceCourantProvider.notifier).recharger();
+      await _ref.read(clientsAttenteProvider.notifier).recharger();
     }
   }
 

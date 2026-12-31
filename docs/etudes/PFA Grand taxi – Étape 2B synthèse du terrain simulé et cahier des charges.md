@@ -115,6 +115,7 @@ En décembre 2026, après l'étape 5, l'encadrant a répondu aux points de la pa
 10. HR-11 rejetée : « Non, la priorité est toujours pour les clients de la station. Si le taxi est plein, le client qui n'est pas à la station doit attendre qu'un taxi soit libre sur le trajet pour le commander. »
 11. RM-11 modifiée : « Réservation possible si le client est à côté du chauffeur, dans la station, pour que le chauffeur puisse l'accepter immédiatement. »
 12. HR-19 et H3 validées, pendant la partie 6-C : « Le tarif est fixe. Quand le client entre dans le taxi, que le chauffeur démarre et commence son trajet, le tarif doit être payé. » Cette réponse fonde RM-23.
+13. Deux fonctions manquantes, demandées fin décembre 2026 : une carte où le client voit les taxis et peut les demander, une carte où le chauffeur voit sa ligne et les clients qui attendent, avec la possibilité de leur proposer une place. Deux précisions passent avant ENF-09 : les clients en attente sont des marqueurs que le chauffeur touche, et un taxi à la station voit quand même tous les clients de sa ligne. Ces demandes fondent EF-84 à EF-89 et RM-26 à RM-30.
 
 ### Ce qui surprend dans les scénarios
 
@@ -241,6 +242,22 @@ Ces règles viennent d'une décision du 19/12/2026, prise après l'étape 6-0. E
 | RM-22 | Le back-office affiche une alerte 30 jours avant la date de fin d'un permis de confiance ou d'un agrément, et tant que la pièce reste expirée. Ce qui se passe à l'expiration (simple alerte ou blocage du démarrage du service) n'est pas tranché (HR-14) | Un taxi dont l'agrément a expiré ne devrait pas être proposé aux clients | Décision du 19/12/2026 pour l'alerte ; effet de l'expiration ouvert |
 | RM-24 | L'immatriculation du taxi n'est envoyée qu'au client de la réservation, de l'acceptation à la dépose. Elle n'est ni dans les notifications, ni dans l'historique, ni dans la recherche, ni dans les réservations vues par le chauffeur, l'ADMIN ou le SUPPORT | Minimisation (loi 09-08) : le client en a besoin pour reconnaître son taxi, et seulement pendant la course | Décision du 22/12/2026 |
 | RM-25 | La carte en direct est réservée à l'ADMIN (D2 de la partie 6-D). La fiche d'un taxi ne montre ni le nom, ni le téléphone du chauffeur, ni l'immatriculation (D3) ; elle renvoie à la page des dossiers. La page de confidentialité le dit | Minimisation (loi 09-08) : la position d'un taxi est aussi celle de son chauffeur. Le SUPPORT n'en a pas besoin pour traiter un signalement, et la carte sert à surveiller le service, pas une personne | Décision du 22/12/2026 |
+
+### Attente et proposition (ajoutées le 30/12/2026)
+
+L'encadrant a demandé la fonction ; les règles ci-dessous disent comment elle marche. L'étude de terrain simulée ne parle pas d'un chauffeur qui propose une place à un client. Les durées sont donc des hypothèses (HR-24 et HR-25).
+
+Exemple : Hassan roule sur Agdal → Hay Riad avec 1 place libre. Salma attend à Souissi et a touché « Je cherche un taxi ». Hassan la voit sur sa carte et touche PROPOSER : la place est bloquée et son taxi affiche 0 place libre. Salma a 30 secondes pour répondre. Si elle dit Oui, sa réservation est déjà acceptée. Si elle dit Non ou ne répond pas, la place redevient libre.
+
+| ID | Règle | Justification et sources | Statut |
+| --- | --- | --- | --- |
+| RM-26 | Une proposition bloque ses places dès sa création, pendant `expiration_demande_s` (30 s), sous le même verrou du service que les réservations. Sans réponse, elle expire et les places sont rendues. Elle est entière : le nombre de places demandé par le client tient dans le taxi, ou la proposition est refusée | Même principe que RM-03, RM-04 et RM-05, dans l'autre sens : une place promise au client doit être tenue | Choix de conception |
+| RM-27 | Une seule proposition en attente par client, et une seule par chauffeur. Deux index uniques de la base le garantissent | Le client n'a qu'une question à l'écran ; un chauffeur ne peut pas bloquer ses places pour plusieurs clients à la fois | Choix de conception |
+| RM-28 | Après un Non, le même chauffeur ne peut plus proposer à ce client pendant `proposition_delai_refus_s` (300 s). Un autre chauffeur le peut. Une proposition expirée ou retirée ne déclenche pas ce délai | Éviter l'insistance ; un client qui n'a pas vu la question n'a pas refusé | Provisoire (HR-25) |
+| RM-29 | Une proposition se ferme sur un Non, à l'expiration, quand le chauffeur la retire, termine son service ou change de ligne, quand le client arrête de chercher ou réserve un autre taxi, et quand le compte de l'un des deux est suspendu ou supprimé. Les places sont rendues une seule fois, dans la transaction qui ferme la proposition | RM-01. Une réponse et une expiration peuvent arriver au même moment : seule la première change l'état | Choix de conception |
+| RM-30 | Un Oui crée la réservation directement à l'état Acceptée, dans la transaction qui ferme la proposition. Les places déjà bloquées passent à la réservation sans être comptées deux fois. Le tarif est celui annoncé dans la proposition, même s'il a changé entre-temps. Le Oui est refusé si le taxi a dépassé le client ou s'il est en déviation : le client reçoit la raison et redevient visible s'il attend toujours | Le chauffeur a déjà donné son accord en proposant (RM-15) ; prix figé à l'annonce (RM-23) | Choix de conception |
+
+RM-11 s'applique aussi aux propositions. Un taxi à la station voit tous les clients de sa ligne, mais il ne peut proposer qu'à ceux qui sont à moins de `station_rayon_m` (150 m) de la station. Pour les autres, le bouton est bloqué avec la raison et l'API répond 409. Depuis cet ajout, l'API vérifie aussi RM-11 à la réservation, puisque le client peut toucher n'importe quel taxi de sa carte.
 
 ## 4. Cahier des charges : contexte, objectifs, acteurs, périmètre
 
@@ -416,6 +433,17 @@ Ces exigences s'ajoutent après l'étape 6-0. Leur priorité dit quand elles son
 
 Reportés après RM-09 et RM-16 (décision du 20/12/2026) : remplacement du tracé d'une ligne avec aperçu, et ajout d'une ville.
 
+#### Cartes et propositions (ajoutées le 30/12/2026)
+
+| ID | Exigence | Priorité | Origine |
+| --- | --- | --- | --- |
+| EF-84 | Le client voit sur sa carte tous les taxis en service avec au moins une place libre, à la couleur de leur ligne, avec le nombre de places, mis à jour toutes les 5 s tant que l'écran est visible. Toucher un taxi ouvre sa fiche (ligne, numéro, note, places, distance et temps d'arrivée estimé) et permet de le demander, avec un nombre de places et un arrêt de descente. Le bouton est bloqué avec la raison si la demande n'est pas possible ; la fiche reste ouverte si le taxi devient complet ou disparaît. La recherche par destination reste | P2 | Demande de l'encadrant ; RM-11 |
+| EF-85 | Le chauffeur voit une carte avec le tracé de sa ligne, les arrêts et sa position, dès le choix de la ligne puis pendant le service | P2 | Demande de l'encadrant ; EF-19 |
+| EF-86 | Le client touche « Je cherche un taxi », choisit sa destination et ses places, et devient visible des chauffeurs qui arrivent vers lui. Un texte dit avant l'activation ce que les chauffeurs verront. Il peut arrêter à tout moment ; l'attente disparaît aussi si l'app se ferme ou s'il a une réservation active | P2 | Demande de l'encadrant ; ENF-12 |
+| EF-87 | Le chauffeur voit sur sa carte les clients en attente situés dans le corridor, devant lui, dans son sens, et dont le nombre de places tient dans son taxi : point de montée sur le tracé, distance, nombre de places et arrêt de descente. Il ne voit jamais le nom, le téléphone ni la position exacte. Il touche un marqueur ou le bouton « Suivant » pour choisir ; sans choix, la fiche montre le client le plus proche | P2 | Demande de l'encadrant ; RM-09, RM-11 |
+| EF-88 | Le chauffeur propose ses places à un client en attente en un appui, et peut retirer sa proposition | P2 | Demande de l'encadrant ; RM-26 à RM-29 |
+| EF-89 | Le client répond Oui ou Non avant la fin du compte à rebours, avec le prix, le temps d'arrivée estimé, le point de montée et l'arrêt de descente sous les yeux. Il reçoit aussi une notification | P2 | Demande de l'encadrant ; RM-26, RM-30 |
+
 #### Priorité 3 (seulement s'il reste du temps avant S13)
 
 | ID | Exigence | Priorité | Origine |
@@ -432,7 +460,7 @@ Les valeurs cibles sont des objectifs de départ, à mesurer avec le simulateur 
 
 | ID | Catégorie | Exigence | Valeur cible | Justification |
 | --- | --- | --- | --- | --- |
-| ENF-01 | Cohérence | Aucune surréservation en concurrence | 0 surréservation sur 100 essais où 50 clients visent en même temps la dernière place | RM-01 |
+| ENF-01 | Cohérence | Aucune surréservation en concurrence | 0 surréservation sur 100 essais où 50 clients visent en même temps la dernière place, avec et sans propositions de chauffeurs au même moment | RM-01, RM-26 |
 | ENF-02 | Performance | Temps de réponse d'une demande de réservation | p95 < 500 ms avec 10 taxis et 50 clients simulés | Le chauffeur n'a que 30 s pour répondre (RM-04) |
 | ENF-03 | Temps réel | Retard entre l'envoi d'une position et son affichage chez le client | p95 < 3 s en réseau normal | Suivi en direct (U06) |
 | ENF-04 | Temps réel / batterie | Fréquence d'envoi de la position chauffeur | Toutes les 5 s en mouvement, toutes les 15 s à l'arrêt (sous le seuil « non à jour » de 20 s, ENF-05) ; valeurs lues dans la table `parametre` | Compromis fluidité / batterie |
@@ -440,10 +468,10 @@ Les valeurs cibles sont des objectifs de départ, à mesurer avec le simulateur 
 | ENF-06 | Fiabilité | Reconnexion après une coupure | Automatique, moins de 10 s après le retour du réseau | Aucun geste du chauffeur en conduisant |
 | ENF-07 | Notifications | Délai de réception d'une notification push | Moins de 10 s dans 95 % des cas (dépend de FCM) | Le client n'a pas l'app ouverte |
 | ENF-08 | Données mobiles | Consommation de l'app client pendant le suivi | Cible à fixer après mesure, en Mo par trajet de 30 min | Coût d'internet (U02, U11) |
-| ENF-09 | Ergonomie chauffeur | Toute action pendant le service tient en un appui, sans lecture ni saisie de texte ; alerte sonore distincte par événement ; boutons d'au moins 72 dp | 100 % des actions de EF-15 à EF-26 | Contrainte du sujet ; C01 (« Un bouton, d'accord. Lire, non. ») |
+| ENF-09 | Ergonomie chauffeur | Toute action pendant le service tient en un appui, sans lecture ni saisie de texte ; alerte sonore distincte par événement ; boutons d'au moins 72 dp | 100 % des actions de EF-15 à EF-26. EF-87 et EF-88 : proposer au client le plus proche tient en un appui ; choisir un autre client en demande un de plus, sur un marqueur d'au moins 56 dp (demande de l'encadrant) | Contrainte du sujet ; C01 (« Un bouton, d'accord. Lire, non. ») |
 | ENF-10 | Batterie | Consommation de l'app chauffeur sur un service | Cible à fixer après mesure, en % par heure | C02 a un chargeur, C08 pas toujours internet |
 | ENF-11 | Sécurité | Authentification et transport | JWT par rôle avec jeton court et jeton de rafraîchissement ; HTTPS et WSS ; mots de passe hachés | Sujet |
-| ENF-12 | Vie privée | Position du client | Envoyée seulement pendant une recherche ou une réservation active ; pas de suivi en arrière-plan hors réservation | U10 (localisation permanente) |
+| ENF-12 | Vie privée | Position du client | Envoyée seulement pendant une recherche, à l'ouverture de la fiche d'un taxi (EF-84, pour son temps d'arrivée), pendant une attente activée par le client (EF-86) ou pendant une réservation active ; pendant l'attente, elle est gardée dans Redis 60 s au plus après le dernier envoi ; pas de suivi en arrière-plan hors réservation | U10 (localisation permanente) |
 | ENF-13 | Déploiement | Lancement de l'ensemble | Une seule commande docker compose | Sujet |
 | ENF-14 | Qualité | Tests automatisés | Chaque règle de RM-01 à RM-09 a au moins un test | Partie 3 |
 | ENF-15 | Langue | Langue de l'interface | Français en V1 ; arabe en priorité 3 (EF-75) | U03, U05 parlent darija ; à confirmer |
@@ -485,10 +513,13 @@ Les valeurs cibles sont des objectifs de départ, à mesurer avec le simulateur 
 | HR-21 | Poids du coût V2 : 1,5 pour l'attente et la marche, 1 pour le temps à bord ; une étoile de moins coûte 30 s ; un chauffeur sans note compte pour 4. La méta-analyse de Wardman (2004), sur 171 études britanniques de 1963 à 2000, trouve en moyenne 1,68 fois le temps à bord pour la marche et 1,76 pour l'attente, et recommande 2 et 2,5. Ces valeurs viennent d'un autre pays et d'autres modes ; 1,5 reste donc une hypothèse, testée par l'étude de sensibilité de 6-C (jeux 1, 1,5 et 2), où passer de 1 à 2 change très peu le classement (resultats-6c.md) | Demander aux usagers ce qui les gêne le plus entre attendre, marcher et rouler ; refaire l'étude de sensibilité avec des données réelles |
 | HR-22 | Le temps à bord du score V2 est calculé à 20 km/h (vitesse commerciale, la même que le repli de l'ETA) | Mesurer les temps de parcours réels par ligne et par créneau |
 | HR-23 | Dans le simulateur, 20 % des destinations sont tirées entre 300 et 500 m du tracé de la ligne du client, pour exercer RM-09 | Hypothèse de simulation seulement ; l'étude de terrain ne donne pas cette part |
+| HR-24 | Un client en attente reste visible 60 s après le dernier envoi de l'app (`attente_client_s`), et l'app renvoie sa demande toutes les 20 s | Mesurer les coupures de réseau réelles : deux envois peuvent se perdre sans que le client disparaisse |
+| HR-25 | Un chauffeur attend 5 min avant de proposer de nouveau à un client qui a dit Non (RM-28) | Demander aux usagers et aux chauffeurs |
+| HR-26 | Un chauffeur peut regarder sa carte et toucher PROPOSER sans danger pendant le service | Même question que HR-4 et V6 : test avec un vrai chauffeur, à l'arrêt puis en situation |
 
 ## 7. Points soumis à l'encadrant
 
-L'encadrant a répondu en décembre 2026 (partie 1, points 3 à 12). Il reste un point ouvert, V6.
+L'encadrant a répondu en décembre 2026 (partie 1, points 3 à 13). Il reste un point ouvert, V6.
 
 | N° | Point | Proposition | Statut et réponse |
 | --- | --- | --- | --- |

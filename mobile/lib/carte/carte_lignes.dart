@@ -29,9 +29,15 @@ class CarteLignes extends ConsumerWidget {
     this.ligneSeule,
     this.marqueurs = const [],
     this.traits = const [],
+    this.couches = const [],
     this.surAppuiLong,
     this.centre = centreRabat,
     this.zoom = 12.5,
+    this.cadre,
+    this.controleur,
+    this.interactive = true,
+    this.surPrete,
+    this.surDeplacement,
   });
 
   /// Faux dans les tests de widgets : pas de téléchargement de tuiles.
@@ -47,10 +53,24 @@ class CarteLignes extends ConsumerWidget {
   /// Traits ajoutés par l'écran, au-dessus des tracés (6-C : fin à pied du trajet croisé).
   final List<Polyline> traits;
 
+  /// Couches ajoutées par-dessus les marqueurs (ex. MarqueursEcartes : taxis, clients).
+  final List<Widget> couches;
+
   /// D1 (b) : appui long sur la carte.
   final void Function(LatLng point)? surAppuiLong;
   final LatLng centre;
   final double zoom;
+
+  /// Zone à montrer en entier à l'ouverture, à la place de [centre] et [zoom].
+  final LatLngBounds? cadre;
+  final MapController? controleur;
+
+  /// Faux : carte fixe, qui laisse le doigt faire défiler la page.
+  final bool interactive;
+  final VoidCallback? surPrete;
+
+  /// La carte vient d'être déplacée à la main.
+  final VoidCallback? surDeplacement;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -67,9 +87,22 @@ class CarteLignes extends ConsumerWidget {
     return Stack(
       children: [
         FlutterMap(
+          mapController: controleur,
           options: MapOptions(
             initialCenter: centre,
             initialZoom: zoom,
+            initialCameraFit: cadre == null
+                ? null
+                : CameraFit.bounds(bounds: cadre!, padding: const EdgeInsets.all(28)),
+            interactionOptions: InteractionOptions(
+              flags: interactive ? InteractiveFlag.all : InteractiveFlag.none,
+            ),
+            onMapReady: surPrete,
+            onPositionChanged: surDeplacement == null
+                ? null
+                : (_, aLaMain) {
+                    if (aLaMain) surDeplacement!();
+                  },
             onLongPress: surAppuiLong == null ? null : (_, p) => surAppuiLong!(p),
           ),
           children: [
@@ -108,6 +141,7 @@ class CarteLignes extends ConsumerWidget {
                 ...marqueurs,
               ],
             ),
+            ...couches,
             // SafeArea : la barre de gestes d'Android ne doit pas masquer l'attribution.
             SafeArea(child: SimpleAttributionLayer.singleLink(text: '© ${t.attributionOsm}')),
           ],

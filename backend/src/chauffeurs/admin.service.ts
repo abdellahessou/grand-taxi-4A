@@ -10,6 +10,7 @@ import {
   MotDePasseTemporaireService,
 } from '../comptes/mot-de-passe-temporaire.service';
 import { DatabaseService } from '../database/database.module';
+import { ClotureService } from '../propositions/cloture.service';
 import { ParametresService } from '../parametres/parametres.service';
 import { StatutValidation } from './dto/admin.dto';
 
@@ -54,6 +55,7 @@ export class AdminService {
     private readonly jetons: JetonsService,
     private readonly mdpTemporaire: MotDePasseTemporaireService,
     private readonly parametres: ParametresService,
+    private readonly cloture: ClotureService,
   ) {}
 
   /** EF-27 : dossier complet pour que l'administrateur valide chauffeur, véhicule et agrément. */
@@ -122,7 +124,11 @@ export class AdminService {
       'UPDATE utilisateur SET suspendu = $2 WHERE id = $1 RETURNING id, suspendu',
       [id, suspendu],
     );
-    if (suspendu) await this.jetons.revoquerTout(id);
+    if (suspendu) {
+      await this.jetons.revoquerTout(id);
+      // RM-29 : client ou chauffeur, l'attente et la proposition sans réponse disparaissent.
+      await this.cloture.fermerCompte(id);
+    }
     return r.rows[0];
   }
 

@@ -70,11 +70,13 @@ Ne pas prendre 5554 ou 5555 : l'émulateur Android les occupe.
 
 ## App client (partie 5B)
 
-Six écrans, d'après les maquettes `docs/maquettes/Client_1` à `Client_6` :
+Six écrans, d'après les maquettes `docs/maquettes/Client_1` à `Client_6`, et « Je cherche un taxi »,
+ajouté le 30/12/2026 :
 
 | Écran | Contenu |
 | --- | --- |
-| Recherche | Départ = position GPS, nommée d'après l'arrêt le plus proche (« Près de Rond-point Souissi »). Destination : un arrêt (suggestions à la frappe) ou n'importe quel point de la carte par appui long. |
+| Recherche | Carte des taxis qui ont une place libre, mise à jour toutes les 5 s ; toucher un taxi ouvre sa fiche (EF-84). Départ = position GPS, nommée d'après l'arrêt le plus proche (« Près de Rond-point Souissi »). Destination : un arrêt (suggestions à la frappe) ou n'importe quel point de la carte par appui long. |
+| Je cherche un taxi | Destination et places, puis le client devient visible des chauffeurs. À la réception d'une proposition : taxi, prix, temps d'arrivée, point de montée, compte à rebours, Oui ou Non (EF-86, EF-89). |
 | Taxis | Candidats classés par l'API : attente en minutes, note, places libres. Un taxi dont la position date de plus de 20 s est grisé (« Position non à jour depuis N s ») et ne peut pas être choisi. Tarif de la ligne, et de nuit s'il existe (EF-13). |
 | Places | 1 à 6, dans la limite des places libres du taxi. Une demande refusée par l'API (409, place prise entre-temps) affiche le message et relit la liste. |
 | Attente | Compte à rebours jusqu'à l'expiration. À zéro, l'app attend l'événement EXPIREE du serveur, qui fait foi. « Annuler la demande ». |
@@ -91,6 +93,20 @@ de `corridor_m` de tout tracé, l'appui est refusé (« Aucune ligne ne passe pr
 point »). `corridor_m` vient de `GET /parametres/publics`. La destination n'est donc pas
 limitée aux arrêts : le chauffeur dépose où le client le demande (encadrant).
 
+**Taxis sur la carte (EF-84).** L'icône a la couleur de la ligne et porte le nombre de places libres.
+La liste n'est demandée que si l'écran est visible. La fiche propose les arrêts situés après le client
+(terminus par défaut) ; « Demander ce taxi » est bloqué, avec la raison, si le taxi a dépassé le
+client, si le client est hors du corridor, s'il manque des places ou si le taxi est à la station et le
+client ailleurs (RM-11). Le bouton « + » s'arrête au nombre de places libres du taxi. Si le taxi devient
+complet, disparaît ou si le réseau coupe, la fiche reste ouverte avec la raison. Le temps d'arrivée est
+celui de l'API (`POST /recherches`, relu toutes les 15 s) ; sans réponse, l'app le calcule à 20 km/h le
+long du tracé, comme l'API sans OSRM. Des taxis au même endroit sont écartés les uns des autres :
+chacun reste visible et peut être touché.
+
+**« Je cherche un taxi » (EF-86).** Un texte dit ce que les chauffeurs verront avant l'activation :
+le point de montée sur la ligne, le nombre de places et l'arrêt de descente. L'app renouvelle
+l'attente toutes les 20 s et relit la proposition en cours après une coupure ou un redémarrage.
+
 **« Je descends ici » (A5, RM-17).** À bord, le client demande au chauffeur de s'arrêter puis
 appuie sur le bouton : l'API prend la dernière position du taxi, la projette sur le tracé
 après le point de prise en charge et en fait le nouveau point de dépose. La course passe à
@@ -104,7 +120,8 @@ son bouton DÉPOSÉ (EF-21, partie 5C), qui reste le repli.
 continu seulement sur l'écran de suivi (réservation active) ; le flux s'arrête quand l'écran
 se ferme. Pas de localisation en arrière-plan (`ACCESS_FINE_LOCATION` et
 `ACCESS_COARSE_LOCATION`, pas `ACCESS_BACKGROUND_LOCATION`). L'API ne reçoit la position du
-client que dans la recherche et la réservation.
+client que pour une recherche, le temps d'arrivée du taxi dont il ouvre la fiche, « Je cherche un
+taxi » et la réservation.
 
 **Coupures.** L'app relit `GET /reservations/courante` au démarrage et à chaque reconnexion
 du temps réel : une transition émise pendant une coupure n'est pas perdue, et l'app rouvre
@@ -125,6 +142,9 @@ l'API renvoie la même réservation au lieu d'en créer une deuxième.
 3. Lancer l'app client (commande « Émulateur » plus haut), se connecter en `0610000001`.
    Accepter la permission de localisation « Pendant l'utilisation de l'appli ».
 4. Destination « Hay Riad », puis « Voir les taxis sur mon trajet ».
+5. Proposition d'un taxi simulé (depuis la racine) :
+   `.\scripts\demo\lancer-demo.ps1 -Scenario proposition-client`, Entrée, puis ouvrir l'app et toucher
+   « Je cherche un taxi ».
 
 ## App chauffeur (partie 5C)
 
@@ -152,6 +172,13 @@ position part encore si le chauffeur passe sur une autre app. Permissions du fla
 `FOREGROUND_SERVICE_LOCATION` (Android 14+), `POST_NOTIFICATIONS` (demandée au démarrage du
 service sur Android 13+), `WAKE_LOCK`. Toujours pas d'`ACCESS_BACKGROUND_LOCATION`.
 
+**Carte de la ligne et clients en attente (EF-85, EF-87, EF-88).** Dès le choix de la ligne, puis en
+route, la carte montre le tracé, les arrêts et le taxi ; MONTÉ, DESCENDU et les places libres restent
+en grand dessous. Chaque client en attente est un marqueur à toucher (64 dp) avec son nombre de places.
+Un appui ouvre sa fiche et le bouton PROPOSER ; sans choix, la fiche montre le client le plus proche et
+« Suivant » passe au client d'après. À la station, PROPOSER est bloqué pour les clients qui n'y sont
+pas : « Quittez la station pour proposer à ce client ». Un son annonce le Oui.
+
 **Coupures.** MONTÉ et DESCENDU sont grisés hors ligne (un ±1 rejoué deux fois fausserait le
 compteur). DÉPOSÉ est gardé dans une file (`shared_preferences`) et rejoué à la reconnexion ;
 une réponse 200 (y compris « déjà TERMINEE ») ou un refus 4xx la retire, une panne réseau ou
@@ -176,6 +203,8 @@ un 5xx la garde. Le service et les réservations sont relus à chaque reconnexio
 6. Avec Firebase (5E), l'app chauffeur peut rester en arrière-plan :
    `.\scripts\demo\lancer-demo.ps1 -Scenario chauffeur` envoie une demande d'un client
    simulé, et la notification sonne.
+7. Proposition : `.\scripts\demo\lancer-demo.ps1 -Scenario proposition-chauffeur`. Le script fait
+   rouler le GPS lui-même : ne pas lancer `trajet-chauffeur.ps1` en même temps.
 
 ## Notifications push (partie 5E)
 
@@ -254,7 +283,9 @@ annulation, relecture après reconnexion et historique (`test/client/`). Pour l'
 (5C, `test/chauffeur/`) : cadences de l'émetteur (en mouvement, à l'arrêt, hors ligne), file
 DÉPOSÉ (hors ligne, redémarrage, 5xx, 409, double rejeu), démarrage et fin de service,
 demande jusqu'à la dépose, annulation par le client, bouton d'abandon à l'arrêt seulement,
-terminus puis ligne du sens inverse. La CI (job `mobile`) lance
+terminus puis ligne du sens inverse. Cartes et propositions (`test/client/cherche_taxi_test.dart`,
+`carte_taxis_test.dart`, `test/chauffeur/`) : fiche d'un taxi et raisons de blocage, attente, Oui, Non, expiration, coupure,
+marqueurs au même endroit, PROPOSER et station. La CI (job `mobile`) lance
 les mêmes commandes avec Flutter 3.50.3, plus un build web des deux points d'entrée.
 
 ### Tests de bout en bout sur l'émulateur

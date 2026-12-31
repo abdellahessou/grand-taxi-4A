@@ -7,7 +7,6 @@ import 'package:latlong2/latlong.dart';
 import '../app/dependances.dart';
 import '../auth/session.dart';
 import '../config/saveur.dart';
-import '../modeles/candidat.dart';
 import '../modeles/json.dart';
 import '../modeles/reservation.dart';
 import '../temps_reel/client_temps_reel.dart';
@@ -316,14 +315,14 @@ class ReservationCouranteNotifier extends Notifier<EtatReservationCourante> {
 
   /// EF-05. Erreurs (409 places prises, réseau…) remontées à l'écran en ErreurApi.
   Future<void> reserver({
-    required Candidat candidat,
+    required String serviceId,
     required int nbPlaces,
     required LatLng priseEnCharge,
     required LatLng depose,
     required String cle,
   }) async {
     final r = await _depot.reserver(
-      serviceId: candidat.serviceId,
+      serviceId: serviceId,
       nbPlaces: nbPlaces,
       priseEnCharge: priseEnCharge,
       depose: depose,

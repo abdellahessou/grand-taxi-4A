@@ -9,6 +9,7 @@ import { JetonsService } from '../auth/jetons.service';
 import { hacherMotDePasse, reglesNonRespectees, verifierMotDePasse } from '../auth/mot-de-passe';
 import { Jetons, Role, UtilisateurConnecte } from '../auth/types';
 import { DatabaseService } from '../database/database.module';
+import { ClotureService } from '../propositions/cloture.service';
 
 export interface Profil {
   id: string;
@@ -39,6 +40,7 @@ export class MoiService {
   constructor(
     private readonly db: DatabaseService,
     private readonly jetons: JetonsService,
+    private readonly cloture: ClotureService,
   ) {}
 
   /** EF-55 / EF-56 : profil de l'utilisateur connecté. */
@@ -167,5 +169,7 @@ export class MoiService {
       );
     });
     await this.jetons.revoquerTout(u.id);
+    // RM-29 : il n'attend plus de taxi, et les places d'une proposition sans réponse sont rendues.
+    await this.cloture.fermerCompte(u.id);
   }
 }

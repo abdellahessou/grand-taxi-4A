@@ -4,4 +4,4 @@
  * texte de la page dans les apps : un nouveau texte demande un nouveau consentement. Le suffixe
  * distingue deux textes du même jour.
  */
-export const VERSION_CONFIDENTIALITE = '2026-12-23-2';
+export const VERSION_CONFIDENTIALITE = '2026-12-30';

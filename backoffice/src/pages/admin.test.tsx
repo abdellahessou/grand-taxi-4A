@@ -172,6 +172,7 @@ const STATS: Statistiques = {
   au: '2026-10-05',
   total: 2,
   simulees: 0,
+  propositions: 0,
   tauxExpiration: 0,
   tauxRefus: 50,
   parLigne: [
@@ -233,6 +234,14 @@ describe('Statistiques (EF-30, D7 a)', () => {
     );
     expect(screen.getByText('10,5 %')).toBeInTheDocument();
     expect(screen.getByText('24 (9,9 %)')).toBeInTheDocument();
+  });
+
+  it('EF-89 : dit combien de réservations viennent d’une proposition du chauffeur', async () => {
+    const sim = new ApiSimulee()
+      .sur('GET /lignes', [])
+      .sur('GET /admin/statistiques', { ...STATS, total: 12, propositions: 3 });
+    rendreApp(clientConnecte(sim, ADMIN), '/statistiques');
+    expect(await screen.findByText('dont 3 par proposition du chauffeur')).toBeInTheDocument();
   });
 
   it('aucune demande : pas de taux inventé ni de graphique vide', async () => {

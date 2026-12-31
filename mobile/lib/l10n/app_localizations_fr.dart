@@ -156,6 +156,198 @@ class AppLocalizationsFr extends AppLocalizations {
   String get votrePosition => 'Votre position';
 
   @override
+  String carteTaxi(String numero, String ligne, int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n places libres',
+      one: '1 place libre',
+    );
+    return 'Taxi n° $numero, $ligne, $_temp0';
+  }
+
+  @override
+  String get boutonCherche => 'Je cherche un taxi';
+
+  @override
+  String get chercheTitre => 'Je cherche un taxi';
+
+  @override
+  String chercheVers(String lieu) {
+    return 'Vers $lieu';
+  }
+
+  @override
+  String get chercheExplication =>
+      'Les chauffeurs qui arrivent vers vous sur la bonne ligne verront où vous prendre sur leur ligne, le nombre de places et l\'arrêt de descente. Ils ne verront ni votre nom, ni votre numéro, ni votre position exacte. Vous n\'êtes visible que tant que cet écran est ouvert, et vous pouvez arrêter quand vous voulez.';
+
+  @override
+  String get chercheActiver => 'Devenir visible';
+
+  @override
+  String get chercheVisibleTitre => 'Vous êtes visible des chauffeurs';
+
+  @override
+  String get chercheVisibleTexte =>
+      'Gardez cet écran ouvert. Quand un chauffeur vous propose une place, vous répondez Oui ou Non.';
+
+  @override
+  String chercheResume(int n, String lieu) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n places',
+      one: '1 place',
+    );
+    return '$_temp0 vers $lieu';
+  }
+
+  @override
+  String get chercheSansReseauTitre => 'Connexion perdue';
+
+  @override
+  String get chercheSansReseauTexte =>
+      'Sans réseau, vous n\'êtes plus visible au bout d\'une minute. La recherche reprend dès que la connexion revient.';
+
+  @override
+  String get chercheArreter => 'Arrêter de chercher';
+
+  @override
+  String propositionTitre(String numero, int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Le taxi n° $numero vous propose $n places',
+      one: 'Le taxi n° $numero vous propose une place',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String propositionPrix(String total, String tarif) {
+    return '$total DH à payer à bord ($tarif DH par place)';
+  }
+
+  @override
+  String get propositionTarifNuit => 'Tarif de nuit';
+
+  @override
+  String propositionArrivee(int min) {
+    return 'Il arrive dans environ $min min';
+  }
+
+  @override
+  String get propositionSurPlace => 'Le taxi vous prend là où vous êtes';
+
+  @override
+  String propositionMarche(int m) {
+    return 'Point de montée à $m m de vous';
+  }
+
+  @override
+  String propositionDescente(String arret) {
+    return 'Descente vers $arret';
+  }
+
+  @override
+  String get propositionOui => 'Oui, je prends ce taxi';
+
+  @override
+  String get propositionNon => 'Non merci';
+
+  @override
+  String propositionExpiree(String numero) {
+    return 'La proposition du taxi n° $numero a expiré.';
+  }
+
+  @override
+  String propositionRetiree(String numero) {
+    return 'La proposition du taxi n° $numero n\'est plus valable.';
+  }
+
+  @override
+  String get ficheTitre => 'Taxi';
+
+  @override
+  String get ficheFermer => 'Fermer la fiche';
+
+  @override
+  String fichePlacesLibres(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n places libres',
+      one: '1 place libre',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ficheALaStation => 'encore à la station';
+
+  @override
+  String ficheDistance(String distance) {
+    return 'À $distance de vous';
+  }
+
+  @override
+  String ficheDistanceTemps(String distance, int min) {
+    return 'À $distance de vous, environ $min min';
+  }
+
+  @override
+  String get ficheNombrePlaces => 'Nombre de places';
+
+  @override
+  String ficheDescente(String arret) {
+    return 'Descente : $arret';
+  }
+
+  @override
+  String get ficheDemander => 'Demander ce taxi';
+
+  @override
+  String get ficheTaxiParti =>
+      'Ce taxi n\'est plus disponible. Choisissez-en un autre sur la carte.';
+
+  @override
+  String get blocageComplet => 'Ce taxi est complet. Choisissez-en un autre sur la carte.';
+
+  @override
+  String get blocageSansReseau =>
+      'Connexion perdue : les taxis ne sont plus suivis. La carte revient avec le réseau.';
+
+  @override
+  String get blocageSansPosition => 'Votre position est nécessaire pour demander un taxi.';
+
+  @override
+  String get blocageNonAJour => 'La position de ce taxi n\'est pas à jour.';
+
+  @override
+  String get blocageHorsCorridor => 'Vous êtes trop loin de la ligne de ce taxi.';
+
+  @override
+  String get blocageStation =>
+      'Ce taxi est encore à la station. Il se demande sur place, ou d\'ailleurs une fois parti.';
+
+  @override
+  String get blocageDejaPasse => 'Ce taxi vous a déjà dépassé.';
+
+  @override
+  String get blocageAucunArret => 'Vous êtes au bout de cette ligne : aucun arrêt après vous.';
+
+  @override
+  String blocagePlaces(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Il ne reste que $n places dans ce taxi.',
+      one: 'Il ne reste qu\'une place dans ce taxi.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String taxiNumero(String numero) {
     return 'Taxi n° $numero';
   }
@@ -563,6 +755,65 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String chClientCarte(int n, int m) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Client en attente, $n places, à $m m',
+      one: 'Client en attente, 1 place, à $m m',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chClientTitre(int n, String distance) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n places',
+      one: '1 place',
+    );
+    return '$_temp0 · à $distance';
+  }
+
+  @override
+  String chClientTrajet(String montee, String descente) {
+    return '$montee → $descente';
+  }
+
+  @override
+  String get chProposer => 'PROPOSER';
+
+  @override
+  String get chSuivant => 'SUIVANT';
+
+  @override
+  String get chClientStation => 'Quittez la station pour proposer à ce client';
+
+  @override
+  String chPropositionAttente(int n, int s) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n places proposées',
+      one: '1 place proposée',
+    );
+    return '$_temp0 · $s s';
+  }
+
+  @override
+  String get chPropositionRetirer => 'ANNULER';
+
+  @override
+  String get chPropositionRefusee => 'Le client a dit non.';
+
+  @override
+  String get chPropositionExpiree => 'Le client n\'a pas répondu.';
+
+  @override
+  String get chPropositionAnnulee => 'Ce client ne cherche plus de taxi.';
+
+  @override
   String get chMonte => 'MONTÉ';
 
   @override
@@ -755,6 +1006,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chPointTaxi => 'Mon taxi';
 
   @override
+  String get chRecentrer => 'Recentrer la carte sur mon taxi';
+
+  @override
+  String get chCarteSansPosition =>
+      'Votre position n\'est pas disponible. Vérifiez que la localisation est activée.';
+
+  @override
   String get lienInscription => 'Pas encore de compte ? S\'inscrire';
 
   @override
@@ -911,14 +1169,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get confUsageTexte =>
-      'À vous identifier, à mettre en relation clients et chauffeurs, à suivre les courses et à produire des statistiques anonymes par ligne. Votre position sert à chercher un taxi et à suivre votre réservation. Pendant ce suivi, elle reste sur votre téléphone. Votre point de départ et votre destination sont gardés avec la réservation.';
+      'À vous identifier, à mettre en relation clients et chauffeurs, à suivre les courses et à produire des statistiques anonymes par ligne. Votre position sert à chercher un taxi, à calculer le temps d\'arrivée du taxi dont vous ouvrez la fiche et à suivre votre réservation. Pendant ce suivi, elle reste sur votre téléphone. Votre point de départ et votre destination sont gardés avec la réservation. Si vous appuyez sur « Je cherche un taxi », votre position, votre destination et votre nombre de places sont envoyés au serveur, qui vous rend visible des chauffeurs de la bonne ligne.';
 
   @override
   String get confChauffeurTitre => 'Ce que voit le chauffeur';
 
   @override
   String get confChauffeurTexte =>
-      'Votre prénom, de l\'acceptation de la réservation jusqu\'à la dépose, et jamais votre numéro. Il voit aussi où vous prendre et où vous déposer sur sa ligne, mais pas vos points exacts de départ et de destination. Le CIN d\'un chauffeur n\'est visible que de l\'administration ; le support n\'en voit qu\'une partie.';
+      'Votre prénom, de l\'acceptation de la réservation jusqu\'à la dépose, et jamais votre numéro. Il voit aussi où vous prendre et où vous déposer sur sa ligne, mais pas vos points exacts de départ et de destination. Quand vous cherchez un taxi, avant toute réservation, il voit seulement le point de montée sur sa ligne, le nombre de places et l\'arrêt de descente : ni votre prénom, ni votre numéro, ni votre position exacte. Le CIN d\'un chauffeur n\'est visible que de l\'administration ; le support n\'en voit qu\'une partie.';
 
   @override
   String get confAdministrationTitre => 'Ce que voit l\'administration';
@@ -932,7 +1190,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get confConservationTexte =>
-      'Compte : tant qu\'il existe. Si vous le supprimez, votre numéro, votre prénom, votre mot de passe et l\'identifiant qui sert aux notifications sont effacés tout de suite. Vos réservations, avec leurs points de départ et de destination, vos notes et vos signalements restent enregistrés sans votre nom ni votre numéro. Aucune suppression automatique n\'est programmée. Position des taxis : la dernière seulement, jusqu\'à la fin du service ou 5 minutes après le dernier envoi. CIN : tant que le compte chauffeur existe. Journaux techniques du serveur : ils peuvent contenir votre numéro et le texte des SMS, et ils ne sont pas effacés automatiquement.';
+      'Compte : tant qu\'il existe. Si vous le supprimez, votre numéro, votre prénom, votre mot de passe et l\'identifiant qui sert aux notifications sont effacés tout de suite. Vos réservations, avec leurs points de départ et de destination, vos notes et vos signalements restent enregistrés sans votre nom ni votre numéro. Aucune suppression automatique n\'est programmée. Recherche d\'un taxi : elle disparaît du serveur quand vous arrêtez, quand vous avez une réservation, ou une minute après la fermeture de l\'écran. Proposition d\'un chauffeur : vos points exacts sont effacés dès votre réponse ou la fin du délai ; la proposition reste enregistrée sans eux. Position des taxis : la dernière seulement, jusqu\'à la fin du service ou 5 minutes après le dernier envoi. CIN : tant que le compte chauffeur existe. Journaux techniques du serveur : ils peuvent contenir votre numéro et le texte des SMS, et ils ne sont pas effacés automatiquement.';
 
   @override
   String get confDroitsTitre => 'Vos droits (loi 09-08)';
@@ -942,11 +1200,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Vous avez un droit d\'accès, de rectification et d\'opposition, et vous pouvez supprimer votre compte depuis votre profil. Pour toute demande, contactez le support. Vous pouvez aussi saisir la CNDP (Commission nationale de contrôle de la protection des données à caractère personnel).';
 
   @override
-  String get confVersion => 'Version du 23/12/2026 (2)';
+  String get confVersion => 'Version du 30/12/2026';
 
   @override
   String get confChDonneesTexte =>
-      'Votre nom, votre prénom, votre numéro de téléphone, votre mot de passe (sous forme chiffrée, jamais lisible), votre numéro de CIN, votre permis de confiance, votre véhicule et son agrément. S\'y ajoutent vos services (date, heures, ligne), les réservations faites dans votre taxi, vos notes et les signalements.';
+      'Votre nom, votre prénom, votre numéro de téléphone, votre mot de passe (sous forme chiffrée, jamais lisible), votre numéro de CIN, votre permis de confiance, votre véhicule et son agrément. S\'y ajoutent vos services (date, heures, ligne), les réservations faites dans votre taxi, les places que vous proposez à des clients, vos notes et les signalements.';
 
   @override
   String get confChEnvoiTitre => 'Quand votre position est envoyée';
@@ -960,11 +1218,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get confChVisibleTexte =>
-      'Les clients qui cherchent un trajet sur votre ligne, puis ceux dont vous avez accepté la réservation, jusqu\'à leur montée. Ils voient aussi le numéro du taxi et votre note, et l\'immatriculation après votre accord, mais ni votre nom ni votre téléphone. L\'administrateur voit sur une carte la position des taxis en service, avec le numéro du taxi, sa ligne et ses places libres, sans votre nom. Le support n\'a pas accès à cette carte.';
+      'Tous les clients qui ouvrent la carte, tant qu\'il vous reste une place libre, ceux qui cherchent un trajet sur votre ligne, puis ceux dont vous avez accepté la réservation, jusqu\'à leur montée. Ils voient aussi le numéro du taxi et votre note, et l\'immatriculation une fois la réservation acceptée, mais ni votre nom ni votre téléphone. L\'administrateur voit sur une carte la position des taxis en service, avec le numéro du taxi, sa ligne et ses places libres, sans votre nom. Le support n\'a pas accès à cette carte.';
 
   @override
   String get confChConservationTexte =>
-      'Votre position : le serveur garde la dernière, jusqu\'à la fin du service ou 5 minutes après le dernier envoi. Vos déplacements ne sont pas enregistrés dans la base de données. Une exception : si un client à bord appuie sur « Je descends ici », la position du taxi à ce moment sert à enregistrer son point de descente. Vos services et les réservations restent enregistrés, avec les points de montée et de descente. Aucune suppression automatique n\'est programmée. Compte, CIN et pièces : tant que votre compte existe. Journaux techniques du serveur : ils peuvent contenir votre numéro et le texte des SMS, dont le mot de passe temporaire, et ils ne sont pas effacés automatiquement.';
+      'Votre position : le serveur garde la dernière, jusqu\'à la fin du service ou 5 minutes après le dernier envoi. Vos déplacements ne sont pas enregistrés dans la base de données. Une exception : si un client à bord appuie sur « Je descends ici », la position du taxi à ce moment sert à enregistrer son point de descente. Vos services, vos propositions et les réservations restent enregistrés, avec les points de montée et de descente. Aucune suppression automatique n\'est programmée. Compte, CIN et pièces : tant que votre compte existe. Journaux techniques du serveur : ils peuvent contenir votre numéro et le texte des SMS, dont le mot de passe temporaire, et ils ne sont pas effacés automatiquement.';
 
   @override
   String get confChDroitsTexte =>

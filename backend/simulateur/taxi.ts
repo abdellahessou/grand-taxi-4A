@@ -165,14 +165,17 @@ export class TaxiSimule {
 
   // ---------------------------------------------------------------- événements du serveur
 
-  /** RM-15 : acceptation manuelle, avec la probabilité et le délai de réaction du modèle. */
-  private surDemande(r: ReservationApi): void {
-    const s: Suivie = {
+  private suivre(r: ReservationApi): void {
+    this.suivies.set(r.id, {
       r,
       abscissePec: projeter(this.ligne.trace, this.ligne.cumul, r.priseEnCharge),
       abscisseDepose: projeter(this.ligne.trace, this.ligne.cumul, r.depose),
-    };
-    this.suivies.set(r.id, s);
+    });
+  }
+
+  /** RM-15 : acceptation manuelle, avec la probabilité et le délai de réaction du modèle. */
+  private surDemande(r: ReservationApi): void {
+    this.suivre(r);
     // 3 à 8 s simulées pour lire et appuyer, bornées en temps réel à [1 s, 20 s] : la demande
     // expire au bout de 30 s réelles (RM-04), quel que soit le facteur d'accélération.
     const delai = Math.min(
@@ -188,7 +191,11 @@ export class TaxiSimule {
 
   private surReservation(r: ReservationApi): void {
     const s = this.suivies.get(r.id);
-    if (!s) return;
+    if (!s) {
+      // EF-89 : le Oui d'un client crée une réservation déjà acceptée, sans « demande » avant.
+      if (r.etat === 'ACCEPTEE') this.suivre(r);
+      return;
+    }
     if (ETATS_TERMINAUX.includes(r.etat)) this.suivies.delete(r.id);
     else s.r = { ...s.r, etat: r.etat };
   }

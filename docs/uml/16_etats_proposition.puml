@@ -1,0 +1,34 @@
+@startuml etats_proposition
+' Diagramme d'états d'une proposition (RM-26 à RM-30), table proposition.
+hide empty description
+
+state "En attente" as EN_ATTENTE
+state "Acceptée" as ACCEPTEE
+state "Refusée" as REFUSEE
+state "Expirée" as EXPIREE
+state "Annulée" as ANNULEE
+
+[*] --> EN_ATTENTE : chauffeur.proposer(n)\n[n <= places libres]\n/ places_reservees += n
+
+EN_ATTENTE --> ACCEPTEE : client.accepter()\n[maintenant < expire_le\net client devant le taxi]\n/ créer la réservation ACCEPTEE\nplaces_reservees inchangé
+EN_ATTENTE --> REFUSEE : client.refuser()\n/ places_reservees -= n
+EN_ATTENTE --> EXPIREE : after(30 s)\n/ places_reservees -= n
+EN_ATTENTE --> ANNULEE : retrait, fin de service, changement de ligne,\nautre réservation, client qui arrête, taxi passé,\ncompte suspendu ou supprimé\n/ places_reservees -= n
+
+ACCEPTEE --> [*]
+REFUSEE --> [*]
+EXPIREE --> [*]
+ANNULEE --> [*]
+
+note right of REFUSEE
+  Le même chauffeur attend 5 min
+  avant de proposer de nouveau
+  à ce client (RM-28).
+end note
+
+note left of EN_ATTENTE
+  Une seule par client et par chauffeur (RM-27).
+  Chaque transition verrouille le service du taxi ;
+  les places sont rendues une seule fois (RM-29).
+end note
+@enduml

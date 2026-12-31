@@ -359,6 +359,10 @@ export class BackofficeService {
    * Période : jours UTC [du, au], bornes incluses ; 7 derniers jours par défaut.
    * « simulees » : part du total faite par des comptes du simulateur, reconnus à leur préfixe de
    * téléphone comme pour la prévision (6-E). Les totaux les comptent, la page le dit.
+   * « propositions » (EF-89) : réservations nées d'une proposition du chauffeur. Elles comptent dans
+   * les totaux et les issues, mais pas dans le dénominateur des taux de refus et d'expiration :
+   * nées acceptées, elles ne pouvaient être ni refusées ni expirées, et elles feraient baisser
+   * ces deux taux sans que les chauffeurs répondent mieux.
    */
   async statistiques(du?: string, au?: string, ligneId?: string) {
     const { debut, fin } = periode(du, au);
@@ -375,11 +379,13 @@ export class BackofficeService {
               count(*) FILTER (WHERE r.etat = 'NON_PRESENTE')::int AS "nonPresentees",
               COALESCE(sum(r.nb_places) FILTER (WHERE r.etat = 'TERMINEE'), 0)::int
                 AS "placesTransportees",
-              count(*) FILTER (WHERE u.telephone LIKE $4)::int AS simulees
+              count(*) FILTER (WHERE u.telephone LIKE $4)::int AS simulees,
+              count(p.id)::int AS propositions
          FROM reservation r
          JOIN service_taxi s ON s.id = r.service_id
          JOIN ligne l ON l.id = s.ligne_id
          JOIN utilisateur u ON u.id = r.client_id
+         LEFT JOIN proposition p ON p.reservation_id = r.id
         WHERE ${filtre}
         GROUP BY l.id
         ORDER BY l.nom`,
@@ -403,21 +409,24 @@ export class BackofficeService {
       refusees: number;
       expirees: number;
       simulees: number;
+      propositions: number;
     }[];
     const total = lignes.reduce((a, l) => a + l.total, 0);
     const expirees = lignes.reduce((a, l) => a + l.expirees, 0);
     const refusees = lignes.reduce((a, l) => a + l.refusees, 0);
+    const propositions = lignes.reduce((a, l) => a + l.propositions, 0);
     return {
       du: debut,
       au: fin,
       total,
       simulees: lignes.reduce((a, l) => a + l.simulees, 0),
-      tauxExpiration: taux(expirees, total),
-      tauxRefus: taux(refusees, total),
+      propositions,
+      tauxExpiration: taux(expirees, total - propositions),
+      tauxRefus: taux(refusees, total - propositions),
       parLigne: lignes.map(({ simulees: _, ...l }) => ({
         ...l,
-        tauxExpiration: taux(l.expirees, l.total),
-        tauxRefus: taux(l.refusees, l.total),
+        tauxExpiration: taux(l.expirees, l.total - l.propositions),
+        tauxRefus: taux(l.refusees, l.total - l.propositions),
       })),
       parCreneau: parCreneau.rows,
     };

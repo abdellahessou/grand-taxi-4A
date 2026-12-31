@@ -108,6 +108,8 @@ export interface Statistiques {
   total: number;
   /** Part de « total » créée par le simulateur (historique, flotte, démo). */
   simulees: number;
+  /** EF-89 : réservations nées d'une proposition du chauffeur, hors des deux taux ci-dessous. */
+  propositions: number;
   tauxExpiration: number;
   tauxRefus: number;
   parLigne: {

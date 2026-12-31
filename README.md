@@ -494,6 +494,7 @@ les deux APK se construisent sans notifications. Les trois fichiers restent hors
 .\scripts\demo\lancer-demo.ps1 -Installer
 .\scripts\demo\lancer-demo.ps1 -Scenario client      # taxi simulé à 400 m, ou -DistanceM 600
 .\scripts\demo\lancer-demo.ps1 -Scenario chauffeur
+.\scripts\demo\lancer-demo.ps1 -Scenario propositions   # ou proposition-client, proposition-chauffeur
 .\scripts\demo\mesurer-enf07.ps1
 ```
 
@@ -650,6 +651,46 @@ npm run prevision:evaluer                                                      #
   prévision et `PERIMEE` si l'historique a changé de dates depuis : la page donne alors les commandes.
   Après chaque nouvel historique, relancer `npm run prevision`.
 
+## Cartes et propositions
+
+Demandes de l'encadrant du 30/12/2026 (EF-84 à EF-89, RM-26 à RM-30). Migration
+`020.do.propositions.sql` : table `proposition` et deux paramètres, sans changer les tables
+existantes. Aucune nouvelle dépendance. Diagrammes :
+[séquence](docs/uml/images/15_sequence_proposition.png) et
+[états d'une proposition](docs/uml/images/16_etats_proposition.png).
+
+| Route | Rôle | Réf. |
+|---|---|---|
+| `GET /taxis/disponibles` : taxis en service avec au moins une place libre, position récente, hors déviation ; ni nom du chauffeur, ni immatriculation. `?ouvert=<serviceId>` garde le taxi dont la fiche est ouverte, même complet | CLIENT | EF-84 |
+| `PUT /attente` `{ position, destination, nbPlaces }` : devenir visible ou le rester | CLIENT | EF-86 |
+| `DELETE /attente` : ne plus être visible | CLIENT | EF-86 |
+| `GET /propositions/courante` : proposition reçue, relue après une coupure ; `etaS` : temps d'arrivée estimé une fois, à la proposition | CLIENT | EF-89 |
+| `POST /propositions/:id/accepter`, `/refuser` | CLIENT | EF-89, RM-30 |
+| `GET /services/courant/clients-en-attente` : point de montée sur le tracé, distance, places, arrêt de descente ; ni nom, ni téléphone, ni position exacte | CHAUFFEUR | EF-87 |
+| `POST /propositions` `{ attenteId }`, `POST /propositions/:id/annuler`, `GET /services/courant/proposition` | CHAUFFEUR | EF-88 |
+
+- **Places** (RM-26) : la proposition prend le même verrou que la réservation (`SELECT … FOR UPDATE`
+  sur `service_taxi`) et bloque les places pendant `reservation_expiration_s` (30 s). Un Oui crée une
+  réservation ACCEPTEE au tarif annoncé, sans compter les places une deuxième fois (RM-30). Toute
+  autre fin rend les places une seule fois (RM-29).
+- **Une seule proposition en attente** par client et par chauffeur (RM-27), garantie par deux index
+  uniques partiels. Après un refus, le même chauffeur attend `proposition_delai_refus_s` (300 s) avant
+  de proposer de nouveau à ce client (RM-28).
+- **Attente** : gardée dans Redis pendant `attente_client_s` (60 s) et renouvelée par l'app toutes les
+  20 s. Elle disparaît donc seule si l'app se ferme.
+- **Statistiques et prévision** : une proposition seule n'entre dans aucun chiffre. Une réservation née
+  d'un Oui compte dans le total, mais pas dans le calcul des taux de refus et d'expiration (elle naît
+  acceptée), ni dans l'historique du modèle de prévision.
+- **Station** (RM-11) : un taxi à la station ne peut proposer qu'aux clients présents à la station.
+  L'API répond 409 (`TAXI_A_LA_STATION`), et la carte du chauffeur montre quand même les autres.
+
+Revenir avant la migration 020 (les propositions enregistrées sont perdues, les réservations restent),
+depuis `backend/` :
+
+```powershell
+npm run migrer -- --revenir 19
+```
+
 ## Vérifications
 
 ```powershell
@@ -674,13 +715,14 @@ Depuis `backend/`, avec `docker compose` lancé :
 npm run lint
 npm test                # tests unitaires, sans base
 npm run test:int        # tests d'intégration, sur la base de test grandtaxi_test
-npm run test:concurrence  # ENF-01 : 100 essais de 50 clients sur la dernière place
+npm run test:concurrence  # ENF-01 : 100 essais de 50 clients sur la dernière place, puis avec des propositions
 npm run test:e2e        # vraies apps sur l'émulateur, voir mobile/README.md
 ```
 
 Résultats des tests sur l'émulateur :
 [`docs/rapport/resultats-e2e.md`](docs/rapport/resultats-e2e.md). Mesures d'ENF-03 et d'ENF-06 dans les
-apps : [`docs/rapport/resultats-6f.md`](docs/rapport/resultats-6f.md).
+apps : [`docs/rapport/resultats-6f.md`](docs/rapport/resultats-6f.md). Cartes et propositions :
+[`docs/rapport/resultats-7.md`](docs/rapport/resultats-7.md).
 
 **Base de test séparée.** `test:int` et `test:concurrence` ne touchent jamais la base de
 développement : ils utilisent `TEST_DATABASE_URL` (base `grandtaxi_test`, dans le même conteneur
@@ -702,7 +744,7 @@ complet de la réservation, idempotence, expiration, compteur +1/−1 et concurr
 approche, attente et client absent, dépose automatique, gardes, surveillance, recherche, deux
 instances de l'API, changement de ligne et notifications. `app-client-5b.int-spec.ts` couvre la note
 et le recalcul de la moyenne, le signalement, « Je descends ici » (droits, état, position non à
-jour, point projeté, fin de course automatique) et la liste blanche de `/parametres/publics`. `backoffice-5d.int-spec.ts` couvre les droits ADMIN et SUPPORT, la recherche de comptes, la suspension (pas d'ADMIN, pas soi-même), le suivi des signalements, le masquage d'une évaluation, les annulations répétées, les bornes des paramètres et les créneaux en UTC (une réservation à 08:30 UTC tombe dans le créneau 08h). `backoffice-recherche.int-spec.ts` couvre la recherche par nom, les filtres, les compteurs, la moyenne des notes, les noms sans CIN et les refus pour CLIENT et CHAUFFEUR. `trust-proxy-5d.int-spec.ts` garde le vrai limiteur de `/auth` : sans `TRUST_PROXY`, un `X-Forwarded-For` inventé est ignoré ; avec `TRUST_PROXY=1`, deux adresses ont chacune leur limite de 5 par minute. `lignes-6b.int-spec.ts` couvre les tarifs et leur historique, les tarifs inchangés par un réimport (API et script), le prix figé dans la réservation (jour, nuit, sans tarif de nuit, inchangé après une modification), `est_de_nuit` aux bornes, les renommages, la désactivation et le réimport refusés avec un service ouvert, la course entre une désactivation et une ouverture de service (rejouée 5 fois) et la suppression d'une ligne jamais utilisée. `appariement-6c.int-spec.ts` couvre l'attente et la dépose d'un client à 200 m du tracé, le trajet croisé, la déviation (exclusion, avertissements, annulation non comptée, retour, station, terminus) et la course entre une réservation et une entrée en déviation (rejouée 5 fois). `identification-6d.int-spec.ts` couvre « taxi au point » après une reconnexion et les droits sur l'immatriculation (REST, WebSocket, notifications). `carte-6d.int-spec.ts` couvre les droits de `/admin/taxis`, chaque état, un taxi plein et en déviation, les seuils et la lecture groupée. Les données créées sont supprimées à la
+jour, point projeté, fin de course automatique) et la liste blanche de `/parametres/publics`. `backoffice-5d.int-spec.ts` couvre les droits ADMIN et SUPPORT, la recherche de comptes, la suspension (pas d'ADMIN, pas soi-même), le suivi des signalements, le masquage d'une évaluation, les annulations répétées, les bornes des paramètres et les créneaux en UTC (une réservation à 08:30 UTC tombe dans le créneau 08h). `backoffice-recherche.int-spec.ts` couvre la recherche par nom, les filtres, les compteurs, la moyenne des notes, les noms sans CIN et les refus pour CLIENT et CHAUFFEUR. `trust-proxy-5d.int-spec.ts` garde le vrai limiteur de `/auth` : sans `TRUST_PROXY`, un `X-Forwarded-For` inventé est ignoré ; avec `TRUST_PROXY=1`, deux adresses ont chacune leur limite de 5 par minute. `lignes-6b.int-spec.ts` couvre les tarifs et leur historique, les tarifs inchangés par un réimport (API et script), le prix figé dans la réservation (jour, nuit, sans tarif de nuit, inchangé après une modification), `est_de_nuit` aux bornes, les renommages, la désactivation et le réimport refusés avec un service ouvert, la course entre une désactivation et une ouverture de service (rejouée 5 fois) et la suppression d'une ligne jamais utilisée. `appariement-6c.int-spec.ts` couvre l'attente et la dépose d'un client à 200 m du tracé, le trajet croisé, la déviation (exclusion, avertissements, annulation non comptée, retour, station, terminus) et la course entre une réservation et une entrée en déviation (rejouée 5 fois). `identification-6d.int-spec.ts` couvre « taxi au point » après une reconnexion et les droits sur l'immatriculation (REST, WebSocket, notifications). `carte-6d.int-spec.ts` couvre les droits de `/admin/taxis`, chaque état, un taxi plein et en déviation, les seuils et la lecture groupée. `propositions-7b.int-spec.ts` couvre l'attente, les droits de chaque rôle, les données personnelles absentes des réponses, la double réponse, la réponse au moment de l'expiration, le tarif gardé, la station, le délai après un refus et chaque façon de fermer une proposition. Les données créées sont supprimées à la
 fin, refresh tokens et clés Redis compris.
 
 `npm run test:concurrence` applique ENF-01 tel qu'il est écrit dans le cahier des charges : 100 essais
@@ -713,6 +755,10 @@ ENF-01 : 100 essais x 50 clients en ... s
   surréservations : 0 (attendu : 0)
   essais incorrects : 0 (attendu : 0)
 ```
+
+Le même lancement mélange ensuite 50 clients et des propositions sur la dernière place
+(`propositions.conc-spec.ts`), puis envoie en même temps le Oui, le Non, l'annulation et l'expiration :
+là aussi, 0 surréservation attendue et les places rendues une seule fois.
 
 `ENF01_ESSAIS` et `ENF01_CLIENTS` changent les volumes (`$env:ENF01_ESSAIS=10; npm run test:concurrence`).
 

@@ -9,6 +9,7 @@ import { PoolClient } from 'pg';
 import { codePg, contraintePg, PG_UNICITE } from '../commun/erreurs-pg';
 import { DatabaseService } from '../database/database.module';
 import { EtatTaxiStore } from '../etat-taxi/etat-taxi.store';
+import { ClotureService } from '../propositions/cloture.service';
 import { sqlMontants } from '../reservations/montants';
 import { DemarrerServiceDto } from './dto/service.dto';
 
@@ -92,6 +93,7 @@ export class ServicesTaxiService {
   constructor(
     private readonly db: DatabaseService,
     private readonly etatTaxi: EtatTaxiStore,
+    private readonly cloture: ClotureService,
   ) {}
 
   /**
@@ -199,15 +201,18 @@ export class ServicesTaxiService {
    * D7d : le taxi repart de la station de la nouvelle ligne (a_la_station = true). Après le
    * COMMIT, son état vivant est effacé de Redis : l'ancienne abscisse n'a pas de sens sur la
    * nouvelle ligne, et la position suivante le recrée.
+   * RM-29 : une proposition encore sans réponse ne bloque pas le changement ; elle est annulée et
+   * ses places rendues dans la même transaction.
    */
   async changerLigne(utilisateurId: string, ligneId: string): Promise<ServiceTaxi> {
-    const { service, ancienneLigne } = await this.db.transaction(async (c) => {
+    const { service, ancienneLigne, annulees } = await this.db.transaction(async (c) => {
       const serviceId = await this.verrouillerServiceSansReservation(
         c,
         utilisateurId,
         'Changement de ligne impossible : une réservation est en cours',
       );
       await this.ligneActive(c, ligneId);
+      const annulees = await this.cloture.annulerDuService(c, serviceId);
       const avant = await c.query<{ ligne_id: string }>(
         'SELECT ligne_id FROM service_taxi WHERE id = $1',
         [serviceId],
@@ -217,30 +222,34 @@ export class ServicesTaxiService {
          RETURNING ${COLONNES_SERVICE}`,
         [serviceId, ligneId],
       );
-      return { service: r.rows[0], ancienneLigne: avant.rows[0].ligne_id };
+      return { service: r.rows[0], ancienneLigne: avant.rows[0].ligne_id, annulees };
     });
     await this.etatTaxi.retirer(service.id, ancienneLigne);
+    await this.cloture.annoncer(annulees, 'ANNULEE');
     return service;
   }
 
   /**
    * EF-26 avec D7a : fin refusée (409) tant qu'une réservation est en cours. Après le COMMIT,
    * le taxi disparaît des positions vivantes (D6d) sans attendre l'expiration du hash.
+   * RM-29 : une proposition encore sans réponse est annulée, comme au changement de ligne.
    */
   async terminer(utilisateurId: string): Promise<ServiceTaxi> {
-    const service = await this.db.transaction(async (c) => {
+    const { service, annulees } = await this.db.transaction(async (c) => {
       const serviceId = await this.verrouillerServiceSansReservation(
         c,
         utilisateurId,
         'Fin de service impossible : une réservation est en cours',
       );
+      const annulees = await this.cloture.annulerDuService(c, serviceId);
       const r = await c.query<ServiceTaxi>(
         `UPDATE service_taxi SET fin = now() WHERE id = $1 RETURNING ${COLONNES_SERVICE}`,
         [serviceId],
       );
-      return r.rows[0];
+      return { service: r.rows[0], annulees };
     });
     await this.etatTaxi.retirer(service.id, service.ligneId);
+    await this.cloture.annoncer(annulees, 'ANNULEE');
     return service;
   }
 

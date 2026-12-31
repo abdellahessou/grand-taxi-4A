@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2242" height="1316" viewBox="0 0 2242 1316" font-family="Inter, DejaVu Sans, sans-serif"><title>Modèle de données</title><defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="2242" height="1420" viewBox="0 0 2242 1420" font-family="Inter, DejaVu Sans, sans-serif"><title>Modèle de données</title><defs>
 <marker id="diamond" viewBox="0 0 16 10" refX="15" refY="5" markerWidth="16" markerHeight="10" orient="auto-start-reverse"><path d="M1,5 L8,1 L15,5 L8,9 z" fill="#23262D"/></marker>
-</defs><rect width="2242" height="1316" fill="#FFFFFF"/><rect x="474" y="24.0" width="555" height="286" rx="4" fill="#FFFFFF" stroke="#2F4A8A" stroke-width="1.3"/>
+</defs><rect width="2242" height="1420" fill="#FFFFFF"/><rect x="474" y="24.0" width="555" height="286" rx="4" fill="#FFFFFF" stroke="#2F4A8A" stroke-width="1.3"/>
 <path d="M474,54 V28 Q474,24 478,24 H1025 Q1029,24 1029,28 V54 Z" fill="#EEF2FB" stroke="#2F4A8A" stroke-width="1.3"/>
 <text x="751.5" y="44.0" font-size="13" font-weight="700" text-anchor="middle" fill="#23262D">Utilisateur</text>
 <text x="484.0" y="70.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
@@ -251,6 +251,41 @@
 <text x="34.0" y="1083.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">ANNULEE</text>
 <text x="34.0" y="1099.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">EXPIREE</text>
 <text x="34.0" y="1115.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">NON_PRESENTE</text>
+<rect x="1149" y="966" width="380" height="398" rx="4" fill="#FFFFFF" stroke="#2F4A8A" stroke-width="1.3"/>
+<path d="M1149,996 V970 Q1149,966 1153,966 H1525 Q1529,966 1529,970 V996 Z" fill="#EEF2FB" stroke="#2F4A8A" stroke-width="1.3"/>
+<text x="1339.0" y="986.0" font-size="13" font-weight="700" text-anchor="middle" fill="#23262D">Proposition</text>
+<text x="1159.0" y="1012.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">id : UUID «PK»</text>
+<text x="1159.0" y="1028.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">service_id : UUID «FK»</text>
+<text x="1159.0" y="1044.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">chauffeur_id : UUID «FK»</text>
+<text x="1159.0" y="1060.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">client_id : UUID «FK»</text>
+<text x="1159.0" y="1076.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">nb_places : smallint CHECK (1..6)</text>
+<text x="1159.0" y="1092.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">etat : EtatProposition</text>
+<text x="1159.0" y="1108.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">abscisse_montee_m : integer</text>
+<text x="1159.0" y="1124.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">abscisse_descente_m : integer</text>
+<text x="1159.0" y="1140.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">position_client : geometry(Point, 4326) [0..1]</text>
+<text x="1159.0" y="1156.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">destination_client : geometry(Point, 4326) [0..1]</text>
+<text x="1159.0" y="1172.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">tarif_place_dh : numeric(5,2)</text>
+<text x="1159.0" y="1188.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">tarif_nuit : boolean</text>
+<text x="1159.0" y="1204.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">reservation_id : UUID «FK» «unique» [0..1]</text>
+<text x="1159.0" y="1220.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">creee_le : timestamptz</text>
+<text x="1159.0" y="1236.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">expire_le : timestamptz</text>
+<text x="1159.0" y="1252.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">close_le : timestamptz [0..1]</text>
+<line x1="1149" y1="1262" x2="1529" y2="1262" stroke="#2F4A8A" stroke-width="0.9"/>
+<text x="1159.0" y="1276.0" font-size="11.5" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">UNIQUE (client_id) WHERE etat = 'EN_ATTENTE'</text>
+<text x="1159.0" y="1292.0" font-size="11.5" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">UNIQUE (chauffeur_id) WHERE etat = 'EN_ATTENTE'</text>
+<text x="1159.0" y="1308.0" font-size="11.5" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">CHECK ((etat = 'ACCEPTEE') = (reservation_id IS NOT NULL))</text>
+<text x="1159.0" y="1324.0" font-size="11.5" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">CHECK ((etat = 'EN_ATTENTE') = (close_le IS NULL))</text>
+<text x="1159.0" y="1340.0" font-size="11.5" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">CHECK (abscisse_montee_m &lt; abscisse_descente_m)</text>
+<text x="1159.0" y="1356.0" font-size="11.5" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">CHECK (points du client gardés seulement EN_ATTENTE)</text>
+<rect x="24" y="1147" width="330" height="132" rx="4" fill="#FFFFFF" stroke="#2F4A8A" stroke-width="1.3"/>
+<path d="M24,1191 V1151 Q24,1147 28,1147 H350 Q354,1147 354,1151 V1191 Z" fill="#F3F5FA" stroke="#2F4A8A" stroke-width="1.3"/>
+<text x="189.0" y="1163.0" font-size="11" font-weight="400" font-style="italic" text-anchor="middle" fill="#5B606B">«enumeration»</text>
+<text x="189.0" y="1180.0" font-size="13" font-weight="700" text-anchor="middle" fill="#23262D">EtatProposition</text>
+<text x="34.0" y="1207.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">EN_ATTENTE</text>
+<text x="34.0" y="1223.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">ACCEPTEE</text>
+<text x="34.0" y="1239.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">REFUSEE</text>
+<text x="34.0" y="1255.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">EXPIREE</text>
+<text x="34.0" y="1271.0" font-size="12" font-weight="400" text-anchor="start" fill="#23262D">ANNULEE</text>
 <polyline points="1029.0,270.0 1089.0,270.0 1089.0,330.0 1149.0,330.0" fill="none" stroke="#23262D" stroke-width="1.2"/>
 <text x="1037.0" y="264.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
 <text x="1115.0" y="324.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">0..1</text>
@@ -333,4 +368,17 @@
 <polyline points="1872.0,864.0 1942.0,864.0 1942.0,1040.0 1962.0,1040.0" fill="none" stroke="#23262D" stroke-width="1.2" marker-start="url(#diamond)"/>
 <text x="1892.0" y="858.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
 <text x="1946.0" y="1032.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
-<text x="24.0" y="1292.0" font-size="12" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">PostgreSQL + PostGIS (SRID 4326). L'état vivant (positions, expirations) est dans Redis, hors de ce diagramme. Migrations 001 à 018 ; «PK» clé primaire, «FK» clé étrangère, [0..1] colonne nullable.</text></svg>
+<polyline points="1309.0,906.0 1309.0,966.0" fill="none" stroke="#23262D" stroke-width="1.2"/>
+<text x="1317.0" y="922.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="1317.0" y="958.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<polyline points="1029.0,300.0 1059.0,300.0 1059.0,1006.0 1149.0,1006.0" fill="none" stroke="#23262D" stroke-width="1.2"/>
+<text x="1037.0" y="294.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="1133.0" y="1000.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<text x="1067.0" y="1000.0" font-size="12" font-weight="400" font-style="italic" text-anchor="start" fill="#2F4A8A" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">client</text>
+<polyline points="1529.0,440.0 1589.0,440.0 1589.0,1006.0 1529.0,1006.0" fill="none" stroke="#23262D" stroke-width="1.2"/>
+<text x="1537.0" y="434.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">1</text>
+<text x="1537.0" y="1000.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">*</text>
+<polyline points="1029.0,1046.0 1149.0,1046.0" fill="none" stroke="#23262D" stroke-width="1.2"/>
+<text x="1037.0" y="1040.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">0..1</text>
+<text x="1121.0" y="1040.0" font-size="12" font-weight="600" text-anchor="start" fill="#23262D" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" stroke-linejoin="round">0..1</text>
+<text x="24.0" y="1400.0" font-size="12" font-weight="400" font-style="italic" text-anchor="start" fill="#5B606B">PostgreSQL + PostGIS (SRID 4326). L'état vivant (positions, expirations) est dans Redis, hors de ce diagramme. Migrations 001 à 020 ; «PK» clé primaire, «FK» clé étrangère, [0..1] colonne nullable.</text></svg>

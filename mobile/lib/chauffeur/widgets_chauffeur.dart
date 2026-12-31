@@ -53,6 +53,15 @@ class GrosBouton extends StatelessWidget {
       StyleGrosBouton.gris => (_gris, Colors.white),
       StyleGrosBouton.orange => (_orange, Couleurs.fondSombre),
     };
+    final etiquette = Text(
+      libelle,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        color: actif ? texte : texte.withValues(alpha: 0.6),
+        fontSize: taille,
+        fontWeight: FontWeight.w800,
+      ),
+    );
     return Semantics(
       button: true,
       enabled: actif,
@@ -94,15 +103,10 @@ class GrosBouton extends StatelessWidget {
                           const SizedBox(width: 12),
                         ],
                         Flexible(
-                          child: Text(
-                            libelle,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: actif ? texte : texte.withValues(alpha: 0.6),
-                              fontSize: taille,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
+                          // Un mot seul (« DESCENDU ») rétrécit au lieu d'être coupé en deux lignes.
+                          child: libelle.contains(' ')
+                              ? etiquette
+                              : FittedBox(fit: BoxFit.scaleDown, child: etiquette),
                         ),
                       ],
                     ),
@@ -207,19 +211,36 @@ class Encart extends StatelessWidget {
   );
 }
 
-/// Une erreur d'action (409 de l'API, réseau) en grand, sans bloquer l'écran.
-void montrerErreur(BuildContext context, Object erreur) {
-  final message = ErreurApi.depuis(erreur).message;
+/// Message court. [enHaut] le pose en haut de l'écran : sur « En route », le bas est pris par les
+/// commandes, et un message au même endroit cacherait « Fin de service » pendant 4 s.
+void annoncer(BuildContext context, String message, {bool enHaut = false}) {
+  final ecran = MediaQuery.of(context);
+  // Distance entre le bas du message et le haut de l'écran : trois lignes tiennent au-dessus.
+  final bas = ecran.size.height - ecran.viewPadding.vertical - 150;
   ScaffoldMessenger.of(context)
     ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(message, style: const TextStyle(fontSize: 18))));
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message, style: const TextStyle(fontSize: 18)),
+        behavior: enHaut ? SnackBarBehavior.floating : null,
+        margin: enHaut ? EdgeInsets.fromLTRB(16, 0, 16, bas) : null,
+      ),
+    );
 }
 
+/// Une erreur d'action (409 de l'API, réseau) en grand, sans bloquer l'écran.
+void montrerErreur(BuildContext context, Object erreur, {bool enHaut = false}) =>
+    annoncer(context, ErreurApi.depuis(erreur).message, enHaut: enHaut);
+
 /// Exécute une action de l'écran et affiche son erreur éventuelle.
-Future<void> executer(BuildContext context, Future<void> Function() action) async {
+Future<void> executer(
+  BuildContext context,
+  Future<void> Function() action, {
+  bool enHaut = false,
+}) async {
   try {
     await action();
   } catch (e) {
-    if (context.mounted) montrerErreur(context, e);
+    if (context.mounted) montrerErreur(context, e, enHaut: enHaut);
   }
 }

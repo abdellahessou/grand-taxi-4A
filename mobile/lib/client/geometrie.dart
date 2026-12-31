@@ -71,6 +71,53 @@ Projection projeter(LatLng p, List<LatLng> trace) {
   return meilleure!;
 }
 
+/// Abscisse d'un point sur une ligne, calculée comme l'API (fonction SQL projeter_sur_ligne,
+/// migration 012), pour pouvoir la comparer à l'abscisse d'un taxi ou d'un arrêt :
+/// - même convention : fraction du tracé en degrés × longueur de la ligne en mètres ;
+/// - même choix quand le tracé emprunte deux fois une avenue : parmi les passages à moins de
+///   20 m de plus que le plus proche, le premier que le taxi rencontre.
+/// Vérifiée contre des valeurs calculées par PostGIS (test/client/projection_api_test.dart).
+({double abscisseM, double distanceM}) abscisseSurLigne(LatLng p, LigneDetail ligne) {
+  final trace = ligne.trace;
+  if (trace.length < 2) throw ArgumentError('Tracé de moins de deux points');
+  final cosLat = math.cos(p.latitudeInRad);
+  final segments = <({double metres, double degres, double abscisse})>[];
+  var cumul = 0.0;
+  for (var i = 0; i < trace.length - 1; i++) {
+    // Coordonnées en degrés autour de p : x = longitude, y = latitude.
+    final ax = trace[i].longitude - p.longitude, ay = trace[i].latitude - p.latitude;
+    final dx = trace[i + 1].longitude - trace[i].longitude;
+    final dy = trace[i + 1].latitude - trace[i].latitude;
+    // Distance au segment quand un degré de longitude vaut kx et un degré de latitude ky.
+    (double, double) vers(double kx, double ky) {
+      final long2 = dx * dx * kx * kx + dy * dy * ky * ky;
+      final t = long2 == 0
+          ? 0.0
+          : (-(ax * dx * kx * kx + ay * dy * ky * ky) / long2).clamp(0.0, 1.0);
+      final x = (ax + t * dx) * kx, y = (ay + t * dy) * ky;
+      return (math.sqrt(x * x + y * y), t);
+    }
+
+    const metresParDegre = _rayonTerreM * math.pi / 180;
+    final longueur = math.sqrt(dx * dx + dy * dy);
+    final (metres, _) = vers(metresParDegre * cosLat, metresParDegre);
+    final (degres, t) = vers(1, 1);
+    segments.add((metres: metres, degres: degres, abscisse: cumul + t * longueur));
+    cumul += longueur;
+  }
+  final plusProche = segments.map((s) => s.metres).reduce(math.min);
+  // Premier groupe de segments consécutifs « indiscernables », représenté par le plus proche.
+  final debut = segments.indexWhere((s) => s.metres <= plusProche + 20);
+  var choix = segments[debut];
+  for (final s in segments.skip(debut).takeWhile((s) => s.metres <= plusProche + 20)) {
+    if (s.degres < choix.degres) choix = s;
+  }
+  return (
+    abscisseM: cumul == 0 ? 0 : choix.abscisse / cumul * ligne.resume.longueurM,
+    distanceM: choix.metres,
+  );
+}
+
 /// Destination choisie par un appui long, ramenée sur un tracé.
 class DestinationSurLigne {
   const DestinationSurLigne({required this.ligne, required this.projection});
@@ -130,6 +177,10 @@ Arret? arretLePlusProche(LatLng p, List<LigneDetail> lignes, {double maxM = 300}
   }
   return choix;
 }
+
+/// Temps d'arrivée (s) le long du tracé à 20 km/h : même repli que le serveur sans OSRM
+/// (etaParTrace, VITESSE_REPLI_M_S). Sert quand la recherche ne répond pas.
+int etaParTrace(int distanceM) => (distanceM * 3600 / 20000).round();
 
 /// Vitesse plancher de D4 : un taxi arrêté (feu, embouteillage) n'est pas « à l'infini ».
 const vitessePlancherKmh = 15.0;

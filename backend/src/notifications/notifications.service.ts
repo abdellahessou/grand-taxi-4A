@@ -15,6 +15,17 @@ interface Envoi {
  */
 export function envoisPour(e: EvenementReservation): Envoi[] {
   const r = e.reservation;
+  // EF-89 : née d'une proposition acceptée, l'accord revient au chauffeur ; le client vient de
+  // répondre, il a l'app sous les yeux.
+  if (e.de === null && r.etat === 'ACCEPTEE') {
+    return [
+      {
+        destinataire: 'chauffeur',
+        titre: 'Proposition acceptée',
+        corps: 'Le client vous attend sur la ligne',
+      },
+    ];
+  }
   if (e.de === null) {
     return [
       {
@@ -113,17 +124,18 @@ export class NotificationsService {
       const uid =
         envoi.destinataire === 'client' ? e.reservation.clientId : e.chauffeurUtilisateurId;
       const r = e.reservation;
+      const demande = e.de === null && r.etat === 'DEMANDEE';
       // 5E : ni téléphone ni position dans une notification (elle s'affiche sur l'écran
       // verrouillé) : seulement l'état et le numéro du taxi.
       await this.envoyer(uid, {
         titre: envoi.titre,
         corps: `Taxi n° ${r.numeroTaxi} · ${envoi.corps}`,
         donnees: { reservationId: r.id, etat: r.etat, numeroTaxi: r.numeroTaxi },
-        canal: envoi.destinataire === 'chauffeur' && e.de === null ? 'demandes' : 'reservations',
+        canal: demande ? 'demandes' : 'reservations',
         regroupement: r.id,
         // Une demande au chauffeur ne vaut que jusqu'à son expiration (RM-04).
         // pg renvoie un Date pour timestamptz : on le remet en ISO 8601 pour FCM et les logs.
-        expireLe: e.de === null ? new Date(r.expireLe).toISOString() : undefined,
+        expireLe: demande ? new Date(r.expireLe).toISOString() : undefined,
       });
     }
   }

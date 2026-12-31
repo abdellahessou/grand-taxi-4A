@@ -28,6 +28,8 @@ import { ETATS_TERMINAUX, ReservationApi, TaxiSimule } from './taxi';
  *
  *   npm run demo:notifications -- --scenario client [--distance-m 400]   app client en arrière-plan
  *   npm run demo:notifications -- --scenario chauffeur   app chauffeur en arrière-plan
+ *   npm run demo:notifications -- --scenario proposition-client      un taxi simulé vous propose
+ *   npm run demo:notifications -- --scenario proposition-chauffeur   un client simulé accepte
  *   npm run mesure:enf07 [-- --n 20]                     ENF-07, 95e centile corrigé
  *
  * Lancés par scripts/demo/lancer-demo.ps1 et scripts/demo/mesurer-enf07.ps1, qui trouvent adb
@@ -37,6 +39,8 @@ import { ETATS_TERMINAUX, ReservationApi, TaxiSimule } from './taxi';
 /** Comptes de ce mode, sous le préfixe du simulateur : --nettoyer les supprime aussi. */
 const PREFIXE_PUSH = '+212699912';
 const LIGNE_DEMO = 'Agdal → Hay Riad';
+/** Taxi n° 142 : la flotte commence à 100, il reste facile à trouver sur la carte. */
+const INDICE_TAXI = 42;
 
 const adb = process.env.ADB ?? 'adb';
 const appareil = process.env.APPAREIL ?? 'emulator-5554';
@@ -59,7 +63,8 @@ function gps(p: Coord): void {
   adbSortie('emu', 'geo', 'fix', String(p.lon), String(p.lat));
 }
 
-async function idDemo(p: Pool, role: 'CLIENT' | 'CHAUFFEUR'): Promise<string> {
+/** pushRequis : les propositions se jouent app ouverte, le WebSocket suffit (D7 a : en 5E, non). */
+async function idDemo(p: Pool, role: 'CLIENT' | 'CHAUFFEUR', pushRequis = true): Promise<string> {
   const brut = process.env[`DEMO_${role}_TELEPHONE`] ?? '';
   const tel = normaliserTelephone(brut);
   if (!tel) throw new Error(`DEMO_${role}_TELEPHONE absent ou invalide dans .env`);
@@ -71,7 +76,7 @@ async function idDemo(p: Pool, role: 'CLIENT' | 'CHAUFFEUR'): Promise<string> {
   );
   if (r.rows.length === 0)
     throw new Error(`Compte DEMO_${role} absent : npm run creer:comptes-demo`);
-  if (r.rows[0].appareils === 0) {
+  if (pushRequis && r.rows[0].appareils === 0) {
     throw new Error(
       `Aucun jeton FCM pour le compte DEMO_${role} : se connecter dans l'app sur l'émulateur ` +
         '(APK construit avec google-services.json, voir mobile/README.md)',
@@ -93,7 +98,7 @@ async function taxiSimule(
   let cree;
   try {
     await c.query('BEGIN');
-    cree = await creerTaxi(c, PREFIXE_PUSH, 0, ligne.id, false);
+    cree = await creerTaxi(c, PREFIXE_PUSH, INDICE_TAXI, ligne.id, false);
     await c.query('COMMIT');
   } catch (err) {
     await c.query('ROLLBACK');
@@ -164,8 +169,15 @@ async function scenarioClient(
   if (!id) throw new Error('Aucune réservation reçue en 10 min');
   arrierePlan();
   log('Attendre les notifications ; un appui sur l’une d’elles rouvre le suivi.');
+  await suivreCourse(p, id);
+  await taxi.terminer();
+}
+
+/** Affiche les états de la course jusqu'à la fin, puis laisse le temps de noter le chauffeur. */
+async function suivreCourse(p: Pool, id: string): Promise<void> {
   let etat = 'DEMANDEE';
-  while (!ETATS_TERMINAUX.includes(etat) && Date.now() < limite + 15 * 60_000) {
+  const limite = Date.now() + 15 * 60_000;
+  while (!ETATS_TERMINAUX.includes(etat) && Date.now() < limite) {
     await pause(1000);
     const r = await p.query<{ etat: string }>('SELECT etat FROM reservation WHERE id = $1', [id]);
     if (r.rows[0].etat !== etat) log(`Réservation → ${(etat = r.rows[0].etat)}`);
@@ -183,17 +195,235 @@ async function scenarioClient(
     log(notee ? 'Note reçue.' : 'Pas de note reçue.');
     if (notee) await pause(5000);
   }
-  await taxi.terminer();
 }
 
 /**
- * Scénario 2 : le chauffeur de démo a ouvert son service dans l'app chauffeur ; l'app passe en
- * arrière-plan, puis un client simulé le trouve par la recherche et le réserve : la
- * notification « Nouvelle demande » arrive avec le son du canal « Demandes ». Le chauffeur
- * touche la notification et accepte ou refuse dans l'app ; sans réponse, la demande expire.
+ * Scénario 3 (EF-86, EF-88, EF-89) : le client (humain, app client) touche « Je cherche un taxi » ;
+ * le taxi simulé, arrêté à distanceM derrière lui, le voit dans sa liste et lui propose les places.
+ * L'app reste ouverte : le client répond Oui ou Non. Après un Oui, le taxi fait la course. Après un
+ * délai dépassé, le taxi propose de nouveau ; après un Non, RM-28 l'en empêche et le script finit.
  */
-async function scenarioChauffeur(p: Pool, api: Api, lignes: LigneSimulee[]) {
-  const chauffeurId = await idDemo(p, 'CHAUFFEUR');
+async function scenarioPropositionClient(
+  p: Pool,
+  api: Api,
+  ligne: LigneSimulee,
+  lignes: LigneSimulee[],
+  distanceM: number,
+) {
+  await idDemo(p, 'CLIENT', false);
+  gps(pointA(ligne.trace, ligne.cumul, ABSCISSE_CLIENT_DEMO_M));
+  log(`GPS de l'émulateur placé sur « ${ligne.nom} », à 2,5 km de la station`);
+  const taxi = await taxiSimule(p, api, ligne, lignes, {
+    places: 2,
+    abscisse: ABSCISSE_CLIENT_DEMO_M - distanceM,
+    jusquaDemande: true,
+  });
+  log(`Taxi simulé arrêté à ${distanceM} m du client, 4 places libres.`);
+  log('Dans l’app client : destination Hay Riad, « Je cherche un taxi », puis devenir visible.');
+  const limite = Date.now() + 10 * 60_000;
+  try {
+    while (Date.now() < limite) {
+      await pause(1000);
+      const r = await api.appel<{ clients: { attenteId: string; blocage: string | null }[] }>(
+        'GET',
+        '/services/courant/clients-en-attente',
+        taxi.qui,
+      );
+      const cible = r.corps.clients?.find((c) => c.blocage === null);
+      if (!cible) continue;
+      log('Le client apparaît dans la liste du taxi.');
+      await pause(4000); // le temps de montrer « Vous êtes visible » avant la proposition
+      const prop = await api.appel<{ id: string; dureeS: number }>(
+        'POST',
+        '/propositions',
+        taxi.qui,
+        { attenteId: cible.attenteId },
+      );
+      if (prop.statut !== 201) {
+        log(`POST /propositions → ${prop.statut}, nouvel essai`);
+        continue;
+      }
+      log(`Proposition envoyée : le client a ${prop.corps.dureeS} s pour répondre.`);
+      const { etat, reservationId } = await issueProposition(p, prop.corps.id);
+      log(`Proposition → ${etat}`);
+      if (reservationId) {
+        await suivreCourse(p, reservationId);
+        return;
+      }
+      if (etat === 'REFUSEE') return;
+    }
+    throw new Error('Aucune proposition acceptée en 10 min');
+  } finally {
+    await taxi.terminer();
+  }
+}
+
+/** Attend que la proposition quitte EN_ATTENTE (réponse, retrait ou délai dépassé). */
+async function issueProposition(p: Pool, id: string) {
+  for (;;) {
+    await pause(500);
+    const r = await p.query<{ etat: string; reservationId: string | null }>(
+      'SELECT etat, reservation_id AS "reservationId" FROM proposition WHERE id = $1',
+      [id],
+    );
+    if (r.rows[0]?.etat !== 'EN_ATTENTE') {
+      return r.rows[0] ?? { etat: 'supprimée', reservationId: null };
+    }
+  }
+}
+
+/**
+ * Autres clients en attente du scénario 4 : distance après le premier et nombre de places. La carte
+ * montre ainsi plusieurs clients à toucher. Chacun répond Oui si le chauffeur le choisit.
+ */
+const AUTRES_CLIENTS = [
+  { ecartM: 300, nbPlaces: 2 },
+  { ecartM: 650, nbPlaces: 1 },
+];
+
+/** Vitesse du GPS joué par le scénario 4 : 40 m toutes les 4 s, soit 36 km/h. */
+const PAS_GPS_M = 40;
+const PAS_GPS_MS = 4000;
+
+/**
+ * Scénario 4 (EF-87, EF-88) : le chauffeur (humain, app chauffeur) a ouvert son service. Le script
+ * place le GPS sur la ligne, puis trois clients simulés cherchent un taxi, le premier distanceM plus
+ * loin : ils apparaissent sur la carte du chauffeur, qui en touche un, puis PROPOSER. Ce client dit
+ * Oui au bout de 3 s et les autres arrêtent de chercher. Le GPS roule ensuite jusqu'à lui, attend
+ * l'appui sur À BORD, puis roule jusqu'à la dépose.
+ */
+async function scenarioPropositionChauffeur(
+  p: Pool,
+  api: Api,
+  lignes: LigneSimulee[],
+  distanceM: number,
+) {
+  const chauffeurId = await idDemo(p, 'CHAUFFEUR', false);
+  const { serviceId, ligne } = await serviceDemo(p, chauffeurId, lignes);
+  const premier = Math.min(ABSCISSE_CLIENT_DEMO_M, ligne.longueurM - 1500);
+  let abscisse = premier - distanceM;
+  const placer = () => gps(pointA(ligne.trace, ligne.cumul, abscisse));
+  placer();
+  log(`GPS de l'émulateur placé sur « ${ligne.nom} », à ${abscisse} m de la station`);
+
+  const { jwt, dureeS } = signeur();
+  const attentes = await Promise.all(
+    [{ ecartM: 0, nbPlaces: 1 }, ...AUTRES_CLIENTS].map(async ({ ecartM, nbPlaces }, i) => {
+      const c = await p.connect();
+      let id: string;
+      try {
+        id = await creerCompte(c, PREFIXE_PUSH, i + 1, 'CLIENT');
+      } finally {
+        c.release();
+      }
+      const montee = Math.min(premier + ecartM, ligne.longueurM - 800);
+      const descente =
+        ligne.arrets.find((a) => a.abscisseM >= montee + 700)?.abscisseM ?? ligne.longueurM;
+      return {
+        qui: new Identite(id, 'CLIENT', jwt, dureeS),
+        montee,
+        descente,
+        proposee: null as string | null,
+        demande: {
+          position: pointA(ligne.trace, ligne.cumul, montee),
+          destination: pointA(ligne.trace, ligne.cumul, descente),
+          nbPlaces,
+        },
+      };
+    }),
+  );
+  const sockets = await Promise.all(
+    attentes.map(async (a) => {
+      const s = api.socket(a.qui);
+      s.on('proposition', (x: { id: string; etat: string }) => {
+        log(`Proposition → ${x.etat}`);
+        a.proposee = x.etat === 'EN_ATTENTE' ? x.id : null;
+      });
+      await attendreConnexion(s);
+      return s;
+    }),
+  );
+
+  // Une app à l'arrêt n'envoie sa position que toutes les 15 s (ENF-04). Tant que l'API ne connaît pas
+  // le nouveau point du taxi, la distance des clients serait fausse : ils attendent, 25 s au plus.
+  for (const fin = Date.now() + 25_000; Date.now() < fin; await pause(500)) {
+    const r = await api.appel<{ serviceId: string; abscisseM: number }[]>(
+      'GET',
+      '/taxis/disponibles',
+      attentes[0].qui,
+    );
+    const taxi = Array.isArray(r.corps) ? r.corps.find((x) => x.serviceId === serviceId) : null;
+    if (taxi && Math.abs(taxi.abscisseM - abscisse) < 60) break;
+  }
+
+  // Les clients simulés attendent comme l'app : même demande renvoyée toutes les 20 s.
+  let choisi: { id: string; montee: number; descente: number } | null = null;
+  let renouvele = 0;
+  const limite = Date.now() + 10 * 60_000;
+  while (!choisi && Date.now() < limite) {
+    if (Date.now() - renouvele > 20_000) {
+      for (const a of attentes) {
+        const r = await api.appel('PUT', '/attente', a.qui, a.demande);
+        if (r.statut !== 200)
+          throw new Error(`PUT /attente → ${r.statut} ${JSON.stringify(r.corps)}`);
+      }
+      if (renouvele === 0) {
+        log(`${attentes.length} clients simulés en attente, le premier à ${distanceM} m.`);
+        log('Dans l’app chauffeur : toucher un client sur la carte, puis PROPOSER.');
+      }
+      renouvele = Date.now();
+      placer(); // même point : l'app garde une position fraîche
+    }
+    for (const a of attentes) {
+      if (!a.proposee) continue;
+      const id: string = a.proposee;
+      await pause(3000);
+      const r = await api.appel<ReservationApi>('POST', `/propositions/${id}/accepter`, a.qui);
+      if (r.statut === 200) choisi = { id: r.corps.id, montee: a.montee, descente: a.descente };
+      else log(`Oui du client → ${r.statut}`);
+      a.proposee = null;
+    }
+    await pause(300);
+  }
+  for (const a of attentes) await api.appel('DELETE', '/attente', a.qui);
+  for (const s of sockets) s.close();
+  if (!choisi) throw new Error('Aucune proposition reçue en 10 min');
+  const { id: reservationId, montee, descente } = choisi;
+  log('Le client a dit Oui : sa réservation est déjà acceptée. Le GPS roule vers lui.');
+
+  const etatResa = async () =>
+    (await p.query<{ etat: string }>('SELECT etat FROM reservation WHERE id = $1', [reservationId]))
+      .rows[0].etat;
+  /** Roule jusqu'à l'abscisse, ou s'arrête dès que la réservation change d'état (DÉPOSÉ, annulation). */
+  const roulerJusqua = async (fin: number, etats: string[]) => {
+    while (abscisse < fin && etats.includes(await etatResa())) {
+      await pause(PAS_GPS_MS);
+      abscisse = Math.min(fin, abscisse + PAS_GPS_M);
+      placer();
+    }
+  };
+  /** Reste sur place, en gardant une position fraîche, tant que la réservation est dans ces états. */
+  const attendreSortie = async (etats: string[], finMs: number) => {
+    let etat = await etatResa();
+    while (etats.includes(etat) && Date.now() < finMs) {
+      await pause(3000);
+      placer();
+      etat = await etatResa();
+    }
+    log(`Réservation → ${etat}`);
+    return etat;
+  };
+  await roulerJusqua(montee, ['ACCEPTEE', 'EN_APPROCHE']);
+  log('Taxi au point de montée : toucher À BORD dans l’app chauffeur.');
+  if ((await attendreSortie(['ACCEPTEE', 'EN_APPROCHE'], limite)) !== 'A_BORD') return;
+  log('Le GPS roule vers la dépose. DÉPOSÉ dans l’app chauffeur finit la course tout de suite.');
+  await roulerJusqua(descente, ['A_BORD']);
+  await attendreSortie(['A_BORD'], Date.now() + 30_000);
+  log('Les places sont rendues.');
+}
+
+/** Service ouvert dans l'app chauffeur avec le compte de démo, et sa ligne. */
+async function serviceDemo(p: Pool, chauffeurId: string, lignes: LigneSimulee[]) {
   const s = await p.query<{ id: string; ligne_id: string }>(
     `SELECT s.id, s.ligne_id FROM service_taxi s JOIN chauffeur c ON c.id = s.chauffeur_id
       WHERE c.utilisateur_id = $1 AND s.fin IS NULL`,
@@ -205,10 +435,24 @@ async function scenarioChauffeur(p: Pool, api: Api, lignes: LigneSimulee[]) {
         '(scripts/emulateur/trajet-chauffeur.ps1 fait rouler le GPS)',
     );
   }
-  const { id: serviceId, ligne_id } = s.rows[0];
-  const ligne = lignes.find((l) => l.id === ligne_id);
+  const ligne = lignes.find((l) => l.id === s.rows[0].ligne_id);
   if (!ligne) throw new Error('Ligne du service introuvable');
+  return { serviceId: s.rows[0].id, ligne };
+}
+
+/**
+ * Scénario 2 : le chauffeur de démo a ouvert son service dans l'app chauffeur ; l'app passe en
+ * arrière-plan, puis un client simulé le trouve par la recherche et le réserve : la
+ * notification « Nouvelle demande » arrive avec le son du canal « Demandes ». Le chauffeur
+ * touche la notification et accepte ou refuse dans l'app ; sans réponse, la demande expire.
+ */
+async function scenarioChauffeur(p: Pool, api: Api, lignes: LigneSimulee[]) {
+  const chauffeurId = await idDemo(p, 'CHAUFFEUR');
+  const { serviceId, ligne } = await serviceDemo(p, chauffeurId, lignes);
   arrierePlan();
+  // Le temps que l'app quitte l'écran : encore visible, elle joue son alerte et Android n'affiche
+  // pas de notification.
+  await pause(2_000);
   const { jwt, dureeS } = signeur();
   const c = await p.connect();
   let clientId: string;
@@ -407,7 +651,15 @@ async function principal(): Promise<number> {
     if (scenario === 'client') {
       await scenarioClient(p, api, ligne, lignes, lireDistanceDemo(val('distance-m')));
     } else if (scenario === 'chauffeur') await scenarioChauffeur(p, api, lignes);
-    else throw new Error('--scenario client|chauffeur, ou --enf07');
+    else if (scenario === 'proposition-client') {
+      await scenarioPropositionClient(p, api, ligne, lignes, lireDistanceDemo(val('distance-m')));
+    } else if (scenario === 'proposition-chauffeur') {
+      await scenarioPropositionChauffeur(p, api, lignes, lireDistanceDemo(val('distance-m')));
+    } else {
+      throw new Error(
+        '--scenario client|chauffeur|proposition-client|proposition-chauffeur, ou --enf07',
+      );
+    }
     return 0;
   } finally {
     // Le client simulé du scénario chauffeur reste tant que sa course n'est pas finie.

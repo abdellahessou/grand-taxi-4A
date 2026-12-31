@@ -114,7 +114,7 @@ async function position(s: Socket, taxi: Taxi, m: number) {
 
 /** Taxi en service, chauffeur connecté, dernière position à l'abscisse m. */
 async function taxiA(m: number, occupees = 0) {
-  const taxi = await fx.taxi(LIGNE, occupees);
+  const taxi = await fx.taxi(LIGNE, occupees, 6, true);
   const ws = await connecter(taxi.chauffeur);
   expect(await position(ws, taxi, m)).toMatchObject({ ok: true, aLaStation: m <= 150 });
   return { taxi, ws };

@@ -21,6 +21,14 @@ enum EtatReservation {
   NON_PRESENTE
 }
 
+enum EtatProposition {
+  EN_ATTENTE
+  ACCEPTEE
+  REFUSEE
+  EXPIREE
+  ANNULEE
+}
+
 enum Sens {
   ALLER
   RETOUR
@@ -201,6 +209,32 @@ class Reservation {
   {field} CHECK ((etat = 'ANNULEE') = (motif_annulation IS NOT NULL))
 }
 
+class Proposition {
+  id : UUID <<PK>>
+  service_id : UUID <<FK>>
+  chauffeur_id : UUID <<FK>>
+  client_id : UUID <<FK>>
+  {field} nb_places : smallint CHECK (1..6)
+  etat : EtatProposition
+  abscisse_montee_m : integer
+  abscisse_descente_m : integer
+  {field} position_client : geometry(Point, 4326) [0..1]
+  {field} destination_client : geometry(Point, 4326) [0..1]
+  {field} tarif_place_dh : numeric(5,2)
+  tarif_nuit : boolean
+  reservation_id : UUID <<FK>> <<unique>> [0..1]
+  creee_le : timestamptz
+  expire_le : timestamptz
+  close_le : timestamptz [0..1]
+  --
+  {field} UNIQUE (client_id) WHERE etat = 'EN_ATTENTE'
+  {field} UNIQUE (chauffeur_id) WHERE etat = 'EN_ATTENTE'
+  {field} CHECK ((etat = 'ACCEPTEE') = (reservation_id IS NOT NULL))
+  {field} CHECK ((etat = 'EN_ATTENTE') = (close_le IS NULL))
+  {field} CHECK (abscisse_montee_m < abscisse_descente_m)
+  {field} CHECK (points du client gardés seulement EN_ATTENTE)
+}
+
 class TransitionEtat {
   id : bigint <<PK>>
   reservation_id : UUID <<FK>>
@@ -270,6 +304,10 @@ Vehicule "1" -- "*" ServiceTaxi
 Ligne "1" -- "*" ServiceTaxi
 ServiceTaxi "1" -- "*" Reservation
 Utilisateur "1" -- "*" Reservation : client
+ServiceTaxi "1" -- "*" Proposition
+Utilisateur "1" -- "*" Proposition : client
+Chauffeur "1" -- "*" Proposition
+Reservation "0..1" -- "0..1" Proposition
 Reservation "1" *-- "*" TransitionEtat
 Reservation "1" -- "0..1" Evaluation
 Utilisateur "1" -- "*" Signalement : auteur

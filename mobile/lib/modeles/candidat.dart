@@ -25,6 +25,9 @@ class LigneTrouvee {
 }
 
 /// Un taxi candidat (classement.ts côté API), déjà classé par l'API.
+/// Attente en minutes entières, arrondie au-dessus : au moins 1 min.
+int minutesAttente(int etaS) => (etaS / 60).ceil().clamp(1, 999);
+
 class Candidat {
   const Candidat({
     required this.serviceId,
@@ -94,7 +97,7 @@ class Candidat {
   }
 
   /// ETA arrondie à la minute supérieure, au moins 1 (« 0 min » ne veut rien dire).
-  int get etaMin => (etaS / 60).ceil().clamp(1, 999);
+  int get etaMin => minutesAttente(etaS);
 }
 
 class ResultatRecherche {

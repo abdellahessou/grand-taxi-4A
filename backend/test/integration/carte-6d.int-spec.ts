@@ -192,7 +192,7 @@ describe('GET /admin/taxis : états', () => {
   });
 
   it('sans aucune position : présent, sans coordonnées', async () => {
-    const taxi = await fx.taxi(LIGNE);
+    const taxi = await fx.taxi(LIGNE, 0, 6, true);
     expect(await vu(taxi)).toMatchObject({
       position: null,
       agePositionS: null,

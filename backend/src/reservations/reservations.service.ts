@@ -517,6 +517,54 @@ export class ReservationsService {
     });
   }
 
+  /**
+   * EF-89 : réservation née d'une proposition que le client vient d'accepter, dans la transaction
+   * de l'appelant, qui tient le verrou du service et a déjà fait tous les contrôles. Différences
+   * avec inserer() :
+   * - elle naît à l'état ACCEPTEE : le chauffeur a donné son accord en proposant ;
+   * - places_reservees ne change pas : la proposition bloque déjà ces places (RM-30) ;
+   * - le tarif est celui annoncé au client (le trigger de la migration 017 garde une valeur fournie).
+   * cle_idempotence = id de la proposition : la base refuse deux réservations pour la même.
+   */
+  async creerDepuisProposition(
+    c: PoolClient,
+    propositionId: string,
+    corridorM: number,
+  ): Promise<Reservation> {
+    const r = await c.query<{ id: string }>(
+      `INSERT INTO reservation (client_id, service_id, nb_places, etat, point_prise_en_charge,
+                                point_depose, abscisse_pec_m, abscisse_depose_m, position_client,
+                                destination_client, marche_depart_m, marche_arrivee_m,
+                                trajet_croise, cle_idempotence, expire_le, tarif_place_dh,
+                                tarif_nuit)
+       SELECT p.client_id, p.service_id, p.nb_places, 'ACCEPTEE', t.point_montee,
+              t.point_descente, t.abscisse_montee_m, t.abscisse_descente_m, p.position_client,
+              p.destination_client, round(t.marche_depart_m), round(t.marche_arrivee_m),
+              t.marche_arrivee_m > $2, p.id, p.expire_le, p.tarif_place_dh, p.tarif_nuit
+         FROM proposition p
+         JOIN service_taxi s ON s.id = p.service_id
+         CROSS JOIN LATERAL points_trajet(s.ligne_id, p.position_client, p.destination_client) t
+        WHERE p.id = $1
+       RETURNING id`,
+      [propositionId, corridorM],
+    );
+    await c.query(
+      `INSERT INTO transition_etat (reservation_id, de, vers, acteur)
+       VALUES ($1, NULL, 'ACCEPTEE', 'CLIENT')`,
+      [r.rows[0].id],
+    );
+    return this.lire(c, r.rows[0].id);
+  }
+
+  /** À appeler après le COMMIT de creerDepuisProposition : suivi, temps réel et notification. */
+  annoncerCreation(reservation: Reservation): Promise<void> {
+    return this.publier(reservation, null, 'CLIENT');
+  }
+
+  parId(id: string): Promise<Reservation> {
+    return this.lireHorsTransaction(id);
+  }
+
   async courante(clientId: string): Promise<Reservation> {
     const r = await this.db.query<Reservation>(
       `SELECT ${COLONNES} FROM reservation r WHERE r.client_id = $1 AND r.etat IN ${SQL_ACTIFS}`,
@@ -727,10 +775,19 @@ export class ReservationsService {
       );
     }
 
-    // RM-11 (6-0) : un client à la station réserve un taxi encore à la station, à côté de lui.
-    // Il peut se trouver un peu derrière le taxi sur le tracé : pas de contrôle « devant le
-    // taxi » dans ce cas. La règle de visibilité elle-même est appliquée par la recherche.
+    // RM-11 : un taxi encore à la station ne se réserve que depuis la station. La recherche ne le
+    // montrait déjà pas aux autres clients ; la carte du client (EF-84) le montre, donc la règle
+    // est vérifiée ici aussi. Un client de la station peut se trouver un peu derrière le taxi sur
+    // le tracé : pas de contrôle « devant le taxi » dans ce cas.
     const clientStation = service.a_la_station && clientALaStation(geo.dist_station, seuils);
+    if (service.a_la_station && !clientStation) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'TAXI_A_LA_STATION',
+        message:
+          'Ce taxi est encore à la station : il ne se réserve que depuis la station, jusqu’à son départ',
+      });
+    }
 
     // D8d / EF-39 : le client doit être devant le taxi. Contrôlé seulement si la position du
     // taxi est connue et à jour (moins de position_retrait_s) ; sinon, règle de la partie 4C.

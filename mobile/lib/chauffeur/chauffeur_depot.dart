@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/dependances.dart';
 import '../modeles/json.dart';
+import '../modeles/proposition.dart';
 import '../modeles/reservation.dart';
 import '../modeles/service_taxi.dart';
 import '../reseau/erreurs.dart';
@@ -95,6 +96,37 @@ class ChauffeurDepot {
   Future<Reservation> action(String reservationId, ActionChauffeur action) => _appel(() async {
     final r = await _dio.post<Object?>('/reservations/$reservationId/${action.chemin}');
     return Reservation.fromJson(lireObjet(r.data));
+  });
+
+  /// EF-87 : clients en attente devant le taxi, du plus proche au plus loin.
+  Future<List<ClientEnAttente>> clientsEnAttente() => _appel(() async {
+    final r = await _dio.get<Object?>('/services/courant/clients-en-attente');
+    return lireListe(
+      lireObjet(r.data)['clients'],
+      'clients',
+    ).map((x) => ClientEnAttente.fromJson(lireObjet(x, 'client en attente'))).toList();
+  });
+
+  /// Proposition en attente de réponse, ou null (404).
+  Future<PropositionChauffeur?> propositionCourante() => _appel(() async {
+    try {
+      final r = await _dio.get<Object?>('/services/courant/proposition');
+      return PropositionChauffeur.fromJson(lireObjet(r.data));
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
+    }
+  });
+
+  /// EF-88 : bloque les places du client pendant son délai de réponse.
+  Future<PropositionChauffeur> proposer(String attenteId) => _appel(() async {
+    final r = await _dio.post<Object?>('/propositions', data: {'attenteId': attenteId});
+    return PropositionChauffeur.fromJson(lireObjet(r.data));
+  });
+
+  Future<PropositionChauffeur> retirerProposition(String id) => _appel(() async {
+    final r = await _dio.post<Object?>('/propositions/$id/annuler');
+    return PropositionChauffeur.fromJson(lireObjet(r.data));
   });
 
   Future<ServiceTaxi> _service(Future<Response<Object?>> Function() requete) =>

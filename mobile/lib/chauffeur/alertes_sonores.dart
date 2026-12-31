@@ -7,7 +7,10 @@ enum Alerte {
   demande('sons/demande.wav'),
   annulee('sons/annulee.wav'),
   clientAuPoint('sons/client_au_point.wav'),
-  absentPossible('sons/absent_possible.wav');
+  absentPossible('sons/absent_possible.wav'),
+
+  /// EF-89 : le client a dit Oui.
+  propositionAcceptee('sons/proposition_acceptee.wav');
 
   const Alerte(this.fichier);
 

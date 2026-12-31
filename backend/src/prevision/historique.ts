@@ -21,7 +21,8 @@ export interface Historique {
 /**
  * EF-45 (6-E) : demandes par ligne et par heure des seuls comptes de l'historique généré, reconnus
  * à leur préfixe de téléphone. Une demande compte quelle que soit son issue : une demande refusée
- * ou expirée est un client qui voulait un taxi.
+ * ou expirée est un client qui voulait un taxi. Une réservation née d'une proposition du chauffeur
+ * (EF-89) n'est pas comptée : elle dépend du chauffeur qui l'a proposée, pas seulement de la demande.
  *
  * Les bornes viennent des services des taxis, pas de la première et de la dernière demande : une
  * heure sans demande est un vrai zéro si un taxi était en service. Le premier service ouvre à
@@ -53,6 +54,7 @@ export async function lireHistorique(
        JOIN service_taxi s ON s.id = r.service_id
        JOIN utilisateur u ON u.id = r.client_id
       WHERE u.telephone LIKE $1
+        AND NOT EXISTS (SELECT 1 FROM proposition p WHERE p.reservation_id = r.id)
       GROUP BY 1, 2`,
     [`${prefixe}%`],
   );
