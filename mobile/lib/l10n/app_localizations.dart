@@ -440,6 +440,12 @@ abstract class AppLocalizations {
   /// **'Tarif de nuit'**
   String get propositionTarifNuit;
 
+  /// No description provided for @propositionArrivee.
+  ///
+  /// In fr, this message translates to:
+  /// **'Il arrive dans environ {min} min'**
+  String propositionArrivee(int min);
+
   /// No description provided for @propositionSurPlace.
   ///
   /// In fr, this message translates to:

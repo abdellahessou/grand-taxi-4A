@@ -14,7 +14,9 @@ import { concatMap, from, Subscription } from 'rxjs';
 import { codePg, contraintePg, PG_UNICITE } from '../commun/erreurs-pg';
 import { DatabaseService } from '../database/database.module';
 import { EtatTaxi, EtatTaxiStore } from '../etat-taxi/etat-taxi.store';
+import { OsrmService } from '../osrm/osrm.service';
 import { ParametresService, Seuils } from '../parametres/parametres.service';
+import { etaParTrace } from '../recherche/classement';
 import { REDIS } from '../redis/redis.module';
 import { Point, Reservation, ReservationsService } from '../reservations/reservations.service';
 import { clientALaStation } from '../temps-reel/regles';
@@ -66,6 +68,8 @@ export interface PropositionClient {
   pointMontee: Point;
   marcheDepartM: number | null;
   arretDescente: string | null;
+  /** Temps d'arrivée du taxi (s), estimé une fois, à la proposition. Null : non connu. */
+  etaS: number | null;
   reservationId: string | null;
 }
 
@@ -89,6 +93,19 @@ export interface VuesProposition {
   client: PropositionClient;
   chauffeur: PropositionChauffeur;
 }
+
+/** Redis : temps d'arrivée annoncé (s), jusqu'à l'échéance de la proposition. */
+export const cleEta = (propositionId: string) => `proposition:eta:${propositionId}`;
+
+/** Proposition qui vient d'être créée, avec ce qu'il faut pour estimer l'arrivée du taxi. */
+interface PropositionCreee {
+  id: string;
+  expireMs: number;
+  pointMontee: Point;
+  abscisseMonteeM: number;
+  rejouee: false;
+}
+type IssueProposer = PropositionCreee | { id: string; rejouee: true };
 
 type Executeur = {
   query<T extends QueryResultRow>(sql: string, params?: unknown[]): Promise<QueryResult<T>>;
@@ -144,6 +161,7 @@ export class PropositionsService implements OnModuleInit, OnModuleDestroy {
     private readonly reservations: ReservationsService,
     private readonly etatTaxi: EtatTaxiStore,
     private readonly parametres: ParametresService,
+    private readonly osrm: OsrmService,
   ) {}
 
   /** Un client qui a une réservation n'attend plus : son attente et sa proposition disparaissent. */
@@ -289,7 +307,7 @@ export class PropositionsService implements OnModuleInit, OnModuleDestroy {
     const attente = attentes.find((a) => a.id === attenteId);
     if (!attente) throw refus('CLIENT_PARTI', 'Ce client ne cherche plus de taxi');
 
-    let issue: { id: string; expireMs: number; rejouee: boolean };
+    let issue: IssueProposer;
     try {
       issue = await this.db.transaction((c) =>
         this.inserer(c, service.id, chauffeurUid, attente, taxi, seuils),
@@ -311,7 +329,12 @@ export class PropositionsService implements OnModuleInit, OnModuleDestroy {
       await this.redis.zadd(CLE_EXPIRATIONS_PROPOSITIONS, issue.expireMs, issue.id);
       // Le client a pu réserver ou arrêter pendant la transaction, avant que la proposition soit
       // visible des autres. S'il le fait après cette lecture, c'est lui qui la trouve et l'annule.
-      if (!(await this.attendToujours(attente))) {
+      const [attend] = await Promise.all([
+        this.attendToujours(attente),
+        // Avant l'annonce, pour que le client reçoive le temps avec la proposition.
+        this.estimerArrivee(issue, taxi!),
+      ]);
+      if (!attend) {
         await this.cloture.annuler(issue.id);
         throw refus('CLIENT_PARTI', 'Ce client ne cherche plus de taxi');
       }
@@ -447,7 +470,7 @@ export class PropositionsService implements OnModuleInit, OnModuleDestroy {
   /** Seul endroit qui lit une proposition pour l'envoyer : chaque rôle a sa liste de champs. */
   async vues(id: string): Promise<VuesProposition | null> {
     const r = await this.db.query<
-      PropositionClient & {
+      Omit<PropositionClient, 'etaS'> & {
         clientId: string;
         chauffeurUtilisateurId: string;
         expireLe: Date;
@@ -480,7 +503,9 @@ export class PropositionsService implements OnModuleInit, OnModuleDestroy {
       [id],
     );
     if (r.rows.length === 0) return null;
-    const { clientId, chauffeurUtilisateurId, expireLe, abscisseMonteeM, ...client } = r.rows[0];
+    const { clientId, chauffeurUtilisateurId, expireLe, abscisseMonteeM, ...vue } = r.rows[0];
+    const eta = await this.redis.get(cleEta(id));
+    const client: PropositionClient = { ...vue, etaS: eta === null ? null : Number(eta) };
     return {
       clientId,
       chauffeurUtilisateurId,
@@ -501,6 +526,21 @@ export class PropositionsService implements OnModuleInit, OnModuleDestroy {
 
   // ---------------------------------------------------------------- interne
 
+  /**
+   * Temps d'arrivée annoncé au client : même calcul que la recherche (OSRM, sinon le tracé à
+   * 20 km/h). Gardé dans Redis le temps de la réponse, pour rendre la même valeur après une
+   * coupure. Un échec ne bloque pas la proposition : l'app n'affiche pas de temps.
+   */
+  private async estimerArrivee(p: PropositionCreee, taxi: EtatTaxi): Promise<void> {
+    try {
+      const durees = await this.osrm.durees([{ lon: taxi.lon, lat: taxi.lat }], p.pointMontee);
+      const etaS = Math.round(durees?.[0] ?? etaParTrace(taxi.abscisse, p.abscisseMonteeM));
+      await this.redis.set(cleEta(p.id), etaS, 'PXAT', p.expireMs);
+    } catch (err) {
+      this.logger.warn(`Temps d'arrivée non estimé : ${(err as Error).message}`);
+    }
+  }
+
   private async inserer(
     c: PoolClient,
     serviceId: string,
@@ -508,7 +548,7 @@ export class PropositionsService implements OnModuleInit, OnModuleDestroy {
     attente: Attente,
     taxi: EtatTaxi | null,
     seuils: Seuils,
-  ): Promise<{ id: string; expireMs: number; rejouee: boolean }> {
+  ): Promise<IssueProposer> {
     await c.query('SELECT id FROM service_taxi WHERE id = $1 FOR UPDATE', [serviceId]);
     // Relu sous le verrou : le service a pu finir ou changer de ligne depuis la première lecture.
     const s = await this.serviceOuvert(c, chauffeurUid);
@@ -520,7 +560,7 @@ export class PropositionsService implements OnModuleInit, OnModuleDestroy {
     );
     if (enAttente.rows.length > 0) {
       if (enAttente.rows[0].client_id === attente.clientId) {
-        return { id: enAttente.rows[0].id, expireMs: 0, rejouee: true };
+        return { id: enAttente.rows[0].id, rejouee: true };
       }
       throw refus('PROPOSITION_EN_ATTENTE', 'Vous avez déjà une proposition en attente');
     }
@@ -598,7 +638,13 @@ export class PropositionsService implements OnModuleInit, OnModuleDestroy {
       'UPDATE service_taxi SET places_reservees = places_reservees + $2 WHERE id = $1',
       [s.id, attente.nbPlaces],
     );
-    return { id: p.rows[0].id, expireMs: Number(p.rows[0].expire_ms), rejouee: false };
+    return {
+      id: p.rows[0].id,
+      expireMs: Number(p.rows[0].expire_ms),
+      pointMontee: e.point_montee,
+      abscisseMonteeM: e.abscisse_montee_m,
+      rejouee: false,
+    };
   }
 
   private async repondreOui(

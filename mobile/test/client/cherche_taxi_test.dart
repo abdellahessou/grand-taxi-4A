@@ -25,6 +25,7 @@ void main() {
     String etat = 'EN_ATTENTE',
     int nb = 2,
     int expireDansS = 30,
+    int? etaS = 162,
   }) => {
     'id': id,
     'etat': etat,
@@ -40,6 +41,7 @@ void main() {
     'pointMontee': {'lat': 33.9716, 'lon': -6.85},
     'marcheDepartM': 40,
     'arretDescente': 'Hay Riad',
+    'etaS': etaS,
     'reservationId': null,
   };
 
@@ -208,6 +210,8 @@ void main() {
     expect(find.text('14 DH à payer à bord (7 DH par place)'), findsOneWidget);
     expect(find.text('Point de montée à 40 m de vous'), findsOneWidget);
     expect(find.text('Descente vers Hay Riad'), findsOneWidget);
+    // 162 s : minute supérieure, comme dans la liste des taxis.
+    expect(find.text('Il arrive dans environ 3 min'), findsOneWidget);
     expect(tester.widget<Text>(cle('compte-a-rebours')).data, contains('30'));
     // Une relecture ne rallonge pas le délai affiché.
     heure = heure.add(const Duration(seconds: 12));
@@ -220,6 +224,14 @@ void main() {
     await tester.pump(const Duration(seconds: 20));
     await tester.pumpAndSettle();
     expect(puts(), avant + 1);
+  });
+
+  testWidgets('temps d’arrivée inconnu du serveur : la ligne n’est pas affichée', (tester) async {
+    await activer(tester);
+    await pousser(tester, propositionApi(etaS: null));
+    expect(cle('proposition-titre'), findsOneWidget);
+    expect(cle('proposition-arrivee'), findsNothing);
+    expect(cle('proposition-oui'), findsOneWidget);
   });
 
   testWidgets('Oui : la réservation déjà acceptée ouvre le suivi', (tester) async {

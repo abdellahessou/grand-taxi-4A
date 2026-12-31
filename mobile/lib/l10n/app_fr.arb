@@ -109,6 +109,8 @@
   "propositionPrix": "{total} DH à payer à bord ({tarif} DH par place)",
   "@propositionPrix": {"placeholders": {"total": {"type": "String"}, "tarif": {"type": "String"}}},
   "propositionTarifNuit": "Tarif de nuit",
+  "propositionArrivee": "Il arrive dans environ {min} min",
+  "@propositionArrivee": {"placeholders": {"min": {"type": "int"}}},
   "propositionSurPlace": "Le taxi vous prend là où vous êtes",
   "propositionMarche": "Point de montée à {m} m de vous",
   "@propositionMarche": {"placeholders": {"m": {"type": "int"}}},

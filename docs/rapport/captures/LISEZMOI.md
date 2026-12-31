@@ -33,7 +33,7 @@ les réservations sont fictifs.
 | `C22-backoffice-telephone-statistiques.png` | Back-office sur téléphone : haut de la page Statistiques, du 14/12 au 20/12. |
 | `C23-client-fiche-taxi.png` | App client : fiche du taxi touché, avec les places, la distance, le temps d'arrivée et l'arrêt de descente. |
 | `C24-client-cherche-taxi.png` | App client : « Je cherche un taxi », avec ce que les chauffeurs verront. |
-| `C25-client-proposition.png` | App client : proposition reçue d'un taxi, avec le prix et le compte à rebours de 30 s. |
+| `C25-client-proposition.png` | App client : proposition reçue d'un taxi, avec le prix, le temps d'arrivée et le compte à rebours de 30 s (31/12/2026). |
 | `C26-client-apres-oui.png` | App client : après « Oui », la réservation est acceptée et le suivi commence. |
 | `C27-chauffeur-clients-en-attente.png` | App chauffeur : trois clients en attente devant le taxi, le plus proche dans la fiche. |
 | `C28-chauffeur-client-choisi.png` | App chauffeur : client de 2 places choisi d'un appui sur la carte. |

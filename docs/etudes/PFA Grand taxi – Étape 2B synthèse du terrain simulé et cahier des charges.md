@@ -442,7 +442,7 @@ Reportés après RM-09 et RM-16 (décision du 20/12/2026) : remplacement du trac
 | EF-86 | Le client touche « Je cherche un taxi », choisit sa destination et ses places, et devient visible des chauffeurs qui arrivent vers lui. Un texte dit avant l'activation ce que les chauffeurs verront. Il peut arrêter à tout moment ; l'attente disparaît aussi si l'app se ferme ou s'il a une réservation active | P2 | Demande de l'encadrant ; ENF-12 |
 | EF-87 | Le chauffeur voit sur sa carte les clients en attente situés dans le corridor, devant lui, dans son sens, et dont le nombre de places tient dans son taxi : point de montée sur le tracé, distance, nombre de places et arrêt de descente. Il ne voit jamais le nom, le téléphone ni la position exacte. Il touche un marqueur ou le bouton « Suivant » pour choisir ; sans choix, la fiche montre le client le plus proche | P2 | Demande de l'encadrant ; RM-09, RM-11 |
 | EF-88 | Le chauffeur propose ses places à un client en attente en un appui, et peut retirer sa proposition | P2 | Demande de l'encadrant ; RM-26 à RM-29 |
-| EF-89 | Le client répond Oui ou Non avant la fin du compte à rebours, avec le prix, le point de montée et l'arrêt de descente sous les yeux. Il reçoit aussi une notification | P2 | Demande de l'encadrant ; RM-26, RM-30 |
+| EF-89 | Le client répond Oui ou Non avant la fin du compte à rebours, avec le prix, le temps d'arrivée estimé, le point de montée et l'arrêt de descente sous les yeux. Il reçoit aussi une notification | P2 | Demande de l'encadrant ; RM-26, RM-30 |
 
 #### Priorité 3 (seulement s'il reste du temps avant S13)
 

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../carte/repeter_si_visible.dart';
 import '../config/themes.dart';
 import '../l10n/app_localizations.dart';
+import '../modeles/candidat.dart' show minutesAttente;
 import '../modeles/proposition.dart';
 import '../reseau/erreurs.dart';
 import 'attente_taxi.dart';
@@ -296,6 +297,13 @@ class _PropositionState extends ConsumerState<_Proposition> {
         ),
         if (p.tarifNuit) Text(t.propositionTarifNuit),
         const SizedBox(height: 8),
+        if (p.etaS case final s?)
+          Text(
+            t.propositionArrivee(minutesAttente(s)),
+            key: const Key('proposition-arrivee'),
+            textAlign: TextAlign.center,
+            style: style.titleMedium,
+          ),
         // En dessous de 15 m, la précision du GPS ne permet pas de parler d'une distance.
         if (p.marcheDepartM case final m?)
           Text(m < 15 ? t.propositionSurPlace : t.propositionMarche(m)),

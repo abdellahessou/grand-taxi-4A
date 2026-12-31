@@ -76,7 +76,7 @@ ajouté le 30/12/2026 :
 | Écran | Contenu |
 | --- | --- |
 | Recherche | Carte des taxis qui ont une place libre, mise à jour toutes les 5 s ; toucher un taxi ouvre sa fiche (EF-84). Départ = position GPS, nommée d'après l'arrêt le plus proche (« Près de Rond-point Souissi »). Destination : un arrêt (suggestions à la frappe) ou n'importe quel point de la carte par appui long. |
-| Je cherche un taxi | Destination et places, puis le client devient visible des chauffeurs. À la réception d'une proposition : taxi, prix, point de montée, compte à rebours, Oui ou Non (EF-86, EF-89). |
+| Je cherche un taxi | Destination et places, puis le client devient visible des chauffeurs. À la réception d'une proposition : taxi, prix, temps d'arrivée, point de montée, compte à rebours, Oui ou Non (EF-86, EF-89). |
 | Taxis | Candidats classés par l'API : attente en minutes, note, places libres. Un taxi dont la position date de plus de 20 s est grisé (« Position non à jour depuis N s ») et ne peut pas être choisi. Tarif de la ligne, et de nuit s'il existe (EF-13). |
 | Places | 1 à 6, dans la limite des places libres du taxi. Une demande refusée par l'API (409, place prise entre-temps) affiche le message et relit la liste. |
 | Attente | Compte à rebours jusqu'à l'expiration. À zéro, l'app attend l'événement EXPIREE du serveur, qui fait foi. « Annuler la demande ». |

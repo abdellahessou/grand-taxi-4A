@@ -42,6 +42,7 @@ class PropositionClient {
     required this.montantDh,
     required this.marcheDepartM,
     required this.arretDescente,
+    required this.etaS,
   });
 
   factory PropositionClient.fromJson(Json json) => PropositionClient(
@@ -58,6 +59,7 @@ class PropositionClient {
     montantDh: lireDouble(json, 'montantDh'),
     marcheDepartM: (json['marcheDepartM'] as num?)?.toInt(),
     arretDescente: json['arretDescente'] as String?,
+    etaS: (json['etaS'] as num?)?.toInt(),
   );
 
   final String id;
@@ -77,6 +79,9 @@ class PropositionClient {
   final double montantDh;
   final int? marcheDepartM;
   final String? arretDescente;
+
+  /// Temps d'arrivée du taxi estimé par le serveur à la proposition ; null s'il n'est pas connu.
+  final int? etaS;
 }
 
 /// EF-88 : proposition vue par le chauffeur, sans rien sur l'identité du client.

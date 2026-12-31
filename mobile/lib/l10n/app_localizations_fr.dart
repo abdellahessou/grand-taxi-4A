@@ -232,6 +232,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get propositionTarifNuit => 'Tarif de nuit';
 
   @override
+  String propositionArrivee(int min) {
+    return 'Il arrive dans environ $min min';
+  }
+
+  @override
   String get propositionSurPlace => 'Le taxi vous prend là où vous êtes';
 
   @override

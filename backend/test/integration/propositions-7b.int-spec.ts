@@ -13,6 +13,7 @@ import { Role } from '../../src/auth/types';
 import { BackofficeService } from '../../src/backoffice/backoffice.service';
 import { cleTaxi } from '../../src/etat-taxi/etat-taxi.store';
 import { JournalNotificateur } from '../../src/notifications/notificateur';
+import { OsrmService } from '../../src/osrm/osrm.service';
 import { ParametresService } from '../../src/parametres/parametres.service';
 import { CLE_ATTENTES, cleAttente } from '../../src/propositions/attente.store';
 import { CLE_EXPIRATIONS_PROPOSITIONS } from '../../src/propositions/cloture.service';
@@ -22,6 +23,7 @@ import type {
   PropositionChauffeur,
   PropositionClient,
 } from '../../src/propositions/propositions.service';
+import { etaParTrace } from '../../src/recherche/classement';
 import { REDIS } from '../../src/redis/redis.module';
 import { Compte, Fixtures, Taxi } from '../support/fixtures';
 
@@ -466,6 +468,8 @@ describe('proposition du chauffeur (EF-88, RM-26 à RM-28)', () => {
     });
     expect(vue.montantDh).toBe(2 * vue.tarifPlaceDh);
     expect(vue.marcheDepartM).toBeLessThan(5);
+    // Sans OSRM : le tracé à 20 km/h, comme dans la recherche.
+    expect(vue.etaS).toBe(etaParTrace(600, p.abscisseMonteeM));
     const immat = await pool.query<{ immatriculation: string }>(
       'SELECT immatriculation FROM vehicule WHERE id = $1',
       [taxi.vehiculeId],
@@ -496,6 +500,45 @@ describe('proposition du chauffeur (EF-88, RM-26 à RM-28)', () => {
     });
     expect(notifs[0].corps).toMatch(/^Taxi n° 999 · Répondez dans les \d+ s$/);
     expect(new Date(notifs[0].expireLe!).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('annonce le temps d’arrivée d’OSRM, calculé une fois à la proposition', async () => {
+    const taxi = await taxiA(600);
+    const c = await clientA(taxi.ligneId, 1500);
+    const recu = collecter<PropositionClient>(await connecter(c), 'proposition');
+    const espion = jest.spyOn(app.get(OsrmService), 'durees').mockResolvedValue([95.4]);
+    try {
+      const p = await proposition(taxi, c);
+      const depart = await pointA(taxi.ligneId, 600);
+      expect(espion).toHaveBeenCalledTimes(1);
+      expect(espion.mock.calls[0][0][0].lat).toBeCloseTo(depart.lat, 5);
+      expect(espion.mock.calls[0][1]).toEqual(p.pointMontee);
+      await jusqua(() => recu.length > 0);
+      expect(recu[0].etaS).toBe(95);
+      // Le taxi avance, l'app est rouverte et la requête rejouée : la valeur annoncée reste.
+      await vivant(taxi, 1200);
+      expect((await proposer(taxi, c)).status).toBe(200);
+      const relue = await http().get('/propositions/courante').set(bearer(c));
+      expect(relue.body).toMatchObject({ id: p.id, etaS: 95 });
+      expect(espion).toHaveBeenCalledTimes(1);
+    } finally {
+      espion.mockRestore();
+    }
+  });
+
+  it('part quand même si le temps d’arrivée ne peut pas être estimé', async () => {
+    const taxi = await taxiA(600);
+    const c = await clientA(taxi.ligneId, 1500);
+    const recu = collecter<PropositionClient>(await connecter(c), 'proposition');
+    const espion = jest.spyOn(app.get(OsrmService), 'durees').mockRejectedValue(new Error('panne'));
+    try {
+      const p = await proposition(taxi, c);
+      await jusqua(() => recu.length > 0);
+      expect(recu[0]).toMatchObject({ id: p.id, etat: 'EN_ATTENTE', etaS: null });
+      expect(await reservees(taxi)).toBe(1);
+    } finally {
+      espion.mockRestore();
+    }
   });
 
   it('se retrouve après un redémarrage de l’app, des deux côtés, puis donne 404', async () => {

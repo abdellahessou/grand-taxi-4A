@@ -16,6 +16,8 @@ Dernier passage le 30/12/2026, sur le code final de la branche `feat/cartes-et-p
 | ESLint, Prettier, TypeScript | sans erreur |
 | Bout en bout sur l'émulateur | 17 sur 17 au second passage (`resultats-e2e.md`, passages 12 et 13) |
 
+Le 31/12/2026, l'écran de proposition affiche aussi le temps d'arrivée du taxi. C'est l'estimation du serveur au moment de la proposition, avec le même calcul que la recherche. Les suites concernées ont été relancées : 387 tests unitaires et 344 tests d'intégration de l'API, 246 tests Flutter, tous réussis, et 0 surréservation dans les tests de concurrence. Les parcours de bout en bout ne passent pas par cet écran et n'ont pas été relancés.
+
 ## 2. Concurrence avec les propositions (RM-26)
 
 Une proposition prend le même verrou sur `service_taxi` qu'une réservation. Le test met les deux en concurrence sur la même place.

@@ -664,7 +664,7 @@ existantes. Aucune nouvelle dépendance. Diagrammes :
 | `GET /taxis/disponibles` : taxis en service avec au moins une place libre, position récente, hors déviation ; ni nom du chauffeur, ni immatriculation. `?ouvert=<serviceId>` garde le taxi dont la fiche est ouverte, même complet | CLIENT | EF-84 |
 | `PUT /attente` `{ position, destination, nbPlaces }` : devenir visible ou le rester | CLIENT | EF-86 |
 | `DELETE /attente` : ne plus être visible | CLIENT | EF-86 |
-| `GET /propositions/courante` : proposition reçue, relue après une coupure | CLIENT | EF-89 |
+| `GET /propositions/courante` : proposition reçue, relue après une coupure ; `etaS` : temps d'arrivée estimé une fois, à la proposition | CLIENT | EF-89 |
 | `POST /propositions/:id/accepter`, `/refuser` | CLIENT | EF-89, RM-30 |
 | `GET /services/courant/clients-en-attente` : point de montée sur le tracé, distance, places, arrêt de descente ; ni nom, ni téléphone, ni position exacte | CHAUFFEUR | EF-87 |
 | `POST /propositions` `{ attenteId }`, `POST /propositions/:id/annuler`, `GET /services/courant/proposition` | CHAUFFEUR | EF-88 |
